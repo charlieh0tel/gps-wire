@@ -16,6 +16,7 @@ use crate::message::AS_HOLD_POSITION;
 use crate::message::AW_TIME_MODE;
 use crate::message::AY_PULSE_OFFSET;
 use crate::message::AZ_CABLE_DELAY;
+use crate::message::BB_VISIBLE_SATELLITES;
 use crate::message::CJ_RECEIVER_ID;
 use crate::units::Seconds;
 
@@ -32,10 +33,19 @@ pub const GF_TIME_RAIM_ALARM: MessageId = MessageId::new(*b"Gf");
 pub const HA_POSITION_STATUS: MessageId = MessageId::new(*b"Ha");
 /// `@@Hn`, 12 Channel Time RAIM Status Message.
 pub const HN_TIME_RAIM: MessageId = MessageId::new(*b"Hn");
+/// `@@Hr`, Inverse Differential with Pseudorange Output, which the
+/// guide gives "M12+ positioning receivers" (p. 168).  A CNS Clock II
+/// sends it unasked; it is listed for its length alone, the guide's 170
+/// bytes, which agrees with that receiver's, and is not decoded.
+pub const HR_INVERSE_DIFFERENTIAL: MessageId = MessageId::new(*b"Hr");
 
 /// `@@Sm`, Save configuration to non-volatile memory: a Synergy SSR-M8
 /// series receiver's, not an M12+'s ([`save`](crate::m12::save)).
 pub const SM_SAVE_CONFIGURATION: MessageId = MessageId::new(*b"Sm");
+/// `@@Wo`, which a CNS Clock II sends unasked, once a second.  It is in
+/// no manual and what it means is not known; it is listed for its length
+/// alone, measured on that receiver, not taken from a manual.
+pub const WO_UNDOCUMENTED: MessageId = MessageId::new(*b"Wo");
 
 /// How often the receiver is to send a message it reports
 /// unprompted, as `@@Ha` and `@@Hn` take it (pp. 157 and 167).
@@ -99,7 +109,12 @@ impl Message {
 
 /// Every message of the M12+ host side, with the page that gives its layout and
 /// lengths: the guide's, but for `@@Sm`, the CNS Clock II manual's
-/// ([`save`](crate::m12::save)).
+/// ([`save`](crate::m12::save)), and for `@@Wo`, none: its length is a
+/// CNS Clock II's ([`WO_UNDOCUMENTED`]).  `@@Bb`, `@@Hr` and `@@Wo` are
+/// here for their lengths alone, so that a [`Deframer`] steps over them
+/// whole; none is decoded.
+///
+/// [`Deframer`]: crate::framing::Deframer
 pub const MESSAGES: &[Message] = &[
     // p. 75.
     Message::new(AG_MASK_ANGLE, Some(8), Some(8)),
@@ -113,6 +128,8 @@ pub const MESSAGES: &[Message] = &[
     Message::new(AY_PULSE_OFFSET, Some(11), Some(11)),
     // p. 103.
     Message::new(AZ_CABLE_DELAY, Some(11), Some(11)),
+    // p. 105.
+    Message::new(BB_VISIBLE_SATELLITES, Some(8), Some(92)),
     // p. 129.
     Message::new(CJ_RECEIVER_ID, Some(7), Some(294)),
     // p. 145.
@@ -127,8 +144,12 @@ pub const MESSAGES: &[Message] = &[
     Message::new(HA_POSITION_STATUS, Some(8), Some(154)),
     // p. 167.
     Message::new(HN_TIME_RAIM, Some(8), Some(78)),
+    // pp. 169 and 172.
+    Message::new(HR_INVERSE_DIFFERENTIAL, Some(14), Some(170)),
     // CNS Clock II manual, p. 76.
     Message::new(SM_SAVE_CONFIGURATION, Some(8), Some(8)),
+    // Measured on a CNS Clock II.
+    Message::new(WO_UNDOCUMENTED, None, Some(9)),
 ];
 
 /// The row of [`MESSAGES`] for an ID.

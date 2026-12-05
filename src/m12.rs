@@ -17,7 +17,9 @@
 //! - **Lengths.**  [`message`] holds this module's IDs and the length of
 //!   each message both ways, [`message::response_length`] being the
 //!   lengths of a [`Deframer`] that reads what a receiver sends.  It
-//!   holds only this module's messages.  Where an ID is in
+//!   holds only this module's messages, and `@@Bb`, `@@Hr` and `@@Wo`,
+//!   which a CNS Clock II sends unasked, for their lengths alone: they
+//!   are not decoded, and `@@Wo` is in no manual.  Where an ID is in
 //!   [`crate::message`]'s table too, the two lengths agree, and a test
 //!   holds them to it.
 //! - **Settings.**  Each message of [`setting`] that sets a parameter
@@ -38,8 +40,8 @@
 //!   of its text by label.
 //! - **Saving.**  [`save`] has `@@Sm`, which saves the receiver's
 //!   settings: no M12+ message but a Synergy SSR-M8 series receiver's,
-//!   from the CNS Clock II manual, the one message here not in the
-//!   guide.
+//!   from the CNS Clock II manual, the one message decoded here not in
+//!   the guide.
 //! - **Byte order.**  The guide does not give the order of a field's
 //!   bytes.  This module takes them most significant first, as the HP
 //!   `SmartClock` receivers' firmware, written for Motorola's engines,

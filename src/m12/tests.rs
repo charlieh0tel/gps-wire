@@ -15,11 +15,13 @@ use crate::m12::DecodeError;
 use crate::m12::message::GF_TIME_RAIM_ALARM;
 use crate::m12::message::HA_POSITION_STATUS;
 use crate::m12::message::HN_TIME_RAIM;
+use crate::m12::message::HR_INVERSE_DIFFERENTIAL;
 use crate::m12::message::MAX_COMMAND;
 use crate::m12::message::MAX_RESPONSE;
 use crate::m12::message::MESSAGES;
 use crate::m12::message::OutputRate;
 use crate::m12::message::SM_SAVE_CONFIGURATION;
+use crate::m12::message::WO_UNDOCUMENTED;
 use crate::m12::message::command_length;
 use crate::m12::message::response_length;
 use crate::m12::receiver_id;
@@ -556,19 +558,62 @@ fn a_stream_of_status_messages_deframes_and_decodes() {
     assert_eq!(time_raim.channels[11].satellite_id, 0);
 }
 
-/// A receiver that streams messages of no length here, as a CNS Clock
-/// II's sends `@@Wo` and `@@Bb` unasked, gives an error for each, and the
-/// status messages among them are framed.  Neither unasked
-/// message's data here holds an `@`.
+/// The data of a frame of `id` of the length the M12+ table gives it.
+fn data_length(id: MessageId) -> usize {
+    response_length(id).unwrap() - OVERHEAD
+}
+
+/// The messages a CNS Clock II sends unasked are stepped over whole,
+/// though `@@Hr`'s data holds an `@@`, and the status messages among
+/// them are framed.
+#[test]
+fn unasked_messages_are_stepped_over_whole() {
+    assert_eq!(response_length(WO_UNDOCUMENTED), Some(9));
+    assert_eq!(response_length(HR_INVERSE_DIFFERENTIAL), Some(170));
+    assert_eq!(response_length(BB_VISIBLE_SATELLITES), Some(92));
+    let pseudorange: Vec<u8> = b"@@"
+        .iter()
+        .copied()
+        .chain(core::iter::repeat(0x55))
+        .take(data_length(HR_INVERSE_DIFFERENTIAL))
+        .collect();
+    let ha = frame(HA_POSITION_STATUS, &position_status_data());
+    let frames = [
+        frame(WO_UNDOCUMENTED, &[0x0A; 2]),
+        ha.clone(),
+        frame(HR_INVERSE_DIFFERENTIAL, &pseudorange),
+        frame(HN_TIME_RAIM, &time_raim_data()),
+        frame(
+            BB_VISIBLE_SATELLITES,
+            &std::vec![0x0A; data_length(BB_VISIBLE_SATELLITES)],
+        ),
+        frame(WO_UNDOCUMENTED, b"@@"),
+        ha,
+    ];
+    let stream = frames.concat();
+    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let events: Vec<_> = stream
+        .iter()
+        .filter_map(|&byte| {
+            deframer
+                .push(byte)
+                .map(|event| event.map(|frame| frame.bytes().to_vec()))
+        })
+        .collect();
+    let intact: Vec<_> = frames.into_iter().map(Ok).collect();
+    assert_eq!(events, intact);
+}
+
+/// A receiver that streams a message of no length here gives an error
+/// for it, and the status messages around it are framed.  The unknown
+/// message's data here holds no `@`.
 #[test]
 fn messages_of_no_length_here_are_passed_over() {
-    /// `@@Bb`'s data (VP p. 75: 92 bytes in all).
-    const VISIBLE_DATA: usize = 85;
-    let unasked = MessageId::new(*b"Wo");
+    let unasked = MessageId::new(*b"Zz");
     let stream = [
         frame(unasked, &[0x55; 20]),
         frame(HA_POSITION_STATUS, &position_status_data()),
-        frame(BB_VISIBLE_SATELLITES, &[0x0A; VISIBLE_DATA]),
+        frame(unasked, &[0x0A; 20]),
         frame(HN_TIME_RAIM, &time_raim_data()),
     ]
     .concat();
@@ -586,7 +631,7 @@ fn messages_of_no_length_here_are_passed_over() {
         [
             Err(FrameError::UnknownId(unasked)),
             Ok(HA_POSITION_STATUS),
-            Err(FrameError::UnknownId(BB_VISIBLE_SATELLITES)),
+            Err(FrameError::UnknownId(unasked)),
             Ok(HN_TIME_RAIM),
         ]
     );

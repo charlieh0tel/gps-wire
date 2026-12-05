@@ -25,8 +25,11 @@ firmware that stands in for one.
 - **M12+ host side** (`m12`): the settings `@@Ag`, `@@Aq`, `@@As`,
   `@@Aw`, `@@Ay`, `@@Az`, `@@Gc`, `@@Gd`, `@@Ge` and `@@Gf`, each with a
   query encoder, a set encoder and a decoder of the answer; the status
-  messages `@@Ha` and `@@Hn`; the receiver ID `@@Cj`; and `@@Sm`, the
-  configuration save of a Synergy SSR-M8 series receiver.
+  messages `@@Ha` and `@@Hn`; the receiver ID `@@Cj`; `@@Sm`, the
+  configuration save of a Synergy SSR-M8 series receiver; and, for
+  their lengths alone, not decoded, `@@Bb`, `@@Hr` and `@@Wo`, which a
+  CNS Clock II sends unasked.  `@@Wo` is in no manual: its length was
+  measured on that receiver.
 
 ## Using it
 
