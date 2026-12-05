@@ -1,0 +1,769 @@
+//! Frames built from the guide's layouts, through the deframer and the
+//! decoders.  Pages are the guide's, as printed.
+
+use core::num::NonZeroU8;
+use std::vec::Vec;
+
+use crate::NoRoom;
+use crate::framing::Deframer;
+use crate::framing::FrameError;
+use crate::framing::MessageId;
+use crate::framing::OVERHEAD;
+use crate::framing::encode;
+use crate::m12::Coded;
+use crate::m12::DecodeError;
+use crate::m12::message::GF_TIME_RAIM_ALARM;
+use crate::m12::message::HA_POSITION_STATUS;
+use crate::m12::message::HN_TIME_RAIM;
+use crate::m12::message::MAX_COMMAND;
+use crate::m12::message::MAX_RESPONSE;
+use crate::m12::message::MESSAGES;
+use crate::m12::message::OutputRate;
+use crate::m12::message::SM_SAVE_CONFIGURATION;
+use crate::m12::message::command_length;
+use crate::m12::message::response_length;
+use crate::m12::receiver_id;
+use crate::m12::receiver_id::ReceiverId;
+use crate::m12::save::SaveRequest;
+use crate::m12::save::SaveResult;
+use crate::m12::setting::AtmosphericCorrectionSelect;
+use crate::m12::setting::CableDelay;
+use crate::m12::setting::HeightType;
+use crate::m12::setting::HoldPosition;
+use crate::m12::setting::MaskAngle;
+use crate::m12::setting::PositionControl;
+use crate::m12::setting::PulseControl;
+use crate::m12::setting::PulseOffset;
+use crate::m12::setting::Setting;
+use crate::m12::setting::TimeMode;
+use crate::m12::setting::TimeRaimAlarm;
+use crate::m12::setting::TimeRaimSelect;
+use crate::m12::status;
+use crate::m12::status::AntennaSense;
+use crate::m12::status::CHANNELS;
+use crate::m12::status::CodeLocation;
+use crate::m12::status::FixStatus;
+use crate::m12::status::GmtSign;
+use crate::m12::status::PositionStatus;
+use crate::m12::status::ReceiverStatus;
+use crate::m12::status::TimeModeStatus;
+use crate::m12::time_raim;
+use crate::m12::time_raim::PulseStatus;
+use crate::m12::time_raim::TimeRaimStatus;
+use crate::message::AS_HOLD_POSITION;
+use crate::message::AY_PULSE_OFFSET;
+use crate::message::BB_VISIBLE_SATELLITES;
+use crate::message::CJ_RECEIVER_ID;
+use crate::units::Centimeters;
+use crate::units::Degrees;
+use crate::units::HalfDegreesCelsius;
+use crate::units::HundredNanoseconds;
+use crate::units::MilliArcSeconds;
+use crate::units::Minutes;
+use crate::units::Nanoseconds;
+use crate::units::OffsetHertz;
+use crate::units::Prn;
+use crate::units::Seconds;
+use crate::values::AtmosphericCorrection;
+use crate::values::DateTime;
+use crate::values::PulseMode;
+use crate::values::RaimAbility;
+use crate::values::RaimSolution;
+use crate::values::TimeBase;
+use crate::values::Tracking;
+
+/// A frame of `id` with `data`.
+fn frame(id: MessageId, data: &[u8]) -> Vec<u8> {
+    let mut out = [0; MAX_RESPONSE];
+    let length = encode(id, data, &mut out).unwrap();
+    out[..length].to_vec()
+}
+
+/// What decoding each frame of `stream` as `S` gives, or the frame
+/// error, through a deframer of this crate's response lengths.
+fn deframe_as<S: Setting>(stream: &[u8]) -> Vec<Result<Result<S, DecodeError>, FrameError>> {
+    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    stream
+        .iter()
+        .filter_map(|&byte| deframer.push(byte).map(|event| event.map(S::decode)))
+        .collect()
+}
+
+/// The query a setting's encoder writes.
+fn query<S: Setting>() -> Vec<u8> {
+    let mut out = [0; MAX_COMMAND];
+    let length = S::encode_query(&mut out).unwrap();
+    out[..length].to_vec()
+}
+
+/// The command that sets `setting`.
+fn set<S: Setting>(setting: &S) -> Vec<u8> {
+    let mut out = [0; MAX_COMMAND];
+    let length = setting.encode(&mut out).unwrap();
+    out[..length].to_vec()
+}
+
+/// Each query is the guide's complete hex string, byte for byte.
+#[test]
+fn queries_are_the_guides() {
+    let cases: [(Vec<u8>, &[u8]); 9] = [
+        // p. 75.
+        (
+            query::<MaskAngle>(),
+            &[0x40, 0x40, 0x41, 0x67, 0xFF, 0xD9, 0x0D, 0x0A],
+        ),
+        // p. 91.
+        (
+            query::<AtmosphericCorrectionSelect>(),
+            &[0x40, 0x40, 0x41, 0x71, 0xFF, 0xCF, 0x0D, 0x0A],
+        ),
+        // p. 95.
+        (
+            query::<HoldPosition>(),
+            &[
+                0x40, 0x40, 0x41, 0x73, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                0xFF, 0xFF, 0xFF, 0xCD, 0x0D, 0x0A,
+            ],
+        ),
+        // p. 99.
+        (
+            query::<TimeMode>(),
+            &[0x40, 0x40, 0x41, 0x77, 0xFF, 0xC9, 0x0D, 0x0A],
+        ),
+        // p. 101.
+        (
+            query::<PulseOffset>(),
+            &[
+                0x40, 0x40, 0x41, 0x79, 0xFF, 0xFF, 0xFF, 0xFF, 0x38, 0x0D, 0x0A,
+            ],
+        ),
+        // p. 103.
+        (
+            query::<CableDelay>(),
+            &[
+                0x40, 0x40, 0x41, 0x7A, 0xFF, 0xFF, 0xFF, 0xFF, 0x3B, 0x0D, 0x0A,
+            ],
+        ),
+        // p. 147.
+        (
+            query::<PositionControl>(),
+            &[0x40, 0x40, 0x47, 0x64, 0xFF, 0xDC, 0x0D, 0x0A],
+        ),
+        // p. 149.
+        (
+            query::<TimeRaimSelect>(),
+            &[0x40, 0x40, 0x47, 0x65, 0xFF, 0xDD, 0x0D, 0x0A],
+        ),
+        // p. 151.
+        (
+            query::<TimeRaimAlarm>(),
+            &[0x40, 0x40, 0x47, 0x66, 0xFF, 0xFF, 0x21, 0x0D, 0x0A],
+        ),
+    ];
+    for (query, guide) in cases {
+        assert_eq!(query, guide);
+    }
+}
+
+/// p. 145 prints `40 40 47 63 24 0D 0A`, a frame with no data, under a
+/// format of one `0xFF`; a Synergy SSR-M8F+ answers this.
+#[test]
+fn the_guides_pulse_control_query_hex_is_wrong() {
+    assert_eq!(
+        query::<PulseControl>(),
+        [0x40, 0x40, 0x47, 0x63, 0xFF, 0xDB, 0x0D, 0x0A]
+    );
+}
+
+/// Each setting, set, comes back from its own command's frame as it
+/// was.
+#[test]
+fn every_setting_round_trips() {
+    fn round_trip<S: Setting + PartialEq + core::fmt::Debug>(setting: S) {
+        assert_eq!(deframe_as::<S>(&set(&setting)), [Ok(Ok(setting))]);
+    }
+    round_trip(MaskAngle::new(Degrees(10)).unwrap());
+    round_trip(MaskAngle::new(MaskAngle::MOST).unwrap());
+    for (ionospheric, tropospheric) in [(false, false), (true, false), (false, true), (true, true)]
+    {
+        round_trip(AtmosphericCorrectionSelect(AtmosphericCorrection {
+            ionospheric,
+            tropospheric,
+        }));
+    }
+    // p. 34's example, Michigan Avenue, Chicago, at 180 m.
+    round_trip(
+        HoldPosition::new(
+            MilliArcSeconds(150_748_869),
+            MilliArcSeconds(-315_445_441),
+            Centimeters(18_000),
+            HeightType::Gps,
+        )
+        .unwrap(),
+    );
+    round_trip(TimeMode(TimeBase::Gps));
+    round_trip(TimeMode(TimeBase::Utc));
+    round_trip(PulseOffset::new(PulseOffset::MOST).unwrap());
+    round_trip(CableDelay::new(Nanoseconds(123)).unwrap());
+    for mode in [
+        PulseMode::Off,
+        PulseMode::Always,
+        PulseMode::Tracking,
+        PulseMode::Confirmed,
+    ] {
+        round_trip(PulseControl(mode));
+    }
+    for control in [
+        PositionControl::ThreeDimensional,
+        PositionControl::PositionHold,
+        PositionControl::TwoDimensional,
+        PositionControl::AutoSurvey,
+    ] {
+        round_trip(control);
+    }
+    round_trip(TimeRaimSelect::Disabled);
+    round_trip(TimeRaimSelect::Enabled);
+    round_trip(TimeRaimAlarm::new(TimeRaimAlarm::LEAST).unwrap());
+    round_trip(TimeRaimAlarm::new(HundredNanoseconds(10)).unwrap());
+}
+
+/// Fields are most significant byte first, signed ones two's
+/// complement: p. 34's longitude, and its height type.
+#[test]
+fn a_hold_position_is_big_endian() {
+    let position = HoldPosition::new(
+        MilliArcSeconds(150_748_869),
+        MilliArcSeconds(-315_445_441),
+        Centimeters(-1),
+        HeightType::Gps,
+    )
+    .unwrap();
+    assert_eq!(
+        position.to_data(),
+        [
+            0x08, 0xFC, 0x3E, 0xC5, 0xED, 0x32, 0xAF, 0x3F, 0xFF, 0xFF, 0xFF, 0xFF, 0x00
+        ]
+    );
+}
+
+/// The constructors refuse what the guide's ranges do not hold.
+#[test]
+fn constructors_keep_to_the_guides_ranges() {
+    assert_eq!(MaskAngle::new(Degrees(90)), None);
+    assert_eq!(PulseOffset::new(Nanoseconds(1_000_000_000)), None);
+    assert_eq!(CableDelay::new(Nanoseconds(1_000_000)), None);
+    assert_eq!(TimeRaimAlarm::new(HundredNanoseconds(2)), None);
+    assert_eq!(TimeRaimAlarm::new(HundredNanoseconds(10_001)), None);
+    let in_range = |latitude, longitude, height| {
+        HoldPosition::new(
+            MilliArcSeconds(latitude),
+            MilliArcSeconds(longitude),
+            Centimeters(height),
+            HeightType::Gps,
+        )
+        .is_some()
+    };
+    assert!(in_range(324_000_000, -648_000_000, -100_000));
+    assert!(in_range(-324_000_000, 648_000_000, 1_800_000));
+    assert!(!in_range(324_000_001, 0, 0));
+    assert!(!in_range(0, -648_000_001, 0));
+    assert!(!in_range(0, 0, -100_001));
+    assert!(!in_range(0, 0, 1_800_001));
+}
+
+/// An answer with a value the guide does not allow is an error naming
+/// the field.
+#[test]
+fn an_answer_out_of_range_is_an_error() {
+    assert_eq!(
+        MaskAngle::decode_data(&[90]),
+        Err(DecodeError::OutOfRange {
+            id: MaskAngle::ID,
+            field: "mask angle",
+            value: 90,
+        })
+    );
+    assert!(AtmosphericCorrectionSelect::decode_data(&[4]).is_err());
+    assert!(TimeMode::decode_data(&[2]).is_err());
+    assert!(PulseControl::decode_data(&[4]).is_err());
+    assert!(PositionControl::decode_data(&[4]).is_err());
+    assert!(TimeRaimSelect::decode_data(&[2]).is_err());
+    assert_eq!(
+        PulseOffset::decode_data(&1_000_000_000_u32.to_be_bytes()),
+        Err(DecodeError::OutOfRange {
+            id: AY_PULSE_OFFSET,
+            field: "time offset",
+            value: 1_000_000_000,
+        })
+    );
+    assert!(CableDelay::decode_data(&1_000_000_u32.to_be_bytes()).is_err());
+    assert!(TimeRaimAlarm::decode_data(&2_u16.to_be_bytes()).is_err());
+    let mut position = [0; 13];
+    position[12] = 1;
+    assert_eq!(
+        HoldPosition::decode_data(&position),
+        Err(DecodeError::OutOfRange {
+            id: AS_HOLD_POSITION,
+            field: "height type",
+            value: 1,
+        })
+    );
+}
+
+/// A query's answer is the parameter as it stands, so the all-`0xFF`
+/// data is out of range as an answer.
+#[test]
+fn a_query_is_no_answer() {
+    assert!(matches!(
+        deframe_as::<TimeRaimAlarm>(&query::<TimeRaimAlarm>()).as_slice(),
+        [Ok(Err(DecodeError::OutOfRange { .. }))]
+    ));
+}
+
+#[test]
+fn another_message_or_length_is_an_error() {
+    let alarm = frame(GF_TIME_RAIM_ALARM, &10_u16.to_be_bytes());
+    assert_eq!(
+        deframe_as::<TimeRaimSelect>(&alarm),
+        [Ok(Err(DecodeError::WrongId {
+            expected: TimeRaimSelect::ID,
+            found: GF_TIME_RAIM_ALARM,
+        }))]
+    );
+    assert_eq!(
+        TimeRaimAlarm::decode_data(&[0]),
+        Err(DecodeError::WrongLength {
+            id: GF_TIME_RAIM_ALARM,
+            expected: 2,
+            found: 1,
+        })
+    );
+}
+
+#[test]
+fn a_bad_checksum_is_a_frame_error() {
+    let mut alarm = frame(GF_TIME_RAIM_ALARM, &10_u16.to_be_bytes());
+    let checksum = alarm.len() - 3;
+    alarm[checksum] ^= 1;
+    assert!(matches!(
+        deframe_as::<TimeRaimAlarm>(&alarm).as_slice(),
+        [Err(FrameError::BadChecksum { .. })]
+    ));
+}
+
+#[test]
+fn an_encoder_wants_room_for_the_frame() {
+    let mut out = [0; OVERHEAD];
+    assert_eq!(
+        TimeRaimAlarm::encode_query(&mut out),
+        Err(NoRoom {
+            needed: OVERHEAD + 2,
+            room: OVERHEAD
+        })
+    );
+}
+
+/// Where the crate's table of the `SmartClock` receivers' messages has
+/// an ID too, the lengths are the same.
+#[test]
+fn lengths_agree_with_the_crates_table() {
+    for message in MESSAGES {
+        if let Some(theirs) = crate::message::message(message.id) {
+            assert_eq!(
+                (theirs.command, theirs.response),
+                (message.command, message.response),
+                "{}",
+                message.id
+            );
+        }
+    }
+    assert_eq!(command_length(GF_TIME_RAIM_ALARM), Some(9));
+    assert_eq!(response_length(MessageId::new(*b"Zz")), None);
+}
+
+/// A message's data being built, a field at a time, most significant
+/// byte first.
+#[derive(Default)]
+struct Data(Vec<u8>);
+
+impl Data {
+    fn put(mut self, field: &[u8]) -> Self {
+        self.0.extend_from_slice(field);
+        self
+    }
+}
+
+/// An `@@Ha`'s data, field by field (pp. 157 to 160): 2026-12-05
+/// 12:34:56.5 in position hold at p. 34's place, satellite 7 used on
+/// channel 1.
+fn position_status_data() -> Vec<u8> {
+    let position = |height: i32| {
+        Data::default()
+            .put(&150_748_869_i32.to_be_bytes())
+            .put(&(-315_445_441_i32).to_be_bytes())
+            .put(&height.to_be_bytes())
+            .put(&0_i32.to_be_bytes())
+            .0
+    };
+    let channel = Data::default()
+        .put(&[7, 8, 200, 33])
+        .put(&0b0000_1000_1001_0011_u16.to_be_bytes())
+        .0;
+    let idle = [0_u8; 6];
+    let mut data = Data::default()
+        .put(&[12, 5])
+        .put(&2026_u16.to_be_bytes())
+        .put(&[12, 34, 56])
+        .put(&500_000_000_u32.to_be_bytes())
+        .put(&position(18_000))
+        .put(&position(18_100))
+        .put(&0_u16.to_be_bytes())
+        .put(&0_u16.to_be_bytes())
+        .put(&0_u16.to_be_bytes())
+        .put(&0_u16.to_be_bytes())
+        .put(&[9, 1])
+        .put(&channel);
+    for _ in 1..CHANNELS {
+        data = data.put(&idle);
+    }
+    data.put(&0b1000_0000_0000_0101_u16.to_be_bytes())
+        .put(&0_u16.to_be_bytes())
+        .put(&12_124_i16.to_be_bytes())
+        // A Synergy SSR-M8F+'s, outside the guide's ranges.
+        .put(&2_580_000_000_u32.to_be_bytes())
+        .put(&(-12_162_i16).to_be_bytes())
+        .put(&[0b1101_0010])
+        .put(&[0xFF, 8, 0])
+        .put(b"TAG 01")
+        .0
+}
+
+/// An `@@Hn`'s data (p. 167): pulse on, referenced to GPS time, within
+/// the limit, isolation possible, satellites 1 and 32 removed.
+fn time_raim_data() -> Vec<u8> {
+    let mut data = Data::default()
+        .put(&[1, 1, 0, 0])
+        .put(&0x8000_0001_u32.to_be_bytes())
+        .put(&21_u16.to_be_bytes())
+        .put(&(-5_i8).to_be_bytes())
+        .put(&[7])
+        .put(&999_999_999_u32.to_be_bytes());
+    for _ in 1..CHANNELS {
+        data = data.put(&[0; 5]);
+    }
+    data.0
+}
+
+/// p. 34's worked example: `@@Ha` once a second.
+#[test]
+fn a_request_is_the_guides_example() {
+    let mut out = [0; MAX_COMMAND];
+    let length = status::encode_request(
+        OutputRate::Every(Seconds(NonZeroU8::new(1).unwrap())),
+        &mut out,
+    )
+    .unwrap();
+    assert_eq!(
+        out[..length],
+        [0x40, 0x40, 0x48, 0x61, 0x01, 0x28, 0x0D, 0x0A]
+    );
+    let length = time_raim::encode_request(OutputRate::Once, &mut out).unwrap();
+    assert_eq!(out[..length], frame(HN_TIME_RAIM, &[0]));
+}
+
+/// A stream of `@@Ha` and `@@Hn` frames, the second `@@Hn` before its
+/// `@@Ha`, deframes with this crate's lengths and decodes field by
+/// field.
+#[test]
+fn a_stream_of_status_messages_deframes_and_decodes() {
+    let ha = frame(HA_POSITION_STATUS, &position_status_data());
+    let hn = frame(HN_TIME_RAIM, &time_raim_data());
+    assert_eq!((ha.len(), hn.len()), (154, 78));
+    let stream = [&b"noise"[..], &ha, &hn, &hn, &ha].concat();
+    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut statuses = Vec::new();
+    let mut time_raims = Vec::new();
+    for &byte in &stream {
+        if let Some(event) = deframer.push(byte) {
+            let frame = event.unwrap();
+            match frame.id() {
+                HA_POSITION_STATUS => statuses.push(PositionStatus::decode(frame).unwrap()),
+                HN_TIME_RAIM => time_raims.push(TimeRaimStatus::decode(frame).unwrap()),
+                other => panic!("{other}"),
+            }
+        }
+    }
+    assert_eq!((statuses.len(), time_raims.len()), (2, 2));
+
+    let status = statuses[0];
+    assert_eq!(
+        status.date_time,
+        DateTime {
+            year: 2026,
+            month: 12,
+            day: 5,
+            hour: 12,
+            minute: 34,
+            second: 56,
+        }
+    );
+    assert_eq!(status.fraction, Nanoseconds(500_000_000));
+    assert_eq!(status.filtered.latitude, MilliArcSeconds(150_748_869));
+    assert_eq!(status.filtered.longitude, MilliArcSeconds(-315_445_441));
+    assert_eq!(status.filtered.ellipsoid, Centimeters(18_000));
+    assert_eq!(status.unfiltered.ellipsoid, Centimeters(18_100));
+    assert_eq!((status.visible, status.tracked), (9, 1));
+    let channel = status.channels[0];
+    assert_eq!(channel.satellite_id, 7);
+    assert_eq!(channel.mode, Coded::Known(Tracking::Position));
+    assert_eq!((channel.signal, channel.iode), (200, 33));
+    assert!(channel.status.used_for_time());
+    assert!(channel.status.used_for_position());
+    assert!(channel.status.unhealthy());
+    assert!(!channel.status.parity_error());
+    assert_eq!(channel.status.accuracy().get(), 3);
+    assert_eq!(status.channels[1].mode, Coded::Known(Tracking::Searching));
+    let receiver = status.receiver_status;
+    assert_eq!(receiver.fix(), Coded::Known(FixStatus::PositionHold));
+    assert_eq!(receiver.antenna(), AntennaSense::Undercurrent);
+    assert_eq!(receiver.code_location(), CodeLocation::Internal);
+    assert!(!receiver.autosurvey());
+    assert_eq!(status.clock_bias, Nanoseconds(12_124));
+    assert_eq!(status.oscillator_offset, OffsetHertz(2_580_000_000));
+    assert_eq!(status.oscillator_temperature, HalfDegreesCelsius(-12_162));
+    assert_eq!(status.time_mode.time_base(), TimeBase::Utc);
+    assert!(status.time_mode.utc_offset_decoded());
+    assert_eq!(status.time_mode.utc_offset(), Seconds(18));
+    assert_eq!(status.gmt_offset.sign, Coded::Known(GmtSign::Negative));
+    assert_eq!(status.gmt_offset.minutes(), Some(Minutes(-480)));
+    assert_eq!(&status.id_tag, b"TAG 01");
+
+    let time_raim = time_raims[0];
+    assert_eq!(time_raim.pulse, Coded::Known(PulseStatus::On));
+    assert_eq!(time_raim.pulse_sync, Coded::Known(TimeBase::Gps));
+    assert_eq!(time_raim.solution, Coded::Known(RaimSolution::Ok));
+    assert_eq!(time_raim.status, Coded::Known(RaimAbility::Isolation));
+    assert!(time_raim.removed.contains(Prn::new(1).unwrap()));
+    assert!(time_raim.removed.contains(Prn::new(32).unwrap()));
+    assert_eq!(time_raim.removed.len(), 2);
+    assert_eq!(time_raim.sigma, Nanoseconds(21));
+    assert_eq!(time_raim.sawtooth, Nanoseconds(-5));
+    assert_eq!(time_raim.channels[0].satellite_id, 7);
+    assert_eq!(
+        time_raim.channels[0].time_estimate,
+        Nanoseconds(999_999_999)
+    );
+    assert_eq!(time_raim.channels[11].satellite_id, 0);
+}
+
+/// A receiver that streams messages of no length here, as a CNS Clock
+/// II's sends `@@Wo` and `@@Bb` unasked, gives an error for each, and the
+/// status messages among them are framed.  Neither unasked
+/// message's data here holds an `@`.
+#[test]
+fn messages_of_no_length_here_are_passed_over() {
+    /// `@@Bb`'s data (VP p. 75: 92 bytes in all).
+    const VISIBLE_DATA: usize = 85;
+    let unasked = MessageId::new(*b"Wo");
+    let stream = [
+        frame(unasked, &[0x55; 20]),
+        frame(HA_POSITION_STATUS, &position_status_data()),
+        frame(BB_VISIBLE_SATELLITES, &[0x0A; VISIBLE_DATA]),
+        frame(HN_TIME_RAIM, &time_raim_data()),
+    ]
+    .concat();
+    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let events: Vec<_> = stream
+        .iter()
+        .filter_map(|&byte| {
+            deframer
+                .push(byte)
+                .map(|event| event.map(|frame| frame.id()))
+        })
+        .collect();
+    assert_eq!(
+        events,
+        [
+            Err(FrameError::UnknownId(unasked)),
+            Ok(HA_POSITION_STATUS),
+            Err(FrameError::UnknownId(BB_VISIBLE_SATELLITES)),
+            Ok(HN_TIME_RAIM),
+        ]
+    );
+}
+
+/// Bits 5 to 0 of the time mode byte are two's complement.
+#[test]
+fn the_utc_offset_is_signed() {
+    assert_eq!(TimeModeStatus(0b0110_0000).utc_offset(), Seconds(-32));
+    assert_eq!(TimeModeStatus(0b0001_1111).utc_offset(), Seconds(31));
+    assert_eq!(TimeModeStatus(0b0011_1111).utc_offset(), Seconds(-1));
+    assert_eq!(TimeModeStatus(0).time_base(), TimeBase::Gps);
+}
+
+/// A code the guide gives no meaning is given as itself, not refused.
+#[test]
+fn an_unknown_code_is_kept() {
+    let mut data = time_raim_data();
+    data[2] = 9;
+    let time_raim = TimeRaimStatus::decode_data(&data).unwrap();
+    assert_eq!(time_raim.solution, Coded::Unknown(9));
+    assert_eq!(time_raim.solution.known(), None);
+    assert_eq!(ReceiverStatus(0).fix(), Coded::Unknown(0));
+    assert_eq!(
+        ReceiverStatus(0b0010_0000_0000_0000).fix(),
+        Coded::Unknown(1)
+    );
+}
+
+#[test]
+fn a_status_message_of_another_length_is_an_error() {
+    let data = position_status_data();
+    assert_eq!(
+        PositionStatus::decode_data(&data[1..]),
+        Err(DecodeError::WrongLength {
+            id: HA_POSITION_STATUS,
+            expected: 147,
+            found: 146,
+        })
+    );
+    assert!(matches!(
+        TimeRaimStatus::decode_data(&[0; 70]),
+        Err(DecodeError::WrongLength { .. })
+    ));
+    let ha = frame(HA_POSITION_STATUS, &data);
+    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let decoded: Vec<_> = ha
+        .iter()
+        .filter_map(|&byte| {
+            deframer
+                .push(byte)
+                .map(|event| event.map(TimeRaimStatus::decode))
+        })
+        .collect();
+    assert_eq!(
+        decoded,
+        [Ok(Err(DecodeError::WrongId {
+            expected: HN_TIME_RAIM,
+            found: HA_POSITION_STATUS,
+        }))]
+    );
+}
+
+#[test]
+fn a_status_message_with_a_bad_checksum_is_a_frame_error() {
+    let mut hn = frame(HN_TIME_RAIM, &time_raim_data());
+    let checksum = hn.len() - 3;
+    hn[checksum] ^= 0x80;
+    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let errors: Vec<_> = hn
+        .iter()
+        .filter_map(|&byte| deframer.push(byte).map(|event| event.map(|_| ())))
+        .collect();
+    assert!(matches!(
+        errors.as_slice(),
+        [Err(FrameError::BadChecksum {
+            id: HN_TIME_RAIM,
+            ..
+        })]
+    ));
+}
+
+/// p. 129's query.
+#[test]
+fn the_receiver_id_query_is_the_guides() {
+    let mut out = [0; MAX_COMMAND];
+    let length = receiver_id::encode_query(&mut out).unwrap();
+    assert_eq!(out[..length], [0x40, 0x40, 0x43, 0x6A, 0x29, 0x0D, 0x0A]);
+}
+
+/// A receiver ID laid out as p. 129 draws it, its line ends and padding
+/// filling 287 bytes of data, with made-up values.
+#[test]
+fn a_receiver_id_gives_each_line_by_label() {
+    let lines = [
+        "COPYRIGHT 1991-2002 MOTOROLA INC.",
+        "SFTW P/N # 61-G10268A       ",
+        "SOFTWARE VER # 1            ",
+        "SOFTWARE REV # 3            ",
+        "SOFTWARE DATE  JAN 22 2002  ",
+        "MODEL #    P283T12T11       ",
+        "HDWR P/N # _                ",
+        "SERIAL #   SYNTHETIC        ",
+        "MANUFACTUR DATE 2B05        ",
+    ];
+    let text = lines.iter().fold(Vec::new(), |text, line| {
+        Data(text).put(b"\r\n").put(line.as_bytes()).0
+    });
+    let data = Data(text).put(b"\r\n").0;
+    let padding = 287 - data.len();
+    let data = Data(data).put(&std::vec![b' '; padding]).0;
+    let cj = frame(CJ_RECEIVER_ID, &data);
+    assert_eq!(cj.len(), 294);
+    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut ids = 0;
+    for &byte in &cj {
+        if let Some(event) = deframer.push(byte) {
+            let id = ReceiverId::decode(event.unwrap()).unwrap();
+            assert_eq!(id.copyright, Some("1991-2002 MOTOROLA INC."));
+            assert_eq!(id.software_part_number, Some("61-G10268A"));
+            assert_eq!(id.software_version, Some("1"));
+            assert_eq!(id.software_revision, Some("3"));
+            assert_eq!(id.software_date, Some("JAN 22 2002"));
+            assert_eq!(id.model, Some("P283T12T11"));
+            assert_eq!(id.hardware_part_number, Some("_"));
+            assert_eq!(id.serial_number, Some("SYNTHETIC"));
+            assert_eq!(id.manufacture_date, Some("2B05"));
+            assert_eq!(id.text, data.as_slice());
+            ids += 1;
+        }
+    }
+    assert_eq!(ids, 1);
+    let blank = ReceiverId::decode_data(&[b' '; 287]).unwrap();
+    assert_eq!(blank.model, None);
+    assert!(matches!(
+        ReceiverId::decode_data(&[0; 286]),
+        Err(DecodeError::WrongLength { .. })
+    ));
+}
+
+/// The CNS Clock II manual's `@@Sm`, p. 76: a save of `0x01` or `0xA5`,
+/// answered `1` once saved.
+#[test]
+fn a_save_is_the_cns_manuals() {
+    let mut out = [0; MAX_COMMAND];
+    let length = SaveRequest::All.encode(&mut out).unwrap();
+    assert_eq!(
+        out[..length],
+        [0x40, 0x40, 0x53, 0x6D, 0x01, 0x3F, 0x0D, 0x0A]
+    );
+    let length = SaveRequest::AllAlternate.encode(&mut out).unwrap();
+    assert_eq!(out[..length], frame(SM_SAVE_CONFIGURATION, &[0xA5]));
+    let answers = [
+        frame(SM_SAVE_CONFIGURATION, &[1]),
+        frame(SM_SAVE_CONFIGURATION, &[0]),
+        frame(SM_SAVE_CONFIGURATION, &[2]),
+    ]
+    .concat();
+    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let decoded: Vec<_> = answers
+        .iter()
+        .filter_map(|&byte| {
+            deframer
+                .push(byte)
+                .map(|event| event.map(SaveResult::decode))
+        })
+        .collect();
+    assert_eq!(
+        decoded,
+        [
+            Ok(Ok(SaveResult::Saved)),
+            Ok(Ok(SaveResult::NoChange)),
+            Ok(Err(DecodeError::OutOfRange {
+                id: SM_SAVE_CONFIGURATION,
+                field: "result",
+                value: 2,
+            })),
+        ]
+    );
+}
