@@ -6,7 +6,8 @@
 //!
 //! - the [`framing`]: [`MessageId`](framing::MessageId), checksums, an
 //!   encoder and a streaming [`Deframer`](framing::Deframer);
-//! - the [`message`] IDs, with the length of each message both ways.
+//! - the [`message`] IDs, with the length of each message both ways;
+//! - [`units`] as types, all integers, as the messages carry them.
 //!
 //! It is `no_std`, does not allocate and does no floating-point
 //! arithmetic: an encoder writes into the caller's buffer, and a deframer
@@ -32,6 +33,7 @@ use thiserror::Error;
 
 pub mod framing;
 pub mod message;
+pub mod units;
 
 /// Which way a message travels between a host and its Oncore.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
