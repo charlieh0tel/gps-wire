@@ -1,0 +1,24 @@
+[package]
+name = "motorola-oncore"
+description = "Motorola Oncore binary messages: @@ framing, message IDs and lengths, integer units, and the host side of an M12+ timing receiver; no_std"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "GPL-3.0-only"
+keywords = ["gps", "oncore", "motorola", "no-std", "timing"]
+categories = ["embedded", "no-std", "parser-implementations"]
+
+[workspace]
+
+[dependencies]
+thiserror = { version = "2.0.21", default-features = false }
+
+[lints.rust]
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unsafe_code = "deny"
+
+[lints.clippy]
+doc_markdown = "warn"
+enum_glob_use = "deny"
+todo = "warn"
