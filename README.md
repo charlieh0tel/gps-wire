@@ -167,6 +167,12 @@ repository.
 - The CNS Clock II manual, CNS Systems, 2024, "Extended Motorola Format
   Commands" (p. 76): `@@Sm` alone.
 
+## Contributing
+
+Run `git config core.hooksPath .githooks` once per clone: the
+`commit-msg` hook refuses a message that credits an AI assistant, as CI
+does across the history.
+
 ## License
 
 GPL-3.0-only; see [`LICENSE`](LICENSE).
