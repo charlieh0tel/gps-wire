@@ -1,0 +1,172 @@
+# gps-wire
+
+Wire formats and codecs for GPS receivers, in Rust: the bytes on the
+link between a host and its receiver, for the host's side and the
+receiver's side of it.  The crates hold no receiver behavior and do no
+I/O.  Bring your own port: a caller reads and writes the bytes, and the
+crates encode, frame and decode them.
+
+`no_std`, no allocation, no floating point, no features to choose.
+Every quantity is an integer type in the unit and resolution the wire
+carries.
+
+| Crate | What it holds |
+| --- | --- |
+| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, and the codec terms `Direction` and `NoRoom`. |
+| [`motorola-oncore`](crates/motorola-oncore) | The Motorola Oncore binary protocol: `@@` framing and a streaming deframer, message IDs and length tables, and the host side of the M12+ messages. |
+
+The framing and length tables serve either side of the link: a deframer
+reads a host's commands as well as a receiver's responses.  The M12+
+messages are encoded and decoded from the host's side only.
+
+## Receivers
+
+The Motorola Oncore family, as far as the messages below go.  Each part
+was checked against:
+
+- **Framing**: the M12+ guide's frame and checksum (pp. 30-34).  Where
+  the guide says only that a bad frame is discarded, the deframer picks
+  the stream up again as the HP SmartClock receivers' firmware does.
+- **The SmartClock message table**: every message some HP SmartClock
+  firmware image sends its Oncore or decodes from it, each length from
+  the manual page cited, and the images whose own table holds it.
+- **The M12+ host side**: the M12+ guide, and bench observations of a
+  Synergy SSR-M8F+ in a CNS Clock II where its documentation says so.
+
+Each protocol covers only the messages listed here.
+
+## Coverage
+
+"Command" is what a host sends; "response" what the receiver sends.
+"Encode" and "decode" are codecs this crate has; "length" is a length
+for framing only, the message not decoded.  "On a receiver" says whether
+the code's documentation records a check on a receiver; **no** marks a
+row with none.
+
+### M12+ host side (`motorola_oncore::m12`)
+
+A page without a manual's name is the M12+ guide's.
+
+| ID | Name | Command | Response | Manual | On a receiver |
+| --- | --- | --- | --- | --- | --- |
+| `@@Ag` | Satellite mask angle | encode (query, set) | decode | pp. 74-75 | **no** |
+| `@@Aq` | Ionospheric correction select | encode (query, set) | decode | pp. 90-91 | **no** |
+| `@@As` | Position hold parameters | encode (query, set) | decode | pp. 94-95 | **no** |
+| `@@Aw` | Time correction select | encode (query, set) | decode | pp. 98-99 | **no** |
+| `@@Ay` | 1PPS time offset | encode (query, set) | decode | pp. 100-101 | **no** |
+| `@@Az` | 1PPS cable delay correction | encode (query, set) | decode | pp. 102-103 | **no** |
+| `@@Bb` | Visible Satellite Status Message | length | length | p. 105 | **no**: sent unasked by a CNS Clock II, its length not checked |
+| `@@Cj` | Receiver ID | encode (query) | decode | pp. 128-129 | **no** |
+| `@@Gc` | 1PPS Control Message | encode (query, set) | decode | pp. 144-145 | SSR-M8F+ answers the query |
+| `@@Gd` | Position Control Message | encode (query, set) | decode | pp. 146-147 | SSR-M8F+ |
+| `@@Ge` | Time RAIM Select Message | encode (query, set) | decode | pp. 148-149 | **no** |
+| `@@Gf` | Time RAIM Alarm Message | encode (query, set) | decode | pp. 150-151 | **no** |
+| `@@Ha` | 12 Channel Position/Status/Data Message | encode (request) | decode | pp. 157-160 | SSR-M8F+ |
+| `@@Hn` | 12 Channel Time RAIM Status Message | encode (request) | decode | p. 167 | SSR-M8F+ |
+| `@@Hr` | Inverse Differential with Pseudorange Output | length | length | pp. 168, 169, 172 | length agrees with a CNS Clock II's; **undecoded** |
+| `@@Sm` | Save configuration to non-volatile memory | encode | decode | CNS Clock II manual p. 76 | SSR-M8F+ |
+| `@@Wo` | Unknown | - | length | none: **undocumented** | length measured on a CNS Clock II |
+
+`@@Sm` is a Synergy SSR-M8 series command, not an M12+ message.  `@@Wo`
+is in no manual and its meaning is not known.
+
+### SmartClock message table (`motorola_oncore::message`)
+
+Lengths both ways, for framing; no message here is decoded.  A dash is
+a direction no SmartClock image uses.
+
+| ID | Name | Command | Response | Manual | On a receiver |
+| --- | --- | --- | --- | --- | --- |
+| `@@Aa` | Time of Day | length | length | VP p. 6 | **no** |
+| `@@Ab` | GMT Correction | length | length | VP p. 10 | **no** |
+| `@@AB` | Application Type Select | length | length | VP p. 12 | **no** |
+| `@@Ac` | Date | length | length | VP p. 14 | **no** |
+| `@@AC` | 2-D to 0-D HDOP Threshold | length | length | VP p. 16 | **no** |
+| `@@Ad` | Latitude | length | length | VP p. 18 | **no** |
+| `@@AD` | Correction Thresholds | length | length | VP p. 20 | **no** |
+| `@@Ae` | Longitude | length | length | VP p. 22 | **no** |
+| `@@Af` | Height | length | length | VP p. 26 | **no** |
+| `@@Ag` | Satellite Mask Angle | length | length | VP p. 28 | **no** |
+| `@@Ah` | Satellite Select Options | length | length | VP p. 30 | **no** |
+| `@@Ai` | Manual Satellite Select | length | length | VP p. 32 | **no** |
+| `@@Aj` | xDOP Type | length | length | VP p. 34 | **no** |
+| `@@Ak` | xDOP Hysteresis | length | length | VP p. 38 | **no** |
+| `@@Al` | 3-D to 2-D xDOP Threshold | length | length | VP p. 40 | **no** |
+| `@@Am` | Satellite Ignore List | length | length | VP p. 42 | **no** |
+| `@@An` | Almanac Update Option | length | length | VP p. 44 | **no** |
+| `@@Ao` | Datum Select | length | - | VP p. 46, M12+ p. 83, UT p. 6.33 | **no** |
+| `@@Ap` | Set User Defined Datum | - | length | VP pp. 48-49 | **no** |
+| `@@Aq` | Atmospheric Correction Mode | length | length | VP p. 51 | **no** |
+| `@@Ar` | Position Fix Algorithm Type | length | length | VP p. 53 | **no** |
+| `@@As` | Position-Hold Position | length | length | VP p. 55 | **no** |
+| `@@At` | Position-Hold Mode Select | length | length | VP p. 57 | **no** |
+| `@@Au` | Altitude-Hold Height | length | length | VP p. 59 | **no** |
+| `@@Av` | Altitude-Hold Select | length | length | VP p. 61 | **no** |
+| `@@Aw` | UTC/GPS Time Mode Select | length | length | VP p. 63 | **no** |
+| `@@Ax` | Measurement Epoch Offset Option | length | length | VP p. 65 | **no** |
+| `@@Ay` | 1PPS Time Offset | length | length | VP p. 67 | **no** |
+| `@@Az` | 1PPS Cable Delay | length | length | VP p. 69 | **no** |
+| `@@Ba` | 6 Channel Position/Status/Data Output Message | length | length | VP pp. 71-73 | **no** |
+| `@@Bb` | Visible Satellite Status Message | length | length | VP p. 75 | **no** |
+| `@@Bc` | 6 Channel xDOP Table Status Message | length | length | VP p. 77 | **no** |
+| `@@Bd` | Almanac Status Message | length | length | VP p. 79 | **no** |
+| `@@Bh` | Pseudorange Correction Output Message | length | - | VP p. 90 | **no** |
+| `@@Bj` | Leap Second Pending Status | length | length | VP p. 94 | **no** |
+| `@@Bk` | 6 Channel Position/Status/Data Extension Message | length | length | VP pp. 96-98 | **no** |
+| `@@Bn` | 6 Channel Time RAIM Setup and Status Message | length | length | VP pp. 104-106 | **no** |
+| `@@Bo` | UTC Offset Status Message | length | length | UT p. 6.81 | **no** |
+| `@@Ca` | 6 Channel Self-Test | length | length | VP p. 108 | **no** |
+| `@@Ce` | Pseudorange Correction Input | - | length | VP pp. 90, 115 | **no** |
+| `@@Cf` | Set-to-Defaults | length | length | VP p. 117 | **no** |
+| `@@Cg` | Position Fix/Idle Mode Select | length | length | VP p. 119 | **no** |
+| `@@Ci` | Switch I/O Format | length | - | VP p. 121 | **no** |
+| `@@Cj` | Receiver ID Message | length | length | VP p. 123 | **no** |
+| `@@Ea` | 8 Channel Position/Status/Data Message | length | length | VP pp. 125-126 | **no** |
+| `@@Ek` | 8 Channel Position/Status/Data Extension Message | length | length | VP pp. 135-137 | **no** |
+| `@@En` | 8 Channel Time RAIM Setup and Status Message | length | length | VP pp. 140-142 | **no** |
+| `@@Fa` | 8 Channel Self-Test | length | length | VP p. 144 | **no** |
+| `@@Gj` | Leap Second Pending Message | length | length | M12+ p. 153 | **no** |
+| `@@Sz` | System Power-On Failure | - | length | UT p. 6.39, M12+ p. 177 | **no** |
+| `@@Ta` | DCXO record, in no manual (undocumented) | length | length | none | **no** |
+
+## Notes
+
+- `Prn` and `PrnSet` are GPS satellites 1 to 32 only, by design.
+- `Position` is at the Oncore's resolution: latitude and longitude in
+  milliarcseconds, heights in centimeters.  The M12+ reports its mean
+  sea level height as 0 (`PositionStatus::filtered`).
+- The `Debug` output of a type that holds a position prints its
+  coordinates.  A caller that must keep a location private must not
+  print such a value.
+
+## Using it
+
+Distribution is by git tag.  Name both crates by the same URL and tag:
+
+```toml
+[dependencies]
+gps-types = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.1.0" }
+motorola-oncore = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.1.0" }
+```
+
+One tag pins both crates.  Every crate in one build that depends on
+them must name the same tag, or Cargo builds two copies whose types do
+not mix.
+
+## Manuals
+
+The code cites these by the page each prints.  None is part of this
+repository.
+
+- *VP Oncore Command Reference*, Synergy Systems, October 2, 2001 (VP).
+- *Oncore User's Guide*, Motorola TRM0003 revision 3.2, June 1998,
+  chapter 6, "I/O Commands" (UT).
+- *Oncore Engineering Note: UT Plus Oncore*.
+- *M12+ GPS Receiver User's Guide*, Motorola, revision 6.X, 09FEB05
+  (M12+).
+- The CNS Clock II manual, CNS Systems, 2024, "Extended Motorola Format
+  Commands" (p. 76): `@@Sm` alone.
+
+## License
+
+GPL-3.0-only; see [`LICENSE`](LICENSE).

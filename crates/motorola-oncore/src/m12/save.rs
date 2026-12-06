@@ -1,7 +1,7 @@
 //! `@@Sm`, save configuration to non-volatile memory: not an M12+
 //! message but one of the commands a Synergy SSR-M8 series receiver
-//! adds in its Motorola emulation, as CNS Systems' manual of 2024 for
-//! the CNS Clock II documents them ("Extended Motorola Format
+//! adds to the Motorola messages it speaks, as CNS Systems' manual of
+//! 2024 for the CNS Clock II documents them ("Extended Motorola Format
 //! Commands", p. 76).  The M12+ guide has no such message.
 //!
 //! Bench observation of a Synergy SSR-M8F+ in a CNS Clock II: it
