@@ -1,0 +1,16 @@
+[package]
+name = "motorola-oncore"
+description = "Motorola Oncore binary messages: @@ framing, message IDs and lengths, integer units, and the host side of an M12+ timing receiver; no_std"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["gps", "oncore", "motorola", "no-std", "timing"]
+categories = ["embedded", "no-std", "parser-implementations"]
+
+[dependencies]
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
