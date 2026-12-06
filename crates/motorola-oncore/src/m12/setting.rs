@@ -7,7 +7,6 @@
 //! stands.  An answer that shows no change to a set means the command
 //! was malformed or out of range (p. 31).
 
-use crate::NoRoom;
 use crate::framing::Frame;
 use crate::framing::MessageId;
 use crate::framing::encode;
@@ -26,14 +25,15 @@ use crate::message::AS_HOLD_POSITION;
 use crate::message::AW_TIME_MODE;
 use crate::message::AY_PULSE_OFFSET;
 use crate::message::AZ_CABLE_DELAY;
-use crate::units::Centimeters;
-use crate::units::Degrees;
-use crate::units::HundredNanoseconds;
-use crate::units::MilliArcSeconds;
-use crate::units::Nanoseconds;
 use crate::values::AtmosphericCorrection;
 use crate::values::PulseMode;
-use crate::values::TimeBase;
+use gps_types::codec::NoRoom;
+use gps_types::units::Centimeters;
+use gps_types::units::Degrees;
+use gps_types::units::HundredNanoseconds;
+use gps_types::units::MilliArcSeconds;
+use gps_types::units::Nanoseconds;
+use gps_types::values::TimeBase;
 
 /// The byte a query's data is made of.
 pub const QUERY: u8 = 0xFF;

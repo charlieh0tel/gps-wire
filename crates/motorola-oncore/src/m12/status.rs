@@ -10,7 +10,6 @@
 //! fields otherwise than the guide says; a Synergy SSR-M8F+ does
 //! (bench observations, on [`PositionStatus`]).
 
-use crate::NoRoom;
 use crate::framing::Frame;
 use crate::m12::Coded;
 use crate::m12::DecodeError;
@@ -20,21 +19,22 @@ use crate::m12::fields::Reader;
 use crate::m12::message::HA_POSITION_STATUS;
 use crate::m12::message::OutputRate;
 use crate::m12::message::encode_rate;
-use crate::units::Centimeters;
-use crate::units::CentimetersPerSecond;
 use crate::units::HalfDegreesCelsius;
-use crate::units::MilliArcSeconds;
-use crate::units::Minutes;
-use crate::units::Nanoseconds;
 use crate::units::OffsetHertz;
-use crate::units::Seconds;
-use crate::units::TenthDegrees;
-use crate::units::Tenths;
-use crate::values::DateTime;
-use crate::values::Position;
-use crate::values::TimeBase;
 use crate::values::Tracking;
-use crate::values::Ura;
+use gps_types::codec::NoRoom;
+use gps_types::units::Centimeters;
+use gps_types::units::CentimetersPerSecond;
+use gps_types::units::MilliArcSeconds;
+use gps_types::units::Minutes;
+use gps_types::units::Nanoseconds;
+use gps_types::units::Seconds;
+use gps_types::units::TenthDegrees;
+use gps_types::units::Tenths;
+use gps_types::values::DateTime;
+use gps_types::values::Position;
+use gps_types::values::TimeBase;
+use gps_types::values::Ura;
 
 /// The channels the message reports, each in turn.
 pub const CHANNELS: usize = 12;

@@ -1,20 +1,8 @@
-//! Values the messages carry that more than one message gives: the same
-//! meaning, whatever the message's code for it.
+//! Values the Oncore messages carry that more than one message gives:
+//! the same meaning, whatever the message's code for it.  The values
+//! other receivers share are `gps_types`' [`values`](gps_types::values).
 //!
 //! A page cited without a manual's name is the VP's.
-
-use crate::units::Centimeters;
-use crate::units::MilliArcSeconds;
-
-/// The time an engine reports and puts its 1 PPS on (`@@Aw`, pp. 62 and
-/// 63).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TimeBase {
-    /// GPS time.
-    Gps,
-    /// UTC.
-    Utc,
-}
 
 /// When an engine puts out its 1 PPS: the 1PPS control mode of `@@Bn`
 /// and `@@En` (pp. 102, 104 and 140).
@@ -64,19 +52,6 @@ pub enum RaimAbility {
     Neither,
 }
 
-/// Where the antenna is (p. 71).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Position {
-    /// Latitude, north positive.
-    pub latitude: MilliArcSeconds,
-    /// Longitude, east positive.
-    pub longitude: MilliArcSeconds,
-    /// Height above the GPS reference ellipsoid.
-    pub ellipsoid: Centimeters,
-    /// Height above mean sea level.
-    pub mean_sea_level: Centimeters,
-}
-
 /// How far a receiver channel has got with a satellite, least first:
 /// an Oncore's channel tracking modes 0 to 8 (p. 72).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -99,48 +74,4 @@ pub enum Tracking {
     Ephemeris,
     /// It can be used for a fix.
     Position,
-}
-
-/// The highest user range accuracy index a satellite sends (p. 98:
-/// "0-15 is valid URA").
-pub const URA_MAX: u8 = 15;
-
-/// A satellite's user range accuracy index as it sends it, 0 to
-/// [`URA_MAX`] (p. 98).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Ura(u8);
-
-impl Ura {
-    /// `None` unless `index` is 0 to [`URA_MAX`].
-    #[must_use]
-    pub const fn new(index: u8) -> Option<Self> {
-        if index > URA_MAX {
-            return None;
-        }
-        Some(Self(index))
-    }
-
-    /// The index.
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-}
-
-/// A date and time of day, as a message sends it: any field values can
-/// be held.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct DateTime {
-    /// The year, in full.
-    pub year: u16,
-    /// 1 to 12.
-    pub month: u8,
-    /// 1 to the month's length.
-    pub day: u8,
-    /// 0 to 23.
-    pub hour: u8,
-    /// 0 to 59.
-    pub minute: u8,
-    /// 0 to 59, or 60 in an inserted leap second.
-    pub second: u8,
 }

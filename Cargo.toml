@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/motorola-oncore"]
+members = ["crates/gps-types", "crates/motorola-oncore"]
 resolver = "3"
 
 [workspace.package]

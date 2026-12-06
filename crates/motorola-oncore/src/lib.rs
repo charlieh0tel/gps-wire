@@ -7,8 +7,9 @@
 //! - the [`framing`]: [`MessageId`](framing::MessageId), checksums, an
 //!   encoder and a streaming [`Deframer`](framing::Deframer);
 //! - the [`message`] IDs, with the length of each message both ways;
-//! - [`units`] as types, all integers, as the messages carry them, and
-//!   [`values`] more than one message gives;
+//! - the Oncore's own [`units`] and the [`values`] more than one of its
+//!   messages gives; the units and values other receivers share are
+//!   `gps_types`';
 //! - the host side of an M12+ timing receiver's messages, [`m12`]: its
 //!   settings, status, receiver ID and lengths, and the `@@Sm` save of a
 //!   Synergy SSR-M8 series receiver.
@@ -36,38 +37,18 @@
 #[cfg(test)]
 extern crate std;
 
-use thiserror::Error;
-
 pub mod framing;
 pub mod m12;
 pub mod message;
 pub mod units;
 pub mod values;
 
-/// Which way a message travels between a host and its Oncore.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Direction {
-    /// From the host to the engine: a command.
-    ToEngine,
-    /// From the engine to the host: a response, solicited or not.
-    FromEngine,
-}
-
-/// An encoder's output buffer is shorter than the frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
-#[error("a frame of {needed} bytes does not fit in {room}")]
-pub struct NoRoom {
-    /// The frame's length.
-    pub needed: usize,
-    /// The buffer's.
-    pub room: usize,
-}
-
 #[cfg(test)]
 mod tests {
     use core::mem::size_of;
 
     use crate::framing::Deframer;
+    use crate::m12;
     use crate::m12::receiver_id::ReceiverId;
     use crate::m12::status::PositionStatus;
     use crate::m12::time_raim::TimeRaimStatus;
@@ -79,12 +60,13 @@ mod tests {
     const LARGEST_VALUE: usize = 512;
 
     /// The largest values the crate builds, a deframer of its longest
-    /// message among them, fit.
+    /// message and one of the M12+'s among them, fit.
     #[test]
     fn no_value_is_large() {
         let sizes = [
             size_of::<Deframer<MAX_RESPONSE>>(),
             size_of::<Deframer<MAX_COMMAND>>(),
+            size_of::<Deframer<{ m12::message::MAX_RESPONSE }>>(),
             size_of::<PositionStatus>(),
             size_of::<TimeRaimStatus>(),
             size_of::<ReceiverId<'_>>(),

@@ -10,13 +10,13 @@
 //! another message or length; a line that is missing, or not text, is
 //! `None`.
 
-use crate::NoRoom;
 use crate::framing::Frame;
 use crate::framing::encode;
 use crate::m12::DecodeError;
 use crate::m12::data_of;
 use crate::m12::exact;
 use crate::message::CJ_RECEIVER_ID;
+use gps_types::codec::NoRoom;
 
 /// The length of its data (p. 129: 294 bytes in all).
 const DATA_LENGTH: usize = 287;

@@ -4,7 +4,6 @@
 use core::num::NonZeroU8;
 use std::vec::Vec;
 
-use crate::NoRoom;
 use crate::framing::Deframer;
 use crate::framing::FrameError;
 use crate::framing::MessageId;
@@ -56,23 +55,24 @@ use crate::message::AS_HOLD_POSITION;
 use crate::message::AY_PULSE_OFFSET;
 use crate::message::BB_VISIBLE_SATELLITES;
 use crate::message::CJ_RECEIVER_ID;
-use crate::units::Centimeters;
-use crate::units::Degrees;
 use crate::units::HalfDegreesCelsius;
-use crate::units::HundredNanoseconds;
-use crate::units::MilliArcSeconds;
-use crate::units::Minutes;
-use crate::units::Nanoseconds;
 use crate::units::OffsetHertz;
-use crate::units::Prn;
-use crate::units::Seconds;
 use crate::values::AtmosphericCorrection;
-use crate::values::DateTime;
 use crate::values::PulseMode;
 use crate::values::RaimAbility;
 use crate::values::RaimSolution;
-use crate::values::TimeBase;
 use crate::values::Tracking;
+use gps_types::codec::NoRoom;
+use gps_types::units::Centimeters;
+use gps_types::units::Degrees;
+use gps_types::units::HundredNanoseconds;
+use gps_types::units::MilliArcSeconds;
+use gps_types::units::Minutes;
+use gps_types::units::Nanoseconds;
+use gps_types::units::Prn;
+use gps_types::units::Seconds;
+use gps_types::values::DateTime;
+use gps_types::values::TimeBase;
 
 /// A frame of `id` with `data`.
 fn frame(id: MessageId, data: &[u8]) -> Vec<u8> {

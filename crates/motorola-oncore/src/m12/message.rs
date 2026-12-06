@@ -6,8 +6,6 @@
 
 use core::num::NonZeroU8;
 
-use crate::Direction;
-use crate::NoRoom;
 use crate::framing::MessageId;
 use crate::framing::encode;
 use crate::message::AG_MASK_ANGLE;
@@ -18,7 +16,9 @@ use crate::message::AY_PULSE_OFFSET;
 use crate::message::AZ_CABLE_DELAY;
 use crate::message::BB_VISIBLE_SATELLITES;
 use crate::message::CJ_RECEIVER_ID;
-use crate::units::Seconds;
+use gps_types::codec::Direction;
+use gps_types::codec::NoRoom;
+use gps_types::units::Seconds;
 
 /// `@@Gc`, 1PPS Control Message.
 pub const GC_PULSE_CONTROL: MessageId = MessageId::new(*b"Gc");

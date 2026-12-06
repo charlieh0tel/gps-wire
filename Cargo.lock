@@ -3,9 +3,17 @@
 version = 4
 
 [[package]]
+name = "gps-types"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "motorola-oncore"
 version = "0.1.0"
 dependencies = [
+ "gps-types",
  "thiserror",
 ]
 

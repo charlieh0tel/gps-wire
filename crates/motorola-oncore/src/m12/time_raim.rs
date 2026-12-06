@@ -6,7 +6,6 @@
 //! frame of another message or length, and gives a code the guide gives
 //! no meaning as itself ([`Coded::Unknown`]).
 
-use crate::NoRoom;
 use crate::framing::Frame;
 use crate::m12::Coded;
 use crate::m12::DecodeError;
@@ -17,11 +16,12 @@ use crate::m12::message::HN_TIME_RAIM;
 use crate::m12::message::OutputRate;
 use crate::m12::message::encode_rate;
 use crate::m12::status::CHANNELS;
-use crate::units::Nanoseconds;
-use crate::units::PrnSet;
 use crate::values::RaimAbility;
 use crate::values::RaimSolution;
-use crate::values::TimeBase;
+use gps_types::codec::NoRoom;
+use gps_types::units::Nanoseconds;
+use gps_types::units::PrnSet;
+use gps_types::values::TimeBase;
 
 /// The length of its data (p. 167: 78 bytes in all).
 const DATA_LENGTH: usize = 71;

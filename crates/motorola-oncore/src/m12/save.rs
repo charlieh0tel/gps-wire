@@ -8,7 +8,6 @@
 //! answers a save with [`SaveResult::Saved`], and the position hold it
 //! had been set to survived a power cycle only after one.
 
-use crate::NoRoom;
 use crate::framing::Frame;
 use crate::framing::encode;
 use crate::m12::DecodeError;
@@ -16,6 +15,7 @@ use crate::m12::data_of;
 use crate::m12::exact;
 use crate::m12::message::SM_SAVE_CONFIGURATION;
 use crate::m12::unknown;
+use gps_types::codec::NoRoom;
 
 /// The command's two values that save all settings; any other saves
 /// nothing (p. 76).

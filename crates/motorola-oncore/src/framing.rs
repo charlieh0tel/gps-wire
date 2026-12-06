@@ -41,7 +41,7 @@ use core::fmt;
 
 use thiserror::Error;
 
-use crate::NoRoom;
+use gps_types::codec::NoRoom;
 
 /// A frame's first two bytes.
 const START: [u8; 2] = *b"@@";
@@ -547,8 +547,6 @@ mod tests {
     use super::OVERHEAD;
     use super::checksum;
     use super::encode;
-    use crate::Direction;
-    use crate::NoRoom;
     use crate::message::AA_TIME_OF_DAY;
     use crate::message::AG_MASK_ANGLE;
     use crate::message::AO_DATUM_SELECT;
@@ -572,6 +570,8 @@ mod tests {
     use crate::message::MESSAGES;
     use crate::message::command_length;
     use crate::message::response_length;
+    use gps_types::codec::Direction;
+    use gps_types::codec::NoRoom;
 
     /// What a deframer found, owned: a frame's ID and data, or an error.
     type Event = Result<(MessageId, Vec<u8>), FrameError>;

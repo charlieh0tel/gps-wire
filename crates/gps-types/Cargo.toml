@@ -1,0 +1,16 @@
+[package]
+name = "gps-types"
+description = "Receiver-neutral types for GPS receivers' wire formats: integer units, positions, dates and times, and codec terms; no_std"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["gps", "units", "no-std", "timing"]
+categories = ["embedded", "no-std"]
+
+[dependencies]
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

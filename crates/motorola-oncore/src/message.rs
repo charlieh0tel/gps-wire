@@ -15,9 +15,9 @@
 //! are three pairs of different messages, and no other two IDs here
 //! differ only in case.
 
-use crate::Direction;
 use crate::framing::MessageId;
 use crate::framing::OVERHEAD;
+use gps_types::codec::Direction;
 
 // The IDs of the messages in `MESSAGES`, each named as "Names" in the
 // module's documentation says, with its manual's title.
@@ -446,9 +446,9 @@ mod tests {
     use super::length;
     use super::message;
     use super::response_length;
-    use crate::Direction;
     use crate::framing::MessageId;
     use crate::framing::OVERHEAD;
+    use gps_types::codec::Direction;
 
     /// Both directions.
     const DIRECTIONS: [Direction; 2] = [Direction::ToEngine, Direction::FromEngine];
