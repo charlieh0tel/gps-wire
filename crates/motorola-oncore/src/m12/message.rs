@@ -96,13 +96,13 @@ impl Message {
         }
     }
 
-    /// Its length one way, a whole frame: [`Direction::ToEngine`] is
+    /// Its length one way, a whole frame: [`Direction::ToReceiver`] is
     /// from the host to the receiver.
     #[must_use]
     pub const fn length(&self, direction: Direction) -> Option<usize> {
         match direction {
-            Direction::ToEngine => self.command,
-            Direction::FromEngine => self.response,
+            Direction::ToReceiver => self.command,
+            Direction::FromReceiver => self.response,
         }
     }
 }
@@ -181,7 +181,7 @@ pub const fn length(id: MessageId, direction: Direction) -> Option<usize> {
 /// host sends.
 #[must_use]
 pub const fn command_length(id: MessageId) -> Option<usize> {
-    length(id, Direction::ToEngine)
+    length(id, Direction::ToReceiver)
 }
 
 /// The length of the message a receiver sends ([`length`]): the lengths
@@ -191,7 +191,7 @@ pub const fn command_length(id: MessageId) -> Option<usize> {
 /// asks this first.
 #[must_use]
 pub const fn response_length(id: MessageId) -> Option<usize> {
-    length(id, Direction::FromEngine)
+    length(id, Direction::FromReceiver)
 }
 
 /// The longest of [`MESSAGES`] one way.
@@ -212,8 +212,8 @@ const fn longest(direction: Direction) -> usize {
 /// The longest command of the M12+ table, this module's [`MESSAGES`]:
 /// room for a [`Deframer`](crate::framing::Deframer) of
 /// [`command_length`].
-pub const M12_MAX_COMMAND: usize = longest(Direction::ToEngine);
+pub const M12_MAX_COMMAND: usize = longest(Direction::ToReceiver);
 /// The longest message a receiver sends of the M12+ table, this module's
 /// [`MESSAGES`]: room for a [`Deframer`](crate::framing::Deframer) of
 /// [`response_length`].
-pub const M12_MAX_RESPONSE: usize = longest(Direction::FromEngine);
+pub const M12_MAX_RESPONSE: usize = longest(Direction::FromReceiver);

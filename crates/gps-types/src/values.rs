@@ -6,7 +6,7 @@
 use crate::units::Centimeters;
 use crate::units::MilliArcSeconds;
 
-/// The time an engine reports and puts its 1 PPS on (`@@Aw`, pp. 62 and
+/// The time a receiver reports and puts its 1 PPS on (`@@Aw`, pp. 62 and
 /// 63).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TimeBase {

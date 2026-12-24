@@ -236,7 +236,7 @@ enum State {
 /// Every function or closure from an ID to a length is one, so
 /// [`command_length`] and [`response_length`] are.  A caller whose
 /// lengths depend on something known only at run time, such as which
-/// engine is attached, gives a closure that captures it or, where the
+/// receiver is attached, gives a closure that captures it or, where the
 /// deframer's type must be written out, as a `static`'s must, a type of
 /// its own that implements this ([`Deframer::with_lengths`]).
 ///
@@ -256,7 +256,7 @@ impl<F: Fn(MessageId) -> Option<usize>> MessageLengths for F {
 
 /// The [`MessageLengths`] of a [`Deframer`] that names none: a function,
 /// or a closure that captures nothing.  [`command_length`] reads what a
-/// host sends and [`response_length`] what an engine sends; a caller
+/// host sends and [`response_length`] what a receiver sends; a caller
 /// may give its own.
 ///
 /// [`command_length`]: crate::message::command_length
@@ -341,7 +341,7 @@ impl<const N: usize, L: MessageLengths> Deframer<N, L> {
     /// use motorola_oncore::message::MAX_RESPONSE;
     /// use motorola_oncore::message::response_length;
     ///
-    /// /// What a caller chooses to frame: an engine's messages, less the
+    /// /// What a caller chooses to frame: a receiver's messages, less the
     /// /// eight-channel ones until it is told to take them.
     /// struct Chosen {
     ///     eight: bool,
@@ -580,7 +580,7 @@ mod tests {
     type Event = Result<(MessageId, Vec<u8>), FrameError>;
 
     /// Both directions.
-    const DIRECTIONS: [Direction; 2] = [Direction::ToEngine, Direction::FromEngine];
+    const DIRECTIONS: [Direction; 2] = [Direction::ToReceiver, Direction::FromReceiver];
 
     /// Bytes a frame's data must carry untouched: starts, ends, both
     /// extremes.
@@ -616,7 +616,7 @@ mod tests {
         events
     }
 
-    /// The same, of an engine's messages in one chunk.
+    /// The same, of a receiver's messages in one chunk.
     fn responses(stream: &[u8]) -> Vec<Event> {
         deframe::<MAX_RESPONSE>(response_length, &[stream])
     }
@@ -753,8 +753,8 @@ mod tests {
                     continue;
                 };
                 let lengths: Lengths = match direction {
-                    Direction::ToEngine => command_length,
-                    Direction::FromEngine => response_length,
+                    Direction::ToReceiver => command_length,
+                    Direction::FromReceiver => response_length,
                 };
                 let data = awkward(data);
                 let bytes = framed(row.id, &data);
@@ -1087,7 +1087,7 @@ mod tests {
     }
 
     /// Lengths that depend on something set at run time, as a type that
-    /// can be written out: an engine's messages, the eight-channel ones
+    /// can be written out: a receiver's messages, the eight-channel ones
     /// only if `eight`.
     struct Chosen {
         eight: bool,

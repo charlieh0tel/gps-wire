@@ -44,7 +44,7 @@
 //!   the guide.
 //! - **Byte order.**  The guide does not give the order of a field's
 //!   bytes.  This module takes them most significant first, as the HP
-//!   `SmartClock` receivers' firmware, written for Motorola's engines,
+//!   `SmartClock` receivers' firmware, written for Motorola's Oncores,
 //!   decodes them; a signed field is two's complement (p. 31).
 //! - **What a receiver does** is not modeled.  Where one has been seen
 //!   to answer otherwise than the guide says, the type's documentation
