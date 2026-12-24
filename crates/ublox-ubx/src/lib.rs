@@ -2,16 +2,9 @@
 //! u-blox receiver, every field decoded, and those it sends one to set
 //! it up, each encoded whole.
 //!
-//! A codec alone: it depends on no other crate of this workspace, so a
-//! microcontroller with a u-blox module and a host reading a recording
-//! frame and unframe with the same code.  `smartclock-gps-ublox` makes its
-//! messages into `smartclock-gps` records.  It is `no_std`, does not
-//! allocate and does no floating-point arithmetic.
-//!
-//! The format is that of the u-blox 8 / u-blox M8 receiver description
-//! including protocol specification, UBX-13003221, revision R28.  No
-//! copy is in `third_party/`; a section and page cited here are that
-//! revision's, the page as printed.
+//! A codec alone, so a microcontroller with a u-blox module and a host
+//! reading a recording frame and unframe with the same code.  It is
+//! `no_std`, does not allocate and does no floating-point arithmetic.
 //!
 //! A frame is the two sync bytes `B5 62`, a class, an ID, the payload's
 //! length as a little-endian 16-bit count, the payload, and two checksum
@@ -106,6 +99,25 @@
 //! next.  So a damaged length that passes costs at most the longest
 //! such message, 8176 bytes of `RXM-RAWX`'s 255 measurements, and only
 //! if the header's count agrees with it.
+//!
+//! # Positions in errors
+//!
+//! A [`FrameError`](frame::FrameError) or an
+//! [`EncodeError`](frame::EncodeError) carries a message's ID, lengths,
+//! counts and checksums, and no field of a payload.  The `Debug` of a
+//! decoded message, a [`Frame`](frame::Frame), a
+//! [`Deframer`](frame::Deframer) or a [`Streamer`](frame::Streamer)
+//! prints what it holds, a position among it.
+//!
+//! # Manuals
+//!
+//! A section and page cited here are the ones a manual prints.  One
+//! cited without a manual's name is UBX-13003221's, or in [`subframe`]
+//! IS-GPS-200N's:
+//!
+//! - UBX-13003221: u-blox 8 / u-blox M8 receiver description including
+//!   protocol specification, revision R28.
+//! - IS-GPS-200N: the GPS interface specification.
 
 #![no_std]
 
