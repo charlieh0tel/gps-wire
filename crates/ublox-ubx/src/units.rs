@@ -1,35 +1,12 @@
 //! Units as types, all integers, each at a UBX field's width and
-//! resolution.
+//! resolution: those that are UBX's own, the units other receivers
+//! share being `gps_types::units`'.
 //!
 //! A field the document gives as floating point (`R4`, `R8`) is kept
 //! as its bits, [`F32Bits`] and [`F64Bits`]: nothing here does
 //! floating-point arithmetic, which a microcontroller without a
 //! floating-point unit pays for in code, and a caller that wants the
 //! number has `f32::from_bits` and `f64::from_bits`.
-
-/// A count of seconds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Seconds<T>(pub T);
-
-/// A count of milliseconds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Milliseconds<T>(pub T);
-
-/// A count of nanoseconds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Nanoseconds<T>(pub T);
-
-/// An angle in degrees.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Degrees<T>(pub T);
-
-/// A length in decimeters: a pseudorange residual.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Decimeters(pub i16);
-
-/// A carrier-to-noise density ratio in dB-Hz: a satellite's signal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct DecibelHertz(pub u8);
 
 /// A length in millimeters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -67,10 +44,6 @@ pub struct TenMicrodegrees<T>(pub T);
 /// An angle in hundredths of a degree: a magnetic declination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct HundredthDegrees<T>(pub T);
-
-/// A dimensionless figure in tenths: a dilution of precision's mask.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Tenths(pub u16);
 
 /// A dimensionless figure in hundredths: a dilution of precision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

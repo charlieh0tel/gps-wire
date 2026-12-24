@@ -64,7 +64,6 @@ use crate::cfg::cfg_gnss_length;
 use crate::frame::Deframer;
 use crate::frame::Encode;
 use crate::frame::EncodeError;
-use crate::frame::NoRoom;
 use crate::frame::OVERHEAD;
 use crate::frame::message_id;
 use crate::frame::poll;
@@ -105,18 +104,19 @@ use crate::mga::INI_POS_LLH_LENGTH;
 use crate::mga::MgaIniPosLlh;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
-use crate::units::DecibelHertz;
-use crate::units::Degrees;
 use crate::units::F32Bits;
 use crate::units::F64Bits;
 use crate::units::HundredNanodegrees;
 use crate::units::Meters;
 use crate::units::Millimeters;
-use crate::units::Milliseconds;
-use crate::units::Nanoseconds;
-use crate::units::Seconds;
 use crate::units::SquareCentimeters;
-use crate::units::Tenths;
+use gps_types::codec::NoRoom;
+use gps_types::units::DecibelHertz;
+use gps_types::units::Degrees;
+use gps_types::units::Milliseconds;
+use gps_types::units::Nanoseconds;
+use gps_types::units::Seconds;
+use gps_types::units::Tenths;
 
 /// The frames, as hex.
 const PRT: &str =

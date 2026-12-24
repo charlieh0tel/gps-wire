@@ -7,20 +7,20 @@ use crate::fields::Fields;
 use crate::fields::bit_field;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
-use crate::units::DecibelHertz;
-use crate::units::Decimeters;
-use crate::units::Degrees;
 use crate::units::HundredNanodegrees;
 use crate::units::HundredthDegrees;
 use crate::units::Hundredths;
 use crate::units::Millimeters;
 use crate::units::MillimetersPerSecond;
-use crate::units::Milliseconds;
-use crate::units::Nanoseconds;
 use crate::units::NanosecondsPerSecond;
 use crate::units::PicosecondsPerSecond;
-use crate::units::Seconds;
 use crate::units::TenMicrodegrees;
+use gps_types::units::DecibelHertz;
+use gps_types::units::Decimeters;
+use gps_types::units::Degrees;
+use gps_types::units::Milliseconds;
+use gps_types::units::Nanoseconds;
+use gps_types::units::Seconds;
 
 /// `NAV-SAT`'s payload before its first satellite.
 pub(crate) const NAV_SAT_HEADER: usize = 8;

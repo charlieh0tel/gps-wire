@@ -34,7 +34,7 @@
 use core::marker::PhantomData;
 use core::ops::RangeInclusive;
 
-use crate::units::Seconds;
+use gps_types::units::Seconds;
 
 /// A subframe's words.
 pub const WORDS: usize = 10;

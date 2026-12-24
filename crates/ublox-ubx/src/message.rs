@@ -38,7 +38,7 @@ use crate::rxm::SFRBX_COUNT;
 use crate::rxm::SFRBX_HEADER;
 use crate::rxm::SFRBX_WORD;
 use crate::tim::TimTp;
-use crate::units::Milliseconds;
+use gps_types::units::Milliseconds;
 
 /// The navigation results' class (section 32.6, p. 172).
 const CLASS_NAV: u8 = 0x01;

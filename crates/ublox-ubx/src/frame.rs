@@ -11,6 +11,7 @@ use crate::message::LONGEST_PART;
 use crate::message::Layout;
 use crate::message::payload_length;
 use crate::message::streamed_layout;
+use gps_types::codec::NoRoom;
 
 /// A frame's first two bytes (section 32.2, p. 168).
 pub const SYNC: [u8; 2] = [0xb5, 0x62];
@@ -77,16 +78,6 @@ const fn sum_with(sum: [u8; CHECKSUM], byte: u8) -> [u8; CHECKSUM] {
 pub fn checksum(body: &[u8]) -> [u8; CHECKSUM] {
     body.iter()
         .fold([0; CHECKSUM], |sum, &byte| sum_with(sum, byte))
-}
-
-/// The output buffer is shorter than the frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
-#[error("a frame of {needed} bytes does not fit in {room}")]
-pub struct NoRoom {
-    /// The frame's length.
-    pub needed: usize,
-    /// The buffer's.
-    pub room: usize,
 }
 
 /// Why [`encode`] wrote no frame.

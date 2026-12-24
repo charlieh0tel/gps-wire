@@ -2,9 +2,9 @@
 
 use crate::fields::Fields;
 use crate::fields::bit_field;
-use crate::units::Milliseconds;
 use crate::units::Picoseconds;
 use crate::units::SubMilliseconds;
+use gps_types::units::Milliseconds;
 
 /// `TIM-TP`'s `flags` bits (p. 433), and the values of its `raim`,
 /// in bits 2 and 3: 0 is no information.
