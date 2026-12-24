@@ -207,11 +207,11 @@ fn sat(time_of_week: u32, satellites: &[Sat]) -> Vec<u8> {
     out
 }
 
-/// `TIM-TP` (p. 432).
 /// `TIM-TP`'s `flags` with `raim` not active and active (p. 433).
 const RAIM_NOT_ACTIVE: u8 = 1 << 2;
 const RAIM_ACTIVE: u8 = 2 << 2;
 
+/// `TIM-TP` (p. 432).
 fn tp(time_of_week: u32, error: i32, week: u16, flags: u8) -> [u8; 16] {
     payload(&[
         (0, &time_of_week.to_le_bytes()),
