@@ -270,9 +270,10 @@ pub type Lengths = fn(MessageId) -> Option<usize>;
 /// not its data alone: [`HEADER`], the data and [`TRAILER`], `@@` through
 /// LF.  So `N` is the length of the longest message to be framed, as
 /// [`MESSAGES`] and the manuals give lengths: [`MAX_COMMAND`] or
-/// [`MAX_RESPONSE`] for [`message`](crate::message)'s two [`Lengths`].
-/// The longest of
-/// all is `@@Cj`'s response, 287 bytes of data:
+/// [`MAX_RESPONSE`] for [`message`](crate::message)'s two [`Lengths`],
+/// [`M12_MAX_COMMAND`] or [`M12_MAX_RESPONSE`] for
+/// [`m12::message`](crate::m12::message)'s.  The longest of all is
+/// `@@Cj`'s response, 287 bytes of data:
 ///
 /// ```
 /// use motorola_oncore::framing::HEADER;
@@ -296,6 +297,8 @@ pub type Lengths = fn(MessageId) -> Option<usize>;
 /// [`MESSAGES`]: crate::message::MESSAGES
 /// [`MAX_COMMAND`]: crate::message::MAX_COMMAND
 /// [`MAX_RESPONSE`]: crate::message::MAX_RESPONSE
+/// [`M12_MAX_COMMAND`]: crate::m12::message::M12_MAX_COMMAND
+/// [`M12_MAX_RESPONSE`]: crate::m12::message::M12_MAX_RESPONSE
 pub struct Deframer<const N: usize, L = Lengths> {
     /// A message's whole length, by its ID.
     length: L,

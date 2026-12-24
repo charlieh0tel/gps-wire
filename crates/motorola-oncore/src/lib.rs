@@ -48,7 +48,7 @@ mod tests {
     use core::mem::size_of;
 
     use crate::framing::Deframer;
-    use crate::m12;
+    use crate::m12::message::M12_MAX_RESPONSE;
     use crate::m12::receiver_id::ReceiverId;
     use crate::m12::status::PositionStatus;
     use crate::m12::time_raim::TimeRaimStatus;
@@ -66,7 +66,7 @@ mod tests {
         let sizes = [
             size_of::<Deframer<MAX_RESPONSE>>(),
             size_of::<Deframer<MAX_COMMAND>>(),
-            size_of::<Deframer<{ m12::message::MAX_RESPONSE }>>(),
+            size_of::<Deframer<M12_MAX_RESPONSE>>(),
             size_of::<PositionStatus>(),
             size_of::<TimeRaimStatus>(),
             size_of::<ReceiverId<'_>>(),
