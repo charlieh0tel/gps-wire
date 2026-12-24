@@ -207,15 +207,16 @@ Every other page of subframes 4 and 5 is given by its SV ID, undecoded.
 
 ## Using it
 
-Distribution is by git tag.  Name both crates by the same URL and tag:
+Distribution is by git tag.  Name the crates you use by the same URL and tag:
 
 ```toml
 [dependencies]
-gps-types = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.1.0" }
-motorola-oncore = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.1.0" }
+gps-types = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.0" }
+motorola-oncore = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.0" }
+ublox-ubx = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.0" }
 ```
 
-One tag pins both crates.  Every crate in one build that depends on
+One tag pins them all.  Every crate in one build that depends on
 them must name the same tag, or Cargo builds two copies whose types do
 not mix.
 
