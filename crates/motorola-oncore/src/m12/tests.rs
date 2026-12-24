@@ -15,8 +15,8 @@ use crate::m12::message::GF_TIME_RAIM_ALARM;
 use crate::m12::message::HA_POSITION_STATUS;
 use crate::m12::message::HN_TIME_RAIM;
 use crate::m12::message::HR_INVERSE_DIFFERENTIAL;
-use crate::m12::message::MAX_COMMAND;
-use crate::m12::message::MAX_RESPONSE;
+use crate::m12::message::M12_MAX_COMMAND;
+use crate::m12::message::M12_MAX_RESPONSE;
 use crate::m12::message::MESSAGES;
 use crate::m12::message::OutputRate;
 use crate::m12::message::SM_SAVE_CONFIGURATION;
@@ -76,7 +76,7 @@ use gps_types::values::TimeBase;
 
 /// A frame of `id` with `data`.
 fn frame(id: MessageId, data: &[u8]) -> Vec<u8> {
-    let mut out = [0; MAX_RESPONSE];
+    let mut out = [0; M12_MAX_RESPONSE];
     let length = encode(id, data, &mut out).unwrap();
     out[..length].to_vec()
 }
@@ -84,7 +84,7 @@ fn frame(id: MessageId, data: &[u8]) -> Vec<u8> {
 /// What decoding each frame of `stream` as `S` gives, or the frame
 /// error, through a deframer of this crate's response lengths.
 fn deframe_as<S: Setting>(stream: &[u8]) -> Vec<Result<Result<S, DecodeError>, FrameError>> {
-    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     stream
         .iter()
         .filter_map(|&byte| deframer.push(byte).map(|event| event.map(S::decode)))
@@ -93,14 +93,14 @@ fn deframe_as<S: Setting>(stream: &[u8]) -> Vec<Result<Result<S, DecodeError>, F
 
 /// The query a setting's encoder writes.
 fn query<S: Setting>() -> Vec<u8> {
-    let mut out = [0; MAX_COMMAND];
+    let mut out = [0; M12_MAX_COMMAND];
     let length = S::encode_query(&mut out).unwrap();
     out[..length].to_vec()
 }
 
 /// The command that sets `setting`.
 fn set<S: Setting>(setting: &S) -> Vec<u8> {
-    let mut out = [0; MAX_COMMAND];
+    let mut out = [0; M12_MAX_COMMAND];
     let length = setting.encode(&mut out).unwrap();
     out[..length].to_vec()
 }
@@ -459,7 +459,7 @@ fn time_raim_data() -> Vec<u8> {
 /// p. 34's worked example: `@@Ha` once a second.
 #[test]
 fn a_request_is_the_guides_example() {
-    let mut out = [0; MAX_COMMAND];
+    let mut out = [0; M12_MAX_COMMAND];
     let length = status::encode_request(
         OutputRate::Every(Seconds(NonZeroU8::new(1).unwrap())),
         &mut out,
@@ -482,7 +482,7 @@ fn a_stream_of_status_messages_deframes_and_decodes() {
     let hn = frame(HN_TIME_RAIM, &time_raim_data());
     assert_eq!((ha.len(), hn.len()), (154, 78));
     let stream = [&b"noise"[..], &ha, &hn, &hn, &ha].concat();
-    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let mut statuses = Vec::new();
     let mut time_raims = Vec::new();
     for &byte in &stream {
@@ -591,7 +591,7 @@ fn unasked_messages_are_stepped_over_whole() {
         ha,
     ];
     let stream = frames.concat();
-    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let events: Vec<_> = stream
         .iter()
         .filter_map(|&byte| {
@@ -617,7 +617,7 @@ fn messages_of_no_length_here_are_passed_over() {
         frame(HN_TIME_RAIM, &time_raim_data()),
     ]
     .concat();
-    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let events: Vec<_> = stream
         .iter()
         .filter_map(|&byte| {
@@ -677,7 +677,7 @@ fn a_status_message_of_another_length_is_an_error() {
         Err(DecodeError::WrongLength { .. })
     ));
     let ha = frame(HA_POSITION_STATUS, &data);
-    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let decoded: Vec<_> = ha
         .iter()
         .filter_map(|&byte| {
@@ -700,7 +700,7 @@ fn a_status_message_with_a_bad_checksum_is_a_frame_error() {
     let mut hn = frame(HN_TIME_RAIM, &time_raim_data());
     let checksum = hn.len() - 3;
     hn[checksum] ^= 0x80;
-    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let errors: Vec<_> = hn
         .iter()
         .filter_map(|&byte| deframer.push(byte).map(|event| event.map(|_| ())))
@@ -717,7 +717,7 @@ fn a_status_message_with_a_bad_checksum_is_a_frame_error() {
 /// p. 129's query.
 #[test]
 fn the_receiver_id_query_is_the_guides() {
-    let mut out = [0; MAX_COMMAND];
+    let mut out = [0; M12_MAX_COMMAND];
     let length = receiver_id::encode_query(&mut out).unwrap();
     assert_eq!(out[..length], [0x40, 0x40, 0x43, 0x6A, 0x29, 0x0D, 0x0A]);
 }
@@ -745,7 +745,7 @@ fn a_receiver_id_gives_each_line_by_label() {
     let data = Data(data).put(&std::vec![b' '; padding]).0;
     let cj = frame(CJ_RECEIVER_ID, &data);
     assert_eq!(cj.len(), 294);
-    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let mut ids = 0;
     for &byte in &cj {
         if let Some(event) = deframer.push(byte) {
@@ -776,7 +776,7 @@ fn a_receiver_id_gives_each_line_by_label() {
 /// answered `1` once saved.
 #[test]
 fn a_save_is_the_cns_manuals() {
-    let mut out = [0; MAX_COMMAND];
+    let mut out = [0; M12_MAX_COMMAND];
     let length = SaveRequest::All.encode(&mut out).unwrap();
     assert_eq!(
         out[..length],
@@ -790,7 +790,7 @@ fn a_save_is_the_cns_manuals() {
         frame(SM_SAVE_CONFIGURATION, &[2]),
     ]
     .concat();
-    let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let decoded: Vec<_> = answers
         .iter()
         .filter_map(|&byte| {

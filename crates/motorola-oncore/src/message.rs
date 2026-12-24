@@ -408,11 +408,13 @@ const fn longest(direction: Direction) -> usize {
     longest
 }
 
-/// The longest command: room for a
-/// [`Deframer`](crate::framing::Deframer) of commands.
+/// The longest command of the `SmartClock` table, this module's
+/// [`MESSAGES`]: room for a [`Deframer`](crate::framing::Deframer) of
+/// [`command_length`].
 pub const MAX_COMMAND: usize = longest(Direction::ToEngine);
-/// The longest message an engine sends: room for a
-/// [`Deframer`](crate::framing::Deframer) of them.
+/// The longest message a receiver sends of the `SmartClock` table, this
+/// module's [`MESSAGES`]: room for a
+/// [`Deframer`](crate::framing::Deframer) of [`response_length`].
 pub const MAX_RESPONSE: usize = longest(Direction::FromEngine);
 
 #[cfg(test)]

@@ -209,9 +209,11 @@ const fn longest(direction: Direction) -> usize {
     longest
 }
 
-/// The longest command: room for a
-/// [`Deframer`](crate::framing::Deframer) of commands.
-pub const MAX_COMMAND: usize = longest(Direction::ToEngine);
-/// The longest message a receiver sends: room for a
-/// [`Deframer`](crate::framing::Deframer) of them.
-pub const MAX_RESPONSE: usize = longest(Direction::FromEngine);
+/// The longest command of the M12+ table, this module's [`MESSAGES`]:
+/// room for a [`Deframer`](crate::framing::Deframer) of
+/// [`command_length`].
+pub const M12_MAX_COMMAND: usize = longest(Direction::ToEngine);
+/// The longest message a receiver sends of the M12+ table, this module's
+/// [`MESSAGES`]: room for a [`Deframer`](crate::framing::Deframer) of
+/// [`response_length`].
+pub const M12_MAX_RESPONSE: usize = longest(Direction::FromEngine);
