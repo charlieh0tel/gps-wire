@@ -14,6 +14,7 @@ use super::stream;
 use crate::frame::Deframer;
 use crate::frame::Event;
 use crate::frame::FrameError;
+use crate::frame::MessageId;
 use crate::frame::Streamer;
 use crate::message::LONGEST_PART;
 use crate::message::Message;
@@ -33,10 +34,10 @@ const BOARD: usize = 92;
 /// What a streamer gave, owned.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Given {
-    Frame(crate::frame::MessageId, Vec<u8>),
-    Header(crate::frame::MessageId, usize, Vec<u8>),
-    Block(crate::frame::MessageId, usize, Vec<u8>),
-    End(crate::frame::MessageId),
+    Frame(MessageId, Vec<u8>),
+    Header(MessageId, usize, Vec<u8>),
+    Block(MessageId, usize, Vec<u8>),
+    End(MessageId),
     Error(FrameError),
 }
 
@@ -96,7 +97,7 @@ fn many_measurements(count: u8) -> Vec<u8> {
 }
 
 /// What the streamer should give for a streamed message's payload.
-fn parts(id: crate::frame::MessageId, payload: &[u8], header: usize, block: usize) -> Vec<Given> {
+fn parts(id: MessageId, payload: &[u8], header: usize, block: usize) -> Vec<Given> {
     let blocks = (payload.len() - header) / block;
     let mut out = std::vec![Given::Header(id, blocks, payload[..header].to_vec())];
     out.extend(
@@ -214,11 +215,11 @@ fn a_streamer_keeps_the_deframers_checks() {
             length: 9
         })]
     );
-    let long = frame(crate::frame::MessageId::new(0x0a, 0x04), &[0; BOARD + 1]);
+    let long = frame(MessageId::new(0x0a, 0x04), &[0; BOARD + 1]);
     assert_eq!(
         streamed(&long, &[1])[0],
         Given::Error(FrameError::Overflow {
-            id: crate::frame::MessageId::new(0x0a, 0x04),
+            id: MessageId::new(0x0a, 0x04),
             length: BOARD + 1,
             capacity: BOARD
         })

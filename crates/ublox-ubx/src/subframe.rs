@@ -3,8 +3,7 @@
 //! ([`RxmSfrbx::gps_words`](crate::rxm::RxmSfrbx::gps_words)).
 //!
 //! The layout is IS-GPS-200N's, section 20.3, cited by section, table
-//! and figure; `third_party/` has no copy
-//! (<https://archive.gps.gov/technical/icwg/IS-GPS-200N.pdf>).  A
+//! and figure (<https://archive.gps.gov/technical/icwg/IS-GPS-200N.pdf>).  A
 //! subframe is ten words of 30 bits, each 24 data bits, first sent
 //! first, and six of parity (section 20.3.2, Figure 20-1, sheets 1 to
 //! 11, pp. 80-90).  The receiver gives each word in the low 30 bits of
@@ -33,6 +32,7 @@
 //!   ([`Configurations`]).  Any other is given by its IDs alone.
 
 use core::marker::PhantomData;
+use core::ops::RangeInclusive;
 
 use crate::units::Seconds;
 
@@ -47,7 +47,7 @@ const DATA_BITS: u32 = 24;
 pub const PREAMBLE: u8 = 0x8b;
 
 /// The SV IDs of a satellite's almanac page (section 20.3.3.5.1.1).
-const ALMANAC_PAGES: core::ops::RangeInclusive<u8> = 1..=32;
+const ALMANAC_PAGES: RangeInclusive<u8> = 1..=32;
 /// The SV ID of subframe 5, page 25.
 const PAGE_ALMANAC_HEALTH: u8 = 51;
 /// The SV ID of subframe 4, page 18.

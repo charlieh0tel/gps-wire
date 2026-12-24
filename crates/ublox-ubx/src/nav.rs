@@ -1,6 +1,8 @@
 //! The navigation results' messages, `UBX-NAV-*`.  Each decoder keeps
 //! every field of its message, in the message's own units.
 
+use core::ops::RangeInclusive;
+
 use crate::fields::Fields;
 use crate::fields::bit_field;
 use crate::units::Centimeters;
@@ -260,6 +262,9 @@ const TIMEGPS_WEEK_VALID: u32 = 1;
 const TIMEGPS_LEAP_VALID: u32 = 2;
 
 /// `UBX-NAV-TIMEGPS` (section 32.17.30, pp. 397-398), every field.
+///
+/// Bench observation of a NEO-M8T at one epoch a second: `fTOW` lay
+/// between -464 and +294 us, negative in about three epochs of five.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavTimeGps {
     /// `iTOW`: the epoch, and with [`Self::fraction`] its time of week.
@@ -319,7 +324,7 @@ const TIMELS_CHANGE_GALILEO: u8 = 5;
 const TIMELS_COUNT_VALID: u32 = 0;
 const TIMELS_EVENT_VALID: u32 = 1;
 /// `dateOfLsGpsDn` runs from 1, Sunday, to 7, Saturday (p. 399).
-const DAYS: core::ops::RangeInclusive<u16> = 1..=7;
+const DAYS: RangeInclusive<u16> = 1..=7;
 
 /// Which way a leap second steps UTC: `NAV-TIMELS`'s `lsChange`
 /// (p. 399).
@@ -435,6 +440,11 @@ impl NavTimeLs {
 }
 
 /// `UBX-NAV-DOP` (section 32.17.6, pp. 361-362), every field.
+///
+/// Bench observation of a NEO-M8T of timing firmware 1.10: while it
+/// holds a fixed position it sends `pDOP`, `hDOP` and `vDOP` as 9999,
+/// and only `gDOP` and `tDOP` carry values.  The document does not say
+/// so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavDop {
     /// `iTOW`: the epoch.

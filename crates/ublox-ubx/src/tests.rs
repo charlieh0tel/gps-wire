@@ -36,6 +36,7 @@ use crate::message::TIM_TP;
 use crate::message::payload_length;
 use crate::nav::LeapChange;
 use crate::nav::LeapNotice;
+use crate::nav::NavTimeLs;
 use crate::nav::nav_sat_length;
 use crate::rxm::rxm_rawx_length;
 use crate::units::Milliseconds;
@@ -478,7 +479,7 @@ fn reset_forgets_a_frame_in_progress() {
     assert_eq!(event.unwrap().unwrap().id(), NAV_EOE);
 }
 
-fn nav_time_ls(fields: Ls) -> Option<crate::nav::NavTimeLs> {
+fn nav_time_ls(fields: Ls) -> Option<NavTimeLs> {
     match decode(NAV_TIMELS, &fields.payload()) {
         Some(Message::NavTimeLs(leap)) => Some(leap),
         None => None,
