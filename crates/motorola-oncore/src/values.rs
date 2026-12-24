@@ -4,7 +4,7 @@
 //!
 //! A page cited without a manual's name is the VP's.
 
-/// When an engine puts out its 1 PPS: the 1PPS control mode of `@@Bn`
+/// When a receiver puts out its 1 PPS: the 1PPS control mode of `@@Bn`
 /// and `@@En` (pp. 102, 104 and 140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PulseMode {
@@ -19,7 +19,7 @@ pub enum PulseMode {
     Confirmed,
 }
 
-/// The models an engine corrects ranges by (`@@Aq`, pp. 50 and 51; UT
+/// The models a receiver corrects ranges by (`@@Aq`, pp. 50 and 51; UT
 /// p. 6.28).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AtmosphericCorrection {

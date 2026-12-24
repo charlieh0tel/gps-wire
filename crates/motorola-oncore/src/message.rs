@@ -102,7 +102,7 @@ pub const BN_TIME_RAIM: MessageId = MessageId::new(*b"Bn");
 pub const BO_UTC_OFFSET: MessageId = MessageId::new(*b"Bo");
 /// `@@Ca`, 6 Channel Self-Test.
 pub const CA_SELF_TEST: MessageId = MessageId::new(*b"Ca");
-/// `@@Ce`, Pseudorange Correction Input: input to an engine that applies
+/// `@@Ce`, Pseudorange Correction Input: input to a receiver that applies
 /// the corrections, and what one that makes them sends when asked with
 /// `@@Bh`.
 pub const CE_PSEUDORANGE_CORRECTION: MessageId = MessageId::new(*b"Ce");
@@ -131,18 +131,18 @@ pub const SZ_POWER_ON_FAILURE: MessageId = MessageId::new(*b"Sz");
 pub const TA_DCXO: MessageId = MessageId::new(*b"Ta");
 
 /// Which form of a per-channel message an ID is
-/// ([`MessageId::channels`]).  The engine reports
+/// ([`MessageId::channels`]).  The receiver reports
 /// each channel in turn, so such a message has one ID and length for six
 /// channels and another for eight.  No image's table holds a
 /// twelve-channel message.
 ///
-/// This describes the message, not what an engine accepts: a UT Plus has
+/// This describes the message, not what a receiver accepts: a UT Plus has
 /// eight channels, yet has no `@@Ek`, and has `@@Bo`, `@@Gj` and `@@Sz`,
 /// which a VP of eight channels does not (UT Plus engineering notes
 /// p. 11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Channels {
-    /// Not per-channel: one form, whatever the engine's channels.
+    /// Not per-channel: one form, whatever the receiver's channels.
     Common,
     /// The six-channel form.
     Six,
@@ -176,10 +176,10 @@ impl MessageId {
 pub struct Message {
     /// Its ID.
     pub id: MessageId,
-    /// The length of the command a host sends its engine, `None` if no
+    /// The length of the command a host sends its receiver, `None` if no
     /// image sends one.
     pub command: Option<usize>,
-    /// The length of the message the engine sends under this ID, `None`
+    /// The length of the message the receiver sends under this ID, `None`
     /// if it sends none.
     pub response: Option<usize>,
     /// Its per-channel form, if it has one: [`MessageId::channels`].
@@ -200,8 +200,8 @@ impl Message {
     #[must_use]
     pub const fn length(&self, direction: Direction) -> Option<usize> {
         match direction {
-            Direction::ToEngine => self.command,
-            Direction::FromEngine => self.response,
+            Direction::ToReceiver => self.command,
+            Direction::FromReceiver => self.response,
         }
     }
 
@@ -350,8 +350,8 @@ pub const fn message(id: MessageId) -> Option<&'static Message> {
 
 /// The length of a message in one direction, a whole frame.
 ///
-/// [`MESSAGES`] is every engine's messages together, so this is a length
-/// for any ID some engine has.  One engine has fewer: what it does with
+/// [`MESSAGES`] is every Oncore's messages together, so this is a length
+/// for any ID some Oncore has.  One Oncore has fewer: what it does with
 /// an ID it lacks is decided after framing, by whoever reads the frames.
 #[must_use]
 pub const fn length(id: MessageId, direction: Direction) -> Option<usize> {
@@ -371,7 +371,7 @@ pub const fn data_length(id: MessageId, direction: Direction) -> Option<usize> {
     }
 }
 
-/// The length of the command a host sends its engine, whichever engine
+/// The length of the command a host sends its receiver, whichever receiver
 /// that is ([`length`]): the [`Lengths`] of a [`Deframer`] that reads
 /// what a host sends.
 ///
@@ -379,18 +379,18 @@ pub const fn data_length(id: MessageId, direction: Direction) -> Option<usize> {
 /// [`Deframer`]: crate::framing::Deframer
 #[must_use]
 pub const fn command_length(id: MessageId) -> Option<usize> {
-    length(id, Direction::ToEngine)
+    length(id, Direction::ToReceiver)
 }
 
-/// The length of the message an engine sends, whichever engine that is
+/// The length of the message a receiver sends, whichever receiver that is
 /// ([`length`]): the [`Lengths`] of a [`Deframer`] that reads what an
-/// engine sends.
+/// receiver sends.
 ///
 /// [`Lengths`]: crate::framing::Lengths
 /// [`Deframer`]: crate::framing::Deframer
 #[must_use]
 pub const fn response_length(id: MessageId) -> Option<usize> {
-    length(id, Direction::FromEngine)
+    length(id, Direction::FromReceiver)
 }
 
 /// The longest message of [`MESSAGES`] in one direction.
@@ -411,11 +411,11 @@ const fn longest(direction: Direction) -> usize {
 /// The longest command of the `SmartClock` table, this module's
 /// [`MESSAGES`]: room for a [`Deframer`](crate::framing::Deframer) of
 /// [`command_length`].
-pub const MAX_COMMAND: usize = longest(Direction::ToEngine);
+pub const MAX_COMMAND: usize = longest(Direction::ToReceiver);
 /// The longest message a receiver sends of the `SmartClock` table, this
 /// module's [`MESSAGES`]: room for a
 /// [`Deframer`](crate::framing::Deframer) of [`response_length`].
-pub const MAX_RESPONSE: usize = longest(Direction::FromEngine);
+pub const MAX_RESPONSE: usize = longest(Direction::FromReceiver);
 
 #[cfg(test)]
 mod tests {
@@ -453,7 +453,7 @@ mod tests {
     use gps_types::codec::Direction;
 
     /// Both directions.
-    const DIRECTIONS: [Direction; 2] = [Direction::ToEngine, Direction::FromEngine];
+    const DIRECTIONS: [Direction; 2] = [Direction::ToReceiver, Direction::FromReceiver];
 
     /// An ID in no table.
     const UNLISTED: MessageId = MessageId::new(*b"Zz");
@@ -500,9 +500,9 @@ mod tests {
         }
         assert_eq!(message(UNLISTED), None);
         assert_eq!(command_length(UNLISTED), None);
-        assert_eq!(data_length(UNLISTED, Direction::ToEngine), None);
+        assert_eq!(data_length(UNLISTED, Direction::ToReceiver), None);
         assert_eq!(
-            data_length(CF_SET_TO_DEFAULTS, Direction::ToEngine),
+            data_length(CF_SET_TO_DEFAULTS, Direction::ToReceiver),
             Some(0)
         );
         assert_eq!(Some(MAX_COMMAND), command_length(EN_TIME_RAIM));
