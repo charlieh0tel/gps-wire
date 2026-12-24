@@ -9,7 +9,6 @@ use crate::frame::Deframer;
 use crate::frame::EncodeError;
 use crate::frame::FrameError;
 use crate::frame::MessageId;
-use crate::frame::NoRoom;
 use crate::frame::OVERHEAD;
 use crate::frame::checksum;
 use crate::frame::encode;
@@ -39,9 +38,10 @@ use crate::nav::LeapNotice;
 use crate::nav::NavTimeLs;
 use crate::nav::nav_sat_length;
 use crate::rxm::rxm_rawx_length;
-use crate::units::Milliseconds;
 use crate::units::Picoseconds;
-use crate::units::Seconds;
+use gps_types::codec::NoRoom;
+use gps_types::units::Milliseconds;
+use gps_types::units::Seconds;
 
 /// The week of 2016-12-31, whose last second was a leap second, and
 /// noon of that day, a Saturday, in its milliseconds.

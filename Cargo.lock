@@ -70,6 +70,7 @@ dependencies = [
 name = "ublox-ubx"
 version = "0.1.0"
 dependencies = [
+ "gps-types",
  "thiserror",
 ]
 

@@ -29,17 +29,17 @@ use crate::message::CFG_TMODE2;
 use crate::message::CFG_TP5;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
-use crate::units::DecibelHertz;
-use crate::units::Degrees;
 use crate::units::F32Bits;
 use crate::units::F64Bits;
 use crate::units::Meters;
 use crate::units::Millimeters;
-use crate::units::Milliseconds;
-use crate::units::Nanoseconds;
-use crate::units::Seconds;
 use crate::units::SquareCentimeters;
-use crate::units::Tenths;
+use gps_types::units::DecibelHertz;
+use gps_types::units::Degrees;
+use gps_types::units::Milliseconds;
+use gps_types::units::Nanoseconds;
+use gps_types::units::Seconds;
+use gps_types::units::Tenths;
 
 /// [`CfgPrt`]'s payload length, its section's "Message Structure", as
 /// for each length below: the frame is

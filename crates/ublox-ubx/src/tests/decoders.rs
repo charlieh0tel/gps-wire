@@ -50,9 +50,6 @@ use crate::subframe::tests::Bits;
 use crate::tim::TimTp;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
-use crate::units::DecibelHertz;
-use crate::units::Decimeters;
-use crate::units::Degrees;
 use crate::units::F32Bits;
 use crate::units::F64Bits;
 use crate::units::HundredNanodegrees;
@@ -60,14 +57,17 @@ use crate::units::HundredthDegrees;
 use crate::units::Hundredths;
 use crate::units::Millimeters;
 use crate::units::MillimetersPerSecond;
-use crate::units::Milliseconds;
-use crate::units::Nanoseconds;
 use crate::units::NanosecondsPerSecond;
 use crate::units::Picoseconds;
 use crate::units::PicosecondsPerSecond;
-use crate::units::Seconds;
 use crate::units::SubMilliseconds;
 use crate::units::TenMicrodegrees;
+use gps_types::units::DecibelHertz;
+use gps_types::units::Decimeters;
+use gps_types::units::Degrees;
+use gps_types::units::Milliseconds;
+use gps_types::units::Nanoseconds;
+use gps_types::units::Seconds;
 
 /// Each message of a fixed length, given one byte more and one less
 /// than its own, is dropped at its header.

@@ -10,6 +10,7 @@ keywords = ["gps", "ublox", "ubx", "no-std", "timing"]
 categories = ["embedded", "no-std", "parser-implementations"]
 
 [dependencies]
+gps-types = { path = "../gps-types" }
 thiserror = { workspace = true }
 
 [lints]

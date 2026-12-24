@@ -6,11 +6,11 @@ use crate::fields::bit_field;
 use crate::message::SYSTEM_GPS;
 use crate::subframe::WORDS;
 use crate::subframe::Words;
-use crate::units::DecibelHertz;
 use crate::units::F32Bits;
 use crate::units::F64Bits;
-use crate::units::Milliseconds;
-use crate::units::Seconds;
+use gps_types::units::DecibelHertz;
+use gps_types::units::Milliseconds;
+use gps_types::units::Seconds;
 
 /// `RXM-RAWX`'s payload before its first measurement.
 pub(crate) const RAWX_HEADER: usize = 16;

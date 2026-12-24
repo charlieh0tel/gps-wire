@@ -105,7 +105,8 @@ pub struct Nanoseconds<T>(pub T);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct HundredNanoseconds(pub u16);
 
-/// An angle in whole degrees.
+/// An angle in whole degrees: a mask angle, or a satellite's elevation
+/// or azimuth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Degrees<T>(pub T);
 
@@ -127,7 +128,8 @@ pub struct MilliArcSeconds(pub i32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Centimeters(pub i32);
 
-/// A length in tenths of a meter: a receiver's clock bias (p. 98).
+/// A length in tenths of a meter: a receiver's clock bias (p. 98), or
+/// a satellite's pseudorange residual (UBX's `NAV-SAT`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Decimeters(pub i16);
 
