@@ -21,7 +21,7 @@ jobs:
       test-args: "--workspace"
 
   no-std:
-    # Both crates build for a microcontroller without std or an
+    # Every crate builds for a microcontroller without std or an
     # allocator, which a host build does not prove.
     runs-on: ubuntu-24.04
     env:

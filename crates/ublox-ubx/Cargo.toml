@@ -1,14 +1,16 @@
 [package]
 name = "ublox-ubx"
-description = "A u-blox receiver's UBX framing and messages both ways, every field decoded and the configuration messages encoded, for a microcontroller or a host: a codec alone, depending on no other crate of this workspace"
+description = "u-blox UBX messages: framing both ways, whole or streamed, the messages decoded field by field, and the configuration messages encoded; no_std"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+keywords = ["gps", "ublox", "ubx", "no-std", "timing"]
+categories = ["embedded", "no-std", "parser-implementations"]
+
+[dependencies]
+thiserror = { workspace = true }
 
 [lints]
 workspace = true
-
-[dependencies]
-thiserror = { version = "2.0.21", default-features = false }
