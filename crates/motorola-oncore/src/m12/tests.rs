@@ -2,9 +2,11 @@
 //! decoders.  Pages are the guide's, as printed.
 
 use core::num::NonZeroU8;
+use std::string::String;
 use std::vec::Vec;
 
 use crate::framing::Deframer;
+use crate::framing::Frame;
 use crate::framing::FrameError;
 use crate::framing::MessageId;
 use crate::framing::OVERHEAD;
@@ -340,6 +342,233 @@ fn another_message_or_length_is_an_error() {
             found: 1,
         })
     );
+}
+
+/// Whether an error shows a number: in its `Display`, or in its `Debug`
+/// on one line or many, in decimal or hexadecimal of either case, or as
+/// a list of its bytes.
+fn shows(error: DecodeError, number: i32) -> bool {
+    let shown = std::format!("{error} {error:?} {error:#?} {error:x?} {error:X?}");
+    let magnitude = number.unsigned_abs();
+    let bytes = std::format!("{:?}", number.to_be_bytes());
+    // A negative number's hexadecimal is of the sign-extended `i64` an
+    // error holds, which ends in the `i32`'s own.
+    [
+        std::format!("{magnitude}"),
+        std::format!("{number:x}"),
+        std::format!("{number:X}"),
+        String::from(bytes.trim_matches(['[', ']'])),
+    ]
+    .iter()
+    .any(|text| shown.contains(text.as_str()))
+}
+
+/// One coordinate of a message as it may be sent.
+#[derive(Debug, Clone, Copy)]
+struct Sent {
+    /// Its field.
+    field: &'static str,
+    /// The coordinate.
+    value: i32,
+    /// Whether the guide's range holds it.
+    in_range: bool,
+}
+
+/// Each value of a coordinate worth sending: well within the range and
+/// at both its ends, just past each, and far past.
+fn sent(field: &'static str, inside: i32, least: i32, most: i32) -> [Sent; 7] {
+    let sent = |value, in_range| Sent {
+        field,
+        value,
+        in_range,
+    };
+    [
+        sent(inside, true),
+        sent(least, true),
+        sent(most, true),
+        sent(least - 1, false),
+        sent(most + 1, false),
+        sent(i32::MIN, false),
+        sent(i32::MAX, false),
+    ]
+}
+
+/// Every latitude, longitude and height of [`sent`] with every other.
+/// The places inside are p. 34's, and a height of its own digits.
+fn coordinates() -> Vec<[Sent; 3]> {
+    let latitudes = sent("latitude", 150_748_869, -324_000_000, 324_000_000);
+    let longitudes = sent("longitude", -315_445_441, -648_000_000, 648_000_000);
+    let heights = sent("height", 123_457, -100_000, 1_800_000);
+    let mut all = Vec::new();
+    for latitude in latitudes {
+        for longitude in longitudes {
+            for height in heights {
+                all.push([latitude, longitude, height]);
+            }
+        }
+    }
+    all
+}
+
+/// An `@@As`'s data.
+fn hold_position_data(coordinates: &[Sent; 3], height_type: u8) -> Vec<u8> {
+    coordinates
+        .iter()
+        .fold(Data::default(), |data, sent| {
+            data.put(&sent.value.to_be_bytes())
+        })
+        .put(&[height_type])
+        .0
+}
+
+/// An `@@Ha`'s data, both its positions at these coordinates.
+fn position_status_data_at(coordinates: &[Sent; 3]) -> Vec<u8> {
+    /// Where the first position is: after the date, time and fraction.
+    const POSITIONS: usize = 11;
+    let [latitude, longitude, height] = coordinates.map(|sent| sent.value.to_be_bytes());
+    let position = [latitude, longitude, height, height].concat();
+    let positions = [position.as_slice(), &position].concat();
+    let mut data = position_status_data();
+    data[POSITIONS..POSITIONS + positions.len()].copy_from_slice(&positions);
+    data
+}
+
+/// The error of a decoder given a frame of `id` with `data`, whatever
+/// the data's length.
+fn error_of<T>(
+    id: MessageId,
+    data: &[u8],
+    decode: impl Fn(Frame<'_>) -> Result<T, DecodeError>,
+) -> Option<DecodeError> {
+    let bytes = frame(id, data);
+    let length = bytes.len();
+    let mut deframer = Deframer::<M12_MAX_RESPONSE, _>::with_lengths(move |_| Some(length));
+    let (_, event) = deframer.feed(&bytes);
+    decode(event.unwrap().unwrap()).err()
+}
+
+/// Asserts that no error shows a coordinate the guide's range holds.
+fn assert_private(coordinates: &[Sent; 3], errors: impl IntoIterator<Item = DecodeError>) {
+    for error in errors {
+        for sent in coordinates.iter().filter(|sent| sent.in_range) {
+            assert!(!shows(error, sent.value), "{error:?} shows {sent:?}");
+        }
+    }
+}
+
+/// `@@As` refuses coordinates out of range, naming the first one, and a
+/// height type of no meaning, and shows none that is in range.
+#[test]
+fn a_refused_hold_position_shows_no_coordinate_in_range() {
+    for coordinates in coordinates() {
+        for height_type in [0, 1, 0xFF] {
+            let data = hold_position_data(&coordinates, height_type);
+            let error = HoldPosition::decode_data(&data).err();
+            assert_eq!(
+                error,
+                error_of(HoldPosition::ID, &data, HoldPosition::decode)
+            );
+            let refused = coordinates
+                .iter()
+                .find(|sent| !sent.in_range)
+                .map(|sent| (sent.field, i64::from(sent.value)))
+                .or((height_type != 0).then_some(("height type", i64::from(height_type))));
+            assert_eq!(
+                error,
+                refused.map(|(field, value)| DecodeError::OutOfRange {
+                    id: HoldPosition::ID,
+                    field,
+                    value,
+                })
+            );
+            assert_private(&coordinates, error);
+        }
+    }
+}
+
+/// `@@Ha` gives its coordinates as sent, in range or not, so no value of
+/// one is an error.
+#[test]
+fn a_position_status_refuses_no_coordinate() {
+    for coordinates in coordinates() {
+        let data = position_status_data_at(&coordinates);
+        let status = PositionStatus::decode_data(&data).unwrap();
+        let [latitude, longitude, height] = coordinates.map(|sent| sent.value);
+        for position in [status.filtered, status.unfiltered] {
+            assert_eq!(position.latitude, MilliArcSeconds(latitude));
+            assert_eq!(position.longitude, MilliArcSeconds(longitude));
+            assert_eq!(position.ellipsoid, Centimeters(height));
+            assert_eq!(position.mean_sea_level, Centimeters(height));
+        }
+        assert_eq!(
+            error_of(HA_POSITION_STATUS, &data, PositionStatus::decode),
+            None
+        );
+    }
+}
+
+/// A position message of another length, cut short anywhere or run on,
+/// is an error that shows no coordinate in range.
+#[test]
+fn a_position_of_another_length_shows_no_coordinate_in_range() {
+    /// How far past its length each message is run on.
+    const PAST: usize = 4;
+    for coordinates in coordinates() {
+        let hold = hold_position_data(&coordinates, 0);
+        let status = position_status_data_at(&coordinates);
+        let run_on = |data: &[u8]| [data, &[0; PAST]].concat();
+        let (long_hold, long_status) = (run_on(&hold), run_on(&status));
+        let holds = (0..=long_hold.len())
+            .filter(|&length| length != hold.len())
+            .flat_map(|length| {
+                let data = &long_hold[..length];
+                [
+                    HoldPosition::decode_data(data).err(),
+                    error_of(HoldPosition::ID, data, HoldPosition::decode),
+                ]
+            });
+        let statuses = (0..=long_status.len())
+            .filter(|&length| length != status.len())
+            .flat_map(|length| {
+                let data = &long_status[..length];
+                [
+                    PositionStatus::decode_data(data).err(),
+                    error_of(HA_POSITION_STATUS, data, PositionStatus::decode),
+                ]
+            });
+        for error in holds.chain(statuses) {
+            let error = error.unwrap();
+            assert!(matches!(error, DecodeError::WrongLength { .. }));
+            assert_private(&coordinates, [error]);
+        }
+    }
+}
+
+/// A position message given to another message's decoder, and another
+/// message's frame given to a position's, are errors that show no
+/// coordinate in range.
+#[test]
+fn a_position_under_another_id_shows_no_coordinate_in_range() {
+    for coordinates in coordinates() {
+        let hold = hold_position_data(&coordinates, 0);
+        let status = position_status_data_at(&coordinates);
+        let errors = [
+            error_of(HoldPosition::ID, &hold, PositionStatus::decode),
+            error_of(HA_POSITION_STATUS, &hold, HoldPosition::decode),
+            error_of(HA_POSITION_STATUS, &status, HoldPosition::decode),
+            error_of(HoldPosition::ID, &status, PositionStatus::decode),
+            error_of(HoldPosition::ID, &hold, PulseOffset::decode),
+            error_of(HoldPosition::ID, &hold, SaveResult::decode),
+            error_of(HA_POSITION_STATUS, &status, TimeRaimStatus::decode),
+        ]
+        .map(Option::unwrap);
+        assert!(
+            errors
+                .iter()
+                .all(|error| matches!(error, DecodeError::WrongId { .. }))
+        );
+        assert_private(&coordinates, errors);
+    }
 }
 
 #[test]

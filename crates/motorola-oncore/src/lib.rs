@@ -18,6 +18,15 @@
 //! arithmetic: an encoder writes into the caller's buffer, and a deframer
 //! owns a buffer of fixed size and lends each frame out of it.
 //!
+//! # Positions in errors
+//!
+//! A [`DecodeError`](m12::DecodeError) never carries a coordinate, a
+//! latitude, longitude or height, that is within its field's range, in
+//! its `Display` or its `Debug`; one outside the range it does carry.
+//! The promise is the error's alone: the `Debug` of a decoded position,
+//! a [`Frame`](framing::Frame) or a [`Deframer`](framing::Deframer)
+//! prints what it holds.
+//!
 //! # Manuals
 //!
 //! A page cited here is the one a manual prints.  The manuals, and the

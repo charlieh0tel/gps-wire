@@ -95,6 +95,11 @@ impl<T: Copy> Coded<T> {
 }
 
 /// Why a decoder refused a message.
+///
+/// No error carries a position's coordinate, a latitude, longitude or
+/// height, that is within the guide's range for its field: not in its
+/// fields, its `Display` or its `Debug`.  [`Self::OutOfRange`] does
+/// carry a coordinate that is outside its field's range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[non_exhaustive]
 pub enum DecodeError {
@@ -117,7 +122,8 @@ pub enum DecodeError {
         found: usize,
     },
     /// A field outside the range the guide gives for it, or a value the
-    /// guide gives no meaning.
+    /// guide gives no meaning.  It names the first such field, and no
+    /// other field's value.
     #[error("{id} has {field} {value}, outside the guide's range")]
     OutOfRange {
         /// The message.

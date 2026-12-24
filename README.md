@@ -135,9 +135,14 @@ a direction no SmartClock image uses.
 - `Position` is at the Oncore's resolution: latitude and longitude in
   milliarcseconds, heights in centimeters.  The M12+ reports its mean
   sea level height as 0 (`PositionStatus::filtered`).
+- A decode error (`DecodeError`) never carries a coordinate, a
+  latitude, longitude or height, that is within its field's range, in
+  its `Display` or its `Debug`; a coordinate outside the range it does
+  carry.
 - The `Debug` output of a type that holds a position prints its
-  coordinates.  A caller that must keep a location private must not
-  print such a value.
+  coordinates, and that of a `Frame` or `Deframer` the bytes it holds.
+  A caller that must keep a location private must not print such a
+  value.
 
 ## Using it
 
