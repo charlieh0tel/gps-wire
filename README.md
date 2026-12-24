@@ -14,15 +14,16 @@ carries.
 | --- | --- |
 | [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, and the codec terms `Direction` and `NoRoom`. |
 | [`motorola-oncore`](crates/motorola-oncore) | The Motorola Oncore binary protocol: `@@` framing and a streaming deframer, message IDs and length tables, and the host side of the M12+ messages. |
+| [`ublox-ubx`](crates/ublox-ubx) | The u-blox UBX protocol: framing both ways with a deframer and a streaming one, the messages below decoded, the configuration messages encoded, and a GPS satellite's navigation subframes decoded. |
 
 The framing and length tables serve either side of the link: a deframer
 reads a host's commands as well as a receiver's responses.  The M12+
-messages are encoded and decoded from the host's side only.
+and UBX messages are encoded and decoded from the host's side only.
 
 ## Receivers
 
-The Motorola Oncore family, as far as the messages below go.  Each part
-was checked against:
+The Motorola Oncore family and the u-blox 8 and M8 receivers, as far as
+the messages below go.  Each part was checked against:
 
 - **Framing**: the M12+ guide's frame and checksum (pp. 30-34).  Where
   the guide says only that a bad frame is discarded, the deframer picks
@@ -32,6 +33,11 @@ was checked against:
   the manual page cited, and the images whose own table holds it.
 - **The M12+ host side**: the M12+ guide, and bench observations of a
   Synergy SSR-M8F+ in a CNS Clock II where its documentation says so.
+- **UBX**: the u-blox 8 / M8 protocol specification, and bench
+  observations of a NEO-M8T where its documentation says so.  The
+  specification says only what a frame is; where the deframer picks the
+  stream up again is this crate's own, given in its documentation.
+- **The GPS subframes**: IS-GPS-200N.
 
 Each protocol covers only the messages listed here.
 
@@ -129,6 +135,59 @@ a direction no SmartClock image uses.
 | `@@Sz` | System Power-On Failure | - | length | UT p. 6.39, M12+ p. 177 | **no** |
 | `@@Ta` | DCXO record, in no manual (undocumented) | length | length | none | **no** |
 
+### UBX (`ublox_ubx::message`)
+
+Sections and pages are UBX-13003221's.  `frame::poll` encodes an empty
+poll of any message; "poll" below is one with a parameter.  The answers
+to the polls of `CFG-TMODE2` and `CFG-TP5` are decoded, and no other
+configuration message's.  A message not listed is framed, if it fits the
+deframer's buffer, and not decoded.
+
+| Message | What it holds | Command | Response | Manual | On a receiver |
+| --- | --- | --- | --- | --- | --- |
+| `ACK-ACK` | Message acknowledged | - | decode | 32.8.1, p. 179 | **no** |
+| `ACK-NAK` | Message not acknowledged | - | decode | 32.8.2, p. 179 | **no** |
+| `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192 | **no** |
+| `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195 | **no** |
+| `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195 | **no** |
+| `CFG-GNSS` | GNSS system configuration | encode | - | 32.10.13, pp. 207-209 | **no** |
+| `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216 | **no** |
+| `CFG-NAV5` | Navigation engine settings | encode | - | 32.10.19, pp. 216-219 | **no** |
+| `CFG-NAVX5` | Navigation engine expert settings, version 2 | encode | - | 32.10.20.2, pp. 221-223 | **no** |
+| `CFG-PRT` | Port configuration, for a UART | encode (poll, set) | - | 32.10.25, pp. 243-246 | **no** |
+| `CFG-RATE` | Navigation and measurement rates | encode | - | 32.10.27, pp. 254-255 | **no** |
+| `CFG-RXM` | Receiver manager power mode | encode | - | 32.10.30.2, p. 258 | **no** |
+| `CFG-TMODE2` | Time mode settings | encode | decode | 32.10.36, pp. 266-267 | **no** |
+| `CFG-TP5` | Time pulse parameters, version 1 | encode (poll, set) | decode | 32.10.38, pp. 270-274 | **no** |
+| `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329 | **no** |
+| `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343 | **no** |
+| `NAV-CLOCK` | Clock solution | - | decode | 32.17.3, p. 359 | **no** |
+| `NAV-DOP` | Dilution of precision | - | decode | 32.17.6, pp. 361-362 | NEO-M8T: its values in position hold |
+| `NAV-EOE` | End of epoch | - | decode | 32.17.8, p. 363 | **no** |
+| `NAV-POSECEF` | Position solution in ECEF | - | decode | 32.17.15, p. 374 | **no** |
+| `NAV-PVT` | Position, velocity and time solution | - | decode | 32.17.17, pp. 375-378 | **no** |
+| `NAV-SAT` | Satellite information | - | decode, whole or streamed | 32.17.20, pp. 381-383 | **no** |
+| `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398 | NEO-M8T: the range of `fTOW` |
+| `NAV-TIMELS` | Leap second event information | - | decode | 32.17.31, pp. 398-400 | **no** |
+| `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401 | **no** |
+| `RXM-RAWX` | Multi-GNSS raw measurements | - | decode, whole or streamed | 32.18.4, pp. 409-411 | **no** |
+| `RXM-SFRBX` | Broadcast navigation data subframe | - | decode | 32.18.7, pp. 419-420 | **no** |
+| `TIM-TP` | Time pulse time data | - | decode | 32.20.8, pp. 432-433 | **no** |
+
+### GPS subframes (`ublox_ubx::subframe`)
+
+The L1 C/A navigation data `RXM-SFRBX` carries, sections IS-GPS-200N's.
+Every other page of subframes 4 and 5 is given by its SV ID, undecoded.
+
+| Subframe | What it holds | Manual | On a receiver |
+| --- | --- | --- | --- |
+| 1 | Clock and health | 20.3.3.3 | **no** |
+| 2, 3 | Ephemeris | 20.3.3.4 | **no** |
+| 4, 5: SV ID 1 to 32 | A satellite's almanac | 20.3.3.5.1.2 | **no** |
+| 4, page 18 | Ionosphere and UTC | 20.3.3.5.1.6 and 20.3.3.5.1.7 | **no** |
+| 4, page 25 | Configurations, and health of satellites 25 to 32 | 20.3.3.5.1.3 and 20.3.3.5.1.4 | **no** |
+| 5, page 25 | Almanac's time and week, and health of satellites 1 to 24 | 20.3.3.5.1.3 and 20.3.3.5.1.5 | **no** |
+
 ## Notes
 
 - `Prn` and `PrnSet` are GPS satellites 1 to 32 only, by design.
@@ -142,7 +201,9 @@ a direction no SmartClock image uses.
 - The `Debug` output of a type that holds a position prints its
   coordinates, and that of a `Frame` or `Deframer` the bytes it holds.
   A caller that must keep a location private must not print such a
-  value.
+  value.  The UBX errors carry no field of a payload.
+- A UBX field sent as floating point (`R4`, `R8`) is kept as its bits,
+  `F32Bits` and `F64Bits`, for a caller to convert.
 
 ## Using it
 
@@ -171,6 +232,9 @@ repository.
   (M12+).
 - The CNS Clock II manual, CNS Systems, 2024, "Extended Motorola Format
   Commands" (p. 76): `@@Sm` alone.
+- *u-blox 8 / u-blox M8 Receiver description including protocol
+  specification*, UBX-13003221, revision R28.
+- *IS-GPS-200N*, the GPS interface specification: the subframes alone.
 
 ## Contributing
 
