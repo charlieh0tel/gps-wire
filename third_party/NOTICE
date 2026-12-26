@@ -1,0 +1,132 @@
+Third-party material
+====================
+
+The documents in this directory are not part of this project, and the
+project's license does not apply to any of them.  Each document is the
+property of its copyright holder.  They are included for reference
+because they are the specification this project is written against.
+
+No license to any of this material is granted or implied by its
+presence here.
+
+Motorola / Synergy Systems / i-Lotus
+------------------------------------
+
+In `motorola/`.
+
+  VPCommands.pdf             "VP Oncore Command Reference", Synergy
+                             Systems, LLC, October 2001.  Compiled and
+                             audited against Motorola's Technical
+                             Reference Manual TRM0001 version 7.0 of
+                             May 1996, and covering the 6 channel
+                             PVT-6 and Basic Oncore and the 6 and 8
+                             channel VP Oncore.  The Time RAIM setup
+                             and status messages it documents, @@Bn
+                             for six channels and @@En for eight, are
+                             what carry the negative sawtooth residual.
+                             SHA-256 11158c0d0f1a2f37f160d69748e875f4e496b4e245405a949dcfcf1b1fefc102.
+  oncore-users-guide-rev-7.pdf
+                             "Oncore GPS User's Guide", Motorola,
+                             revision 7.0, May 1996, 255 pages, a
+                             scan with OCR text that misreads in
+                             places: check a value against the page's
+                             image. The Basic, XT and VP Oncore:
+                             receivers, installation, system
+                             integration and 1 PPS timing (chapter 5)
+                             and the I/O commands (chapter 6). The
+                             revision and date VPCommands.pdf gives
+                             for TRM0001, which it was audited
+                             against; the scan shows part number
+                             68P41117U01, not TRM0001.
+                             SHA-256 5ec5347b8c0e6fafc2c6643c8cefe16e8d272f1e7f85f7480697826ad63f7c9c.
+  oncore-ut-users-guide/     "Oncore User's Guide", Motorola TRM0003,
+                             revision 3.2, June 1998, the whole
+                             manual, one PDF a part: toc.pdf,
+                             quikstrt.pdf, ch1.pdf to ch7.pdf and
+                             appndx.pdf, as TAPR serves them in
+                             web.tapr.org/tech_docs/GPS/motorola/
+                             oncoreut_manual.zip, SHA-256
+                             5dcb65725711c75c182a9b48984ae0cfadb7052d3dcc165eb6bd5398877cef2a.
+                             The UT and GT Oncore's reference:
+                             chapter 6 gives each binary message, the
+                             UT Plus's @@Bo (pp. 6.80-6.81) and @@Cj
+                             (pp. 6.40-6.41) among them.
+                             Each part:
+                               toc.pdf      b770486fc1362f5b19263c29d41590ed0dd31984738c11bf1acb37f563aa9bbb
+                               quikstrt.pdf 0ee7ba58bebc3ebe8c2482a6ca37807af867be80470888c3c417d165436f0008
+                               ch1.pdf      f6ff044b6b1ce0892553f79d5cff66493a2ac98ed6cd15899d64cdda7568b585
+                               ch2.pdf      6e5fff0da2f45e0dc6b275f8282ae98953710e7f173b3428fec2fd103a3809f3
+                               ch3.pdf      88e773e7a6ef78a8fdee5ee8bf3a325ab71d14a3585466151f3a399aa526526c
+                               ch4.pdf      ad60c86ca49a43335595d4fdf564f82382f8212a16f9946c0a405480771c8dc9
+                               ch5.pdf      4278a74035c6fca8a33c44e9331bd55b83aa0995364b89464479b3dbc3b4c493
+                               ch6.pdf      8da2d21758deb71a7cfd7ec835e5d0504d7cb9a20ae8205c3dd04dc212594dba
+                               ch7.pdf      367e69b7d0ffe1a1c4584c24d57b4d420ca8a31c29cb81b5920d29bae5e168ea
+                               appndx.pdf   1bea3b51fbe12880d29b607218cf3f39179ee7e821dcea08e17b370be1b54a17
+  ut-engg-notes.pdf          "Oncore Engineering Note: UT Plus
+                             Oncore", Motorola, revision 1.0, March
+                             2000.  Mechanical, electrical and 1 PPS
+                             detail for the UT+.
+                             SHA-256 699563b5310364d475a2f5a0be16c3f3efcf2ee0acb0dfe4158c804553e79da1.
+  m12-users-guide-supplement.pdf
+                             "M12 Oncore User's Guide Supplement",
+                             Motorola, revision 1.0, 25 January 2000,
+                             128 pages. The M12, before the M12+:
+                             specifications and I/O commands.
+                             SHA-256 83000f1e95600d335e5cc15229f53ce7f493ac4e158100e0a9761ba2411d323d.
+  m12plus-users-guide.pdf    "M12+ User's Guide", Motorola GPS
+                             Products, revision 6.X, 9 February 2005,
+                             prepared by Synergy Systems, LLC, as
+                             ncedc.org serves it in ftp/outgoing/doug/
+                             m12+userguide.pdf.  The M12+'s binary
+                             messages; the source for the UT Plus 3.x's
+                             @@Gj, leap second pending (pp. 152-153,
+                             21 bytes), which TRM0003 rev 3.2 predates.
+                             SHA-256 385b402fc64037aee4314ca72697dbe114f9270f4eea293563326f3f225abc41.
+  m12m-users-guide.pdf       "M12M GPS Receiver User's Guide",
+                             i-Lotus Corporation Pte. Ltd., revision
+                             D, 12 May 2008, 239 pages. The M12M, the
+                             M12+'s successor, and its binary
+                             messages.
+                             SHA-256 044cf6535696044d1d931219d61edd1745e6c954ddd8ce5a9e3470613186f46e.
+
+CNS Systems
+-----------
+
+In `cns/`.
+
+  cns-clock-ii-manual-2024.pdf
+                             CNS Systems, "CNS Clock II and Tac32Plus:
+                             Installation and Operation", 2024, as
+                             gpstime.com serves it
+                             (wp-content/uploads/2025/03/
+                             CnsClockIIManual.pdf).  Its internal
+                             receiver delay by revision and serial
+                             range, p. 124.
+                             SHA-256 789b12046adc2cd88c2174623d88e185dd8c3dc5eafdbebbc7f0dea775442964.
+
+u-blox
+------
+
+In `u-blox/`.
+
+  u-blox8-M8_ReceiverDescrProtSpec_UBX-13003221.pdf
+                             "u-blox 8 / u-blox M8 Receiver
+                             description, including protocol
+                             specification v15-20.30,22-23.01",
+                             UBX-13003221 R28, 30 January 2023.  The
+                             UBX messages.
+                             SHA-256 241b6bce16f27fa754f3ef13a082ebf9a42e32ecf3ec9f3544df8a2c439702a2.
+
+GPS Directorate
+---------------
+
+In `gps.gov/`.  Approved for public release, distribution unlimited.
+
+  IS-GPS-200N.pdf            "Navstar GPS Space Segment/Navigation User
+                             Segment Interfaces", IS-GPS-200 revision
+                             N, 01 August 2022, from gps.gov.  The L1
+                             C/A navigation message: subframes, the HOW's
+                             alert and anti-spoof flags, URA, health,
+                             ephemeris, almanac, and the satellite
+                             position and velocity algorithms.
+                             SHA-256 54ec544bfe7e6acd97daaa1de0ca248e5abec6b418f23c1a69991e5c7bcf749a.

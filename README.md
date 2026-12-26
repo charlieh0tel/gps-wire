@@ -222,26 +222,49 @@ not mix.
 
 ## Manuals
 
-The code cites these by the page each prints.  None is part of this
-repository.
+The code cites these by the page each prints.  They are in
+`third_party/`, whose `NOTICE` gives each one's source; each is its
+copyright holder's, and this project's license does not apply to them.
 
-- *VP Oncore Command Reference*, Synergy Systems, October 2, 2001 (VP).
-- *Oncore User's Guide*, Motorola TRM0003 revision 3.2, June 1998,
-  chapter 6, "I/O Commands" (UT).
-- *Oncore Engineering Note: UT Plus Oncore*.
-- *M12+ GPS Receiver User's Guide*, Motorola, revision 6.X, 09FEB05
-  (M12+).
-- The CNS Clock II manual, CNS Systems, 2024, "Extended Motorola Format
-  Commands" (p. 76): `@@Sm` alone.
-- *u-blox 8 / u-blox M8 Receiver description including protocol
-  specification*, UBX-13003221, revision R28.
-- *IS-GPS-200N*, the GPS interface specification: the subframes alone.
+Git LFS holds them: with `git lfs install` done once, a clone has them,
+or `git lfs pull` fetches them after.  Without it they are pointer
+files, and everything builds.
+
+In `motorola/`:
+
+- `VPCommands.pdf`: *VP Oncore Command Reference*, Synergy Systems,
+  October 2, 2001 (VP).
+- `oncore-ut-users-guide/`: *Oncore User's Guide*, Motorola TRM0003
+  revision 3.2, June 1998; `ch6.pdf` is chapter 6, "I/O Commands" (UT).
+- `ut-engg-notes.pdf`: *Oncore Engineering Note: UT Plus Oncore*.
+- `m12plus-users-guide.pdf`: *M12+ GPS Receiver User's Guide*, Motorola,
+  revision 6.X, 09FEB05 (M12+).
+
+In `cns/`, `u-blox/` and `gps.gov/`:
+
+- `cns-clock-ii-manual-2024.pdf`: the CNS Clock II manual, CNS Systems,
+  2024, "Extended Motorola Format Commands" (p. 76): `@@Sm` alone.
+- `u-blox8-M8_ReceiverDescrProtSpec_UBX-13003221.pdf`: *u-blox 8 /
+  u-blox M8 Receiver description including protocol specification*,
+  revision R28.
+- `IS-GPS-200N.pdf`: the GPS interface specification: the subframes
+  alone.
+
+In `motorola/`, cited by no code yet:
+
+- `oncore-users-guide-rev-7.pdf`: *Oncore GPS User's Guide*, Motorola
+  68P41117U01, revision 7.0, May 1996: the Basic, XT and VP Oncore.
+- `m12-users-guide-supplement.pdf`: *M12 Oncore User's Guide
+  Supplement*, Motorola, revision 1.0, January 25, 2000.
+- `m12m-users-guide.pdf`: *M12M GPS Receiver User's Guide*, i-Lotus,
+  revision D, May 12, 2008.
 
 ## Contributing
 
 Run `git config core.hooksPath .githooks` once per clone: the
 `commit-msg` hook refuses a message that credits an AI assistant, as CI
-does across the history.
+does across the history.  The `pre-push` hook sends the manuals' contents to
+Git LFS.
 
 ## License
 
