@@ -361,8 +361,8 @@ pub enum GmtSign {
 }
 
 /// `0x00` and `0xFF`, [`GmtSign`]'s codes.
-const GMT_POSITIVE: u8 = 0x00;
-const GMT_NEGATIVE: u8 = 0xFF;
+pub(crate) const GMT_POSITIVE: u8 = 0x00;
+pub(crate) const GMT_NEGATIVE: u8 = 0xFF;
 
 const MINUTES_PER_HOUR: i16 = 60;
 

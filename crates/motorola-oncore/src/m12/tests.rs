@@ -14,6 +14,7 @@ use crate::framing::encode;
 use crate::m12::Coded;
 use crate::m12::DecodeError;
 use crate::m12::defaults::SetToDefaults;
+use crate::m12::message::GB_COMBINED_TIME;
 use crate::m12::message::GF_TIME_RAIM_ALARM;
 use crate::m12::message::HA_POSITION_STATUS;
 use crate::m12::message::HN_TIME_RAIM;
@@ -32,6 +33,7 @@ use crate::m12::save::SaveRequest;
 use crate::m12::save::SaveResult;
 use crate::m12::setting::AtmosphericCorrectionSelect;
 use crate::m12::setting::CableDelay;
+use crate::m12::setting::CombinedTime;
 use crate::m12::setting::HeightType;
 use crate::m12::setting::HoldPosition;
 use crate::m12::setting::MaskAngle;
@@ -113,7 +115,7 @@ fn set<S: Setting>(setting: &S) -> Vec<u8> {
 /// guide's complete hex string, byte for byte.
 #[test]
 fn queries_are_the_guides() {
-    let cases: [(Vec<u8>, &[u8]); 8] = [
+    let cases: [(Vec<u8>, &[u8]); 9] = [
         // p. 75.
         (
             query::<MaskAngle>(),
@@ -141,6 +143,14 @@ fn queries_are_the_guides() {
             query::<CableDelay>(),
             &[
                 0x40, 0x40, 0x41, 0x7A, 0xFF, 0xFF, 0xFF, 0xFF, 0x3B, 0x0D, 0x0A,
+            ],
+        ),
+        // p. 141.
+        (
+            query::<CombinedTime>(),
+            &[
+                0x40, 0x40, 0x47, 0x62, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                0x25, 0x0D, 0x0A,
             ],
         ),
         // p. 147.
@@ -1074,6 +1084,91 @@ fn set_to_defaults_is_the_guides() {
             id: CF_SET_TO_DEFAULTS,
             expected: 0,
             found: 1,
+        })
+    );
+}
+
+/// A date and time, each field given.
+fn date_time(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8) -> DateTime {
+    DateTime {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+    }
+}
+
+/// `@@Gb` round-trips its defaults (p. 140) and the ends of its ranges
+/// (p. 141), field by field in the guide's order.
+#[test]
+fn a_combined_time_round_trips() {
+    let defaults =
+        CombinedTime::new(date_time(1999, 1, 1, 12, 0, 0), GmtSign::Positive, 0, 0).unwrap();
+    assert_eq!(
+        defaults.to_data(),
+        [0x01, 0x01, 0x07, 0xCF, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00]
+    );
+    assert_eq!(
+        deframe_as::<CombinedTime>(&set(&defaults)),
+        [Ok(Ok(defaults))]
+    );
+    let latest = CombinedTime::new(
+        date_time(2100, 12, 31, 23, 59, 59),
+        GmtSign::Negative,
+        23,
+        59,
+    )
+    .unwrap();
+    assert_eq!(deframe_as::<CombinedTime>(&set(&latest)), [Ok(Ok(latest))]);
+    assert_eq!(latest.gmt_offset().minutes(), Some(Minutes(-1439)));
+    let earliest = CombinedTime::new(date_time(1982, 1, 1, 0, 0, 0), GmtSign::Positive, 0, 0);
+    assert!(earliest.is_some());
+}
+
+/// `@@Gb`'s constructor refuses each field just outside its range
+/// (p. 141), a 60th second included.
+#[test]
+fn a_combined_time_keeps_to_the_guides_ranges() {
+    let refused = |date_time, hours, minutes| {
+        CombinedTime::new(date_time, GmtSign::Positive, hours, minutes).is_none()
+    };
+    assert!(refused(date_time(2000, 0, 1, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(2000, 13, 1, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(2000, 1, 0, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(2000, 1, 32, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(1981, 1, 1, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(2101, 1, 1, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(2000, 1, 1, 24, 0, 0), 0, 0));
+    assert!(refused(date_time(2000, 1, 1, 0, 60, 0), 0, 0));
+    assert!(refused(date_time(2000, 1, 1, 0, 0, 60), 0, 0));
+    assert!(refused(date_time(2000, 1, 1, 0, 0, 0), 24, 0));
+    assert!(refused(date_time(2000, 1, 1, 0, 0, 0), 0, 60));
+}
+
+/// An `@@Gb` answer out of range names its first such field; the query's
+/// data, as an answer, is out of range at its month.
+#[test]
+fn a_combined_time_out_of_range_is_an_error() {
+    assert_eq!(
+        CombinedTime::decode_data(&CombinedTime::query_data()),
+        Err(DecodeError::OutOfRange {
+            id: GB_COMBINED_TIME,
+            field: "month",
+            value: 0xFF,
+        })
+    );
+    let mut data = CombinedTime::new(date_time(1999, 1, 1, 12, 0, 0), GmtSign::Positive, 0, 0)
+        .unwrap()
+        .to_data();
+    data[7] = 1;
+    assert_eq!(
+        CombinedTime::decode_data(&data),
+        Err(DecodeError::OutOfRange {
+            id: GB_COMBINED_TIME,
+            field: "GMT offset sign",
+            value: 1,
         })
     );
 }

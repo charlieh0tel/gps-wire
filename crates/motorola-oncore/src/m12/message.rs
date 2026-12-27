@@ -21,6 +21,8 @@ use gps_types::codec::Direction;
 use gps_types::codec::NoRoom;
 use gps_types::units::Seconds;
 
+/// `@@Gb`, Combined Time Message.
+pub const GB_COMBINED_TIME: MessageId = MessageId::new(*b"Gb");
 /// `@@Gc`, 1PPS Control Message.
 pub const GC_PULSE_CONTROL: MessageId = MessageId::new(*b"Gc");
 /// `@@Gd`, Position Control Message.
@@ -135,6 +137,8 @@ pub const MESSAGES: &[Message] = &[
     Message::new(CF_SET_TO_DEFAULTS, Some(7), Some(7)),
     // p. 129.
     Message::new(CJ_RECEIVER_ID, Some(7), Some(294)),
+    // pp. 141 and 142.
+    Message::new(GB_COMBINED_TIME, Some(17), Some(17)),
     // p. 145.
     Message::new(GC_PULSE_CONTROL, Some(8), Some(8)),
     // p. 147.
