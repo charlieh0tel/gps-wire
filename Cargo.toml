@@ -10,6 +10,7 @@ license = "GPL-3.0-only"
 repository = "https://github.com/charlieh0tel/gps-wire"
 
 [workspace.dependencies]
+gps-types = { path = "crates/gps-types", version = "0.2.1" }
 thiserror = { version = "2.0.21", default-features = false }
 
 [workspace.lints.rust]
