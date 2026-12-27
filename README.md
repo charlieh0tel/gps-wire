@@ -211,9 +211,9 @@ Distribution is by git tag.  Name the crates you use by the same URL and tag:
 
 ```toml
 [dependencies]
-gps-types = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.1" }
-motorola-oncore = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.1" }
-ublox-ubx = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.1" }
+gps-types = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.2" }
+motorola-oncore = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.2" }
+ublox-ubx = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.2" }
 ```
 
 One tag pins them all.  Every crate in one build that depends on
