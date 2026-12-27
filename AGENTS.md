@@ -77,8 +77,9 @@
 
 - Distribution is by git tag and crates.io; one version for all three
   crates.  A crate unchanged since the last tag is released anyway.
-- The version is in `Cargo.toml` (`workspace.package`), `Cargo.lock` and
-  the README's "Using it", changed together in a commit of its own.
+- The version is in `Cargo.toml` (`workspace.package`, and
+  `workspace.dependencies`' `gps-types`), `Cargo.lock` and the
+  README's "Using it", changed together in a commit of its own.
 - Before 1.0, a breaking change or a new crate raises the minor
   version, anything else the patch.
 - Tag the merge on `main`, annotated: `git tag -a vX.Y.Z -m "gps-wire
