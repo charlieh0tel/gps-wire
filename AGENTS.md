@@ -84,9 +84,14 @@
   version, anything else the patch.
 - Tag the merge on `main`, annotated: `git tag -a vX.Y.Z -m "gps-wire
   X.Y.Z"`.  Never move a tag.
-- Publish from the tag: `cargo publish --workspace`, which publishes
-  `gps-types` first.  A published version is never deleted, only
-  yanked.
+- Pushing the tag publishes: `.github/workflows/release.yml` checks the
+  tag is on `main`, names the version and passed CI, then runs `cargo
+  publish --workspace` by crates.io trusted publishing, no token.  A
+  published version is never deleted, only yanked.
+- A crate new to crates.io is published by hand the first time, with a
+  token revoked after, then given a trusted publisher on crates.io:
+  owner `charlieh0tel`, repository `gps-wire`, workflow `release.yml`,
+  environment `crates-io`.
 - Crates that share these types in one build must take them from the
   same source (crates.io, or one git tag) at a compatible version, so
   smartclock moves first and the emulator follows it.  Moving from git
