@@ -2,6 +2,11 @@
 //! default, sends every continuous message only when polled, and clears
 //! its almanac, ephemeris, time and date (pp. 124 and 125).  The frame
 //! has no data either way.
+//!
+//! Bench observation of a Motorola M12+ timing receiver (P273T12T17,
+//! software V2 R2, serial 404100): after it, its Time RAIM alarm limit
+//! read out of the guide's range
+//! ([`TimeRaimAlarm`](crate::m12::setting::TimeRaimAlarm)).
 
 use crate::framing::Frame;
 use crate::framing::encode;

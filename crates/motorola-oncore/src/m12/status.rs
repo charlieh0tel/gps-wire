@@ -270,6 +270,11 @@ impl ReceiverStatus {
     }
 
     /// Bit 5: position lock.
+    ///
+    /// Bench observation of a Motorola M12+ timing receiver
+    /// (P273T12T17, software V2 R2, serial 404100): in position hold,
+    /// [`Self::fix`] reads [`FixStatus::PositionHold`] and this bit is
+    /// clear.
     #[must_use]
     pub const fn position_lock(self) -> bool {
         bit(self.0, 5)
