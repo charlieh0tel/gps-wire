@@ -207,7 +207,16 @@ Every other page of subframes 4 and 5 is given by its SV ID, undecoded.
 
 ## Using it
 
-Distribution is by git tag.  Name the crates you use by the same URL and tag:
+From crates.io, from v0.2.2:
+
+```toml
+[dependencies]
+gps-types = "0.2.2"
+motorola-oncore = "0.2.2"
+ublox-ubx = "0.2.2"
+```
+
+Or from git, by tag:
 
 ```toml
 [dependencies]
@@ -216,8 +225,9 @@ motorola-oncore = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.
 ublox-ubx = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.2" }
 ```
 
-One tag pins them all.  Every crate in one build that depends on
-them must name the same tag, or Cargo builds two copies whose types do
+Every crate in one build that depends on them must take them from the
+same source, crates.io or one git tag, and from crates.io at
+compatible versions.  Otherwise Cargo builds two copies whose types do
 not mix.
 
 ## Manuals

@@ -87,8 +87,10 @@
 - Publish from the tag: `cargo publish --workspace`, which publishes
   `gps-types` first.  A published version is never deleted, only
   yanked.
-- Crates that share these types in one build must name the same tag, so
-  smartclock moves first and the emulator follows it.  Tell the
+- Crates that share these types in one build must take them from the
+  same source (crates.io, or one git tag) at a compatible version, so
+  smartclock moves first and the emulator follows it.  Moving from git
+  to crates.io is such a move.  Tell the
   sessions that use it what changed and whether they need it.
 
 ## Programming Rules
