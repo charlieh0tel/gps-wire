@@ -1,0 +1,76 @@
+name: release
+
+# A `v*` tag publishes the workspace's crates to crates.io, once the
+# `gate` job has passed.  As mc683xx's release.yml, crates only.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # Nothing publishes unless the tagged commit is on main, the tag
+    # names the workspace's version, and CI passed on that commit.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check the tagged commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || \
+            { echo "$GITHUB_SHA ($GITHUB_REF_NAME) is not on main"; exit 1; }
+      - name: Check the tag names the workspace's version
+        run: |
+          # Every package's version, which must be one.
+          version=$(cargo metadata --no-deps --format-version 1 --locked | \
+            jq -r '[.packages[].version] | unique | if length == 1 then .[0] else error("versions differ: \(.)") end')
+          test "$GITHUB_REF_NAME" = "v$version" || \
+            { echo "tag $GITHUB_REF_NAME is not v$version (Cargo.toml)"; exit 1; }
+      - name: Check CI passed on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The latest run of ci.yml for this commit's push to main, as
+          # "status/conclusion"; a re-run of it updates the same run.
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main&per_page=1" \
+            --jq '.workflow_runs[0] | select(.) | "\(.status)/\(.conclusion)"')
+          echo "ci on main for $GITHUB_SHA: ${run:-none}"
+          test "$run" = completed/success || { echo "ci has not passed on $GITHUB_SHA"; exit 1; }
+
+  crates:
+    # crates.io by trusted publishing (OIDC): a short-lived token, none
+    # stored.  It publishes only once crates.io trusts this workflow for
+    # every crate and the `crates-io` environment exists (AGENTS.md,
+    # Releases), and only from a tag that passed `gate`.
+    needs: [gate]
+    runs-on: ubuntu-24.04
+    environment:
+      name: crates-io
+      url: https://crates.io/crates/gps-types
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      # Cargo uploads in dependency order; the toolchain is
+      # rust-toolchain.toml's.  Crates already published are excluded,
+      # as cargo refuses the whole workspace otherwise, so a failed
+      # release re-runs.
+      - run: |
+          published=$(bash scripts/published-crates.sh)
+          set --
+          for name in $published; do
+            echo "already on crates.io: $name"
+            set -- "$@" --exclude "$name"
+          done
+          cargo publish --workspace --locked "$@"
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
