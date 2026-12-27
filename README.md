@@ -32,7 +32,8 @@ the messages below go.  Each part was checked against:
   firmware image sends its Oncore or decodes from it, each length from
   the manual page cited, and the images whose own table holds it.
 - **The M12+ host side**: the M12+ guide, and bench observations of a
-  Synergy SSR-M8F+ in a CNS Clock II where its documentation says so.
+  Synergy SSR-M8F+ in a CNS Clock II and of a Motorola M12+ timing
+  receiver where its documentation says so.
 - **UBX**: the u-blox 8 / M8 protocol specification, and bench
   observations of a NEO-M8T where its documentation says so.  The
   specification says only what a frame is; where the deframer picks the
@@ -57,19 +58,19 @@ A page without a manual's name is the M12+ guide's.
 | --- | --- | --- | --- | --- | --- |
 | `@@Ag` | Satellite mask angle | encode (query, set) | decode | pp. 74-75 | **no** |
 | `@@Aq` | Ionospheric correction select | encode (query, set) | decode | pp. 90-91 | **no** |
-| `@@As` | Position hold parameters | encode (query, set) | decode | pp. 94-95; query, M12 supplement p. 25 | an M12+ answers the query; it takes the guide's query (p. 95), all `0xFF`, as a position to hold |
+| `@@As` | Position hold parameters | encode (query, set) | decode | pp. 94-95; query, M12 supplement p. 25 | an M12+ answers the query; it takes the guide's query (p. 95), all `0xFF`, as a position to hold, and answers a set with its height 1 cm off |
 | `@@Aw` | Time correction select | encode (query, set) | decode | pp. 98-99 | **no** |
 | `@@Ay` | 1PPS time offset | encode (query, set) | decode | pp. 100-101 | **no** |
 | `@@Az` | 1PPS cable delay correction | encode (query, set) | decode | pp. 102-103 | **no** |
 | `@@Bb` | Visible Satellite Status Message | length | length | p. 105 | **no**: sent unasked by a CNS Clock II, its length not checked |
-| `@@Cf` | Set-to-Defaults | encode | decode | pp. 124-125 | **no** |
+| `@@Cf` | Set-to-Defaults | encode | decode | pp. 124-125 | an M12+: after it, `@@Gf` reads out of range |
 | `@@Cj` | Receiver ID | encode (query) | decode | pp. 128-129 | **no** |
 | `@@Gb` | Combined Time Message | encode (query, set) | decode | pp. 140-142 | **no** |
 | `@@Gc` | 1PPS Control Message | encode (query, set) | decode | pp. 144-145 | SSR-M8F+ answers the query |
 | `@@Gd` | Position Control Message | encode (query, set) | decode | pp. 146-147 | SSR-M8F+ |
 | `@@Ge` | Time RAIM Select Message | encode (query, set) | decode | pp. 148-149 | **no** |
-| `@@Gf` | Time RAIM Alarm Message | encode (query, set) | decode | pp. 150-151 | **no** |
-| `@@Ha` | 12 Channel Position/Status/Data Message | encode (request) | decode | pp. 157-160 | SSR-M8F+ |
+| `@@Gf` | Time RAIM Alarm Message | encode (query, set) | decode | pp. 150-151 | an M12+ answers 29685, out of range, after `@@Cf` |
+| `@@Ha` | 12 Channel Position/Status/Data Message | encode (request) | decode | pp. 157-160 | SSR-M8F+; an M12+'s position lock bit in position hold |
 | `@@Hn` | 12 Channel Time RAIM Status Message | encode (request) | decode | p. 167 | SSR-M8F+ |
 | `@@Hr` | Inverse Differential with Pseudorange Output | length | length | pp. 168, 169, 172 | length agrees with a CNS Clock II's; **undecoded** |
 | `@@Sm` | Save configuration to non-volatile memory | encode | decode | CNS Clock II manual p. 76 | SSR-M8F+ |

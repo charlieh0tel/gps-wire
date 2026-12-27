@@ -254,10 +254,13 @@ const QUERY_COORDINATE: i32 = i32::MAX;
 /// [`PositionControl`] turns on and off.
 ///
 /// The guide's query is unsafe.  Its thirteen `0xFF` (p. 95) are -1 mas,
-/// -1 mas and -1 cm, all in range, and an M12+ timing receiver took them
-/// as its hold position (bench observation).  The query here is the M12
-/// Oncore supplement's (p. 25), each coordinate `0x7FFFFFFF`, which that
-/// receiver answered with the position it held.
+/// -1 mas and -1 cm, all in range, and a Motorola M12+ timing receiver
+/// (P273T12T17, software V2 R2, serial 404100) took them as a position
+/// to hold, losing the one it held (bench observation).  The query here
+/// is the M12 Oncore supplement's (p. 25), each coordinate
+/// `0x7FFFFFFF`, which that receiver answered with the position it
+/// held.  It answered a set with the height 1 cm from the one set
+/// (bench observation).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct HoldPosition {
     /// North positive.
@@ -761,6 +764,12 @@ impl Setting for TimeRaimSelect {
 /// `@@Gf`, the Time RAIM alarm limit: the error of the time solution
 /// past which Time RAIM alarms, for a timing receiver only (pp. 150 and
 /// 151).
+///
+/// Bench observation of a Motorola M12+ timing receiver (P273T12T17,
+/// software V2 R2, serial 404100): after
+/// [`SetToDefaults`](crate::m12::defaults::SetToDefaults) it answered a
+/// query with 29685, outside the guide's range, which the decoder
+/// refuses with [`DecodeError::OutOfRange`] carrying the value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TimeRaimAlarm(HundredNanoseconds);
 
