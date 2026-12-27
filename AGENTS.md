@@ -7,6 +7,10 @@
   and its coverage tables list every message.
 - Codecs only: no I/O, no receiver behavior, no policy.  Those belong
   to the caller.
+- The test for scope: what the manual defines is here; what a caller
+  derives from it is the caller's.  A value the manual defines across
+  several fields, such as a GMT offset's sign, hours and minutes, is
+  here; a count, summary or state across fields or messages is not.
 - Used by smartclock, smartclock-oncore-emulator (firmware on an
   STM32C091: flash and RAM count) and cnsclockii's `cns` tool, for its
   M12+ codecs.  Check a public API change against each one's use of
