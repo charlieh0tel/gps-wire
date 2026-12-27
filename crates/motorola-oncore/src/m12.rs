@@ -38,6 +38,8 @@
 //!   fills some fields otherwise than the guide says.
 //! - **Identity.**  [`receiver_id`] asks for `@@Cj` and gives each line
 //!   of its text by label.
+//! - **Defaults.**  [`defaults`] has `@@Cf`, which sets every parameter
+//!   to its default.
 //! - **Saving.**  [`save`] has `@@Sm`, which saves the receiver's
 //!   settings: no M12+ message but a Synergy SSR-M8 series receiver's,
 //!   from the CNS Clock II manual, the one message decoded here not in
@@ -61,6 +63,7 @@ use thiserror::Error;
 use crate::framing::Frame;
 use crate::framing::MessageId;
 
+pub mod defaults;
 mod fields;
 pub mod message;
 pub mod receiver_id;

@@ -11,8 +11,8 @@
 //!   messages gives; the units and values other receivers share are
 //!   `gps_types`';
 //! - the host side of an M12+ timing receiver's messages, [`m12`]: its
-//!   settings, status, receiver ID and lengths, and the `@@Sm` save of a
-//!   Synergy SSR-M8 series receiver.
+//!   settings, status, receiver ID, set to defaults and lengths, and the
+//!   `@@Sm` save of a Synergy SSR-M8 series receiver.
 //!
 //! It is `no_std`, does not allocate and does no floating-point
 //! arithmetic: an encoder writes into the caller's buffer, and a deframer
