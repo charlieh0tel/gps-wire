@@ -62,6 +62,7 @@ A page without a manual's name is the M12+ guide's.
 | `@@Ay` | 1PPS time offset | encode (query, set) | decode | pp. 100-101 | **no** |
 | `@@Az` | 1PPS cable delay correction | encode (query, set) | decode | pp. 102-103 | **no** |
 | `@@Bb` | Visible Satellite Status Message | length | length | p. 105 | **no**: sent unasked by a CNS Clock II, its length not checked |
+| `@@Cf` | Set-to-Defaults | encode | decode | pp. 124-125 | **no** |
 | `@@Cj` | Receiver ID | encode (query) | decode | pp. 128-129 | **no** |
 | `@@Gc` | 1PPS Control Message | encode (query, set) | decode | pp. 144-145 | SSR-M8F+ answers the query |
 | `@@Gd` | Position Control Message | encode (query, set) | decode | pp. 146-147 | SSR-M8F+ |

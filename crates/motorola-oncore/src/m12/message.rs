@@ -15,6 +15,7 @@ use crate::message::AW_TIME_MODE;
 use crate::message::AY_PULSE_OFFSET;
 use crate::message::AZ_CABLE_DELAY;
 use crate::message::BB_VISIBLE_SATELLITES;
+use crate::message::CF_SET_TO_DEFAULTS;
 use crate::message::CJ_RECEIVER_ID;
 use gps_types::codec::Direction;
 use gps_types::codec::NoRoom;
@@ -130,6 +131,8 @@ pub const MESSAGES: &[Message] = &[
     Message::new(AZ_CABLE_DELAY, Some(11), Some(11)),
     // p. 105.
     Message::new(BB_VISIBLE_SATELLITES, Some(8), Some(92)),
+    // p. 125.
+    Message::new(CF_SET_TO_DEFAULTS, Some(7), Some(7)),
     // p. 129.
     Message::new(CJ_RECEIVER_ID, Some(7), Some(294)),
     // p. 145.

@@ -13,6 +13,7 @@ use crate::framing::OVERHEAD;
 use crate::framing::encode;
 use crate::m12::Coded;
 use crate::m12::DecodeError;
+use crate::m12::defaults::SetToDefaults;
 use crate::m12::message::GF_TIME_RAIM_ALARM;
 use crate::m12::message::HA_POSITION_STATUS;
 use crate::m12::message::HN_TIME_RAIM;
@@ -56,6 +57,7 @@ use crate::m12::time_raim::TimeRaimStatus;
 use crate::message::AS_HOLD_POSITION;
 use crate::message::AY_PULSE_OFFSET;
 use crate::message::BB_VISIBLE_SATELLITES;
+use crate::message::CF_SET_TO_DEFAULTS;
 use crate::message::CJ_RECEIVER_ID;
 use crate::units::HalfDegreesCelsius;
 use crate::units::OffsetHertz;
@@ -1045,5 +1047,33 @@ fn a_save_is_the_cns_manuals() {
                 value: 2,
             })),
         ]
+    );
+}
+
+/// `@@Cf`, p. 125: the guide's complete hex string, answered by the same
+/// frame; any data is another length.
+#[test]
+fn set_to_defaults_is_the_guides() {
+    const GUIDE: [u8; 7] = [0x40, 0x40, 0x43, 0x66, 0x25, 0x0D, 0x0A];
+    let mut out = [0; M12_MAX_COMMAND];
+    let length = SetToDefaults.encode(&mut out).unwrap();
+    assert_eq!(out[..length], GUIDE);
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
+    let decoded: Vec<_> = GUIDE
+        .iter()
+        .filter_map(|&byte| {
+            deframer
+                .push(byte)
+                .map(|event| event.map(SetToDefaults::decode))
+        })
+        .collect();
+    assert_eq!(decoded, [Ok(Ok(SetToDefaults))]);
+    assert_eq!(
+        SetToDefaults::decode_data(&[0]),
+        Err(DecodeError::WrongLength {
+            id: CF_SET_TO_DEFAULTS,
+            expected: 0,
+            found: 1,
+        })
     );
 }
