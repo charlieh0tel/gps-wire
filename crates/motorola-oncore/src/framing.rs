@@ -655,7 +655,7 @@ mod tests {
                 &[0xff],
                 &[0x40, 0x40, 0x41, 0x71, 0xff, 0xcf, 0x0d, 0x0a],
             ),
-            // p. 95.
+            // p. 95: not safe to send (`HoldPosition`).
             (
                 AS_HOLD_POSITION,
                 &[0xff; 13],

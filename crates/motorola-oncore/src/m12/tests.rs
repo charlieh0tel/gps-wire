@@ -107,10 +107,11 @@ fn set<S: Setting>(setting: &S) -> Vec<u8> {
     out[..length].to_vec()
 }
 
-/// Each query is the guide's complete hex string, byte for byte.
+/// Each query but [`HoldPosition`]'s and [`PulseControl`]'s is the
+/// guide's complete hex string, byte for byte.
 #[test]
 fn queries_are_the_guides() {
-    let cases: [(Vec<u8>, &[u8]); 9] = [
+    let cases: [(Vec<u8>, &[u8]); 8] = [
         // p. 75.
         (
             query::<MaskAngle>(),
@@ -120,14 +121,6 @@ fn queries_are_the_guides() {
         (
             query::<AtmosphericCorrectionSelect>(),
             &[0x40, 0x40, 0x41, 0x71, 0xFF, 0xCF, 0x0D, 0x0A],
-        ),
-        // p. 95.
-        (
-            query::<HoldPosition>(),
-            &[
-                0x40, 0x40, 0x41, 0x73, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-                0xFF, 0xFF, 0xFF, 0xCD, 0x0D, 0x0A,
-            ],
         ),
         // p. 99.
         (
@@ -167,6 +160,19 @@ fn queries_are_the_guides() {
     for (query, guide) in cases {
         assert_eq!(query, guide);
     }
+}
+
+/// The M12 Oncore supplement's query (p. 25): the M12+ guide's (p. 95)
+/// is a position in range, which a receiver takes as a set.
+#[test]
+fn the_hold_position_query_is_out_of_range() {
+    assert_eq!(
+        query::<HoldPosition>(),
+        [
+            0x40, 0x40, 0x41, 0x73, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF,
+            0xFF, 0xFF, 0xFF, 0x4D, 0x0D, 0x0A
+        ]
+    );
 }
 
 /// p. 145 prints `40 40 47 63 24 0D 0A`, a frame with no data, under a

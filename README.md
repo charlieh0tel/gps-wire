@@ -57,7 +57,7 @@ A page without a manual's name is the M12+ guide's.
 | --- | --- | --- | --- | --- | --- |
 | `@@Ag` | Satellite mask angle | encode (query, set) | decode | pp. 74-75 | **no** |
 | `@@Aq` | Ionospheric correction select | encode (query, set) | decode | pp. 90-91 | **no** |
-| `@@As` | Position hold parameters | encode (query, set) | decode | pp. 94-95 | **no** |
+| `@@As` | Position hold parameters | encode (query, set) | decode | pp. 94-95; query, M12 supplement p. 25 | an M12+ answers the query; it takes the guide's query (p. 95), all `0xFF`, as a position to hold |
 | `@@Aw` | Time correction select | encode (query, set) | decode | pp. 98-99 | **no** |
 | `@@Ay` | 1PPS time offset | encode (query, set) | decode | pp. 100-101 | **no** |
 | `@@Az` | 1PPS cable delay correction | encode (query, set) | decode | pp. 102-103 | **no** |

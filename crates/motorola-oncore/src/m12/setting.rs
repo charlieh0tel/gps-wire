@@ -1,11 +1,12 @@
 //! The messages that set one of the receiver's parameters and answer
 //! with it, each a [`Setting`].
 //!
-//! Each is queried with its data all `0xFF`, an out-of-range value the
-//! receiver answers with the parameter unchanged (pp. 31 and 32), and
-//! set with its data; it answers either with the parameter as it then
-//! stands.  An answer that shows no change to a set means the command
-//! was malformed or out of range (p. 31).
+//! Each is queried with out-of-range data, which the receiver answers
+//! with the parameter unchanged (pp. 31 and 32), and set with its data;
+//! it answers either with the parameter as it then stands.  The
+//! out-of-range data is all `0xFF`, except [`HoldPosition`]'s.  An
+//! answer that shows no change to a set means the command was malformed
+//! or out of range (p. 31).
 
 use crate::framing::Frame;
 use crate::framing::MessageId;
@@ -35,7 +36,8 @@ use gps_types::units::MilliArcSeconds;
 use gps_types::units::Nanoseconds;
 use gps_types::values::TimeBase;
 
-/// The byte a query's data is made of.
+/// The byte a query's data is made of, unless [`Setting::query_data`]
+/// says otherwise.
 pub const QUERY: u8 = 0xFF;
 
 /// A message that sets a parameter and answers with it.
@@ -67,16 +69,24 @@ pub trait Setting: Sized {
         encode(Self::ID, self.to_data().as_ref(), out)
     }
 
-    /// Writes the command that asks for the parameter, its data all
-    /// [`QUERY`], into `out` and returns its length.
+    /// The data that asks for the parameter: out of its range, or the
+    /// receiver takes it as a set.
+    #[must_use]
+    fn query_data() -> Self::Data {
+        let mut data = Self::Data::default();
+        data.as_mut().fill(QUERY);
+        data
+    }
+
+    /// Writes the command that asks for the parameter, its data
+    /// [`query_data`](Self::query_data), into `out` and returns its
+    /// length.
     ///
     /// # Errors
     ///
     /// [`NoRoom`] if `out` is shorter than the frame.
     fn encode_query(out: &mut [u8]) -> Result<usize, NoRoom> {
-        let mut data = Self::Data::default();
-        data.as_mut().fill(QUERY);
-        encode(Self::ID, data.as_ref(), out)
+        encode(Self::ID, Self::query_data().as_ref(), out)
     }
 
     /// The parameter an answer gives.
@@ -227,10 +237,20 @@ pub enum HeightType {
 /// `@@As`'s height type for [`HeightType::Gps`] (p. 95).
 const GPS_HEIGHT: u8 = 0;
 
+/// Each coordinate of `@@As`'s query, out of every one's range (M12
+/// Oncore supplement p. 25).
+const QUERY_COORDINATE: i32 = i32::MAX;
+
 /// `@@As`, the position hold parameters: the position the receiver
 /// holds in position hold (pp. 94 and 95).  The guide says the receiver
 /// takes it only while position hold is off (p. 94), which
 /// [`PositionControl`] turns on and off.
+///
+/// The guide's query is unsafe.  Its thirteen `0xFF` (p. 95) are -1 mas,
+/// -1 mas and -1 cm, all in range, and an M12+ timing receiver took them
+/// as its hold position (bench observation).  The query here is the M12
+/// Oncore supplement's (p. 25), each coordinate `0x7FFFFFFF`, which that
+/// receiver answered with the position it held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct HoldPosition {
     /// North positive.
@@ -307,6 +327,16 @@ impl Setting for HoldPosition {
             .bytes(&self.longitude.0.to_be_bytes())
             .bytes(&self.height.0.to_be_bytes())
             .bytes(&[height_type]);
+        data
+    }
+
+    fn query_data() -> Self::Data {
+        let mut data = Self::Data::default();
+        Writer::new(&mut data)
+            .bytes(&QUERY_COORDINATE.to_be_bytes())
+            .bytes(&QUERY_COORDINATE.to_be_bytes())
+            .bytes(&QUERY_COORDINATE.to_be_bytes())
+            .bytes(&[QUERY]);
         data
     }
 
