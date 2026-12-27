@@ -11,13 +11,19 @@
 use crate::framing::Frame;
 use crate::framing::MessageId;
 use crate::framing::encode;
+use crate::m12::Coded;
 use crate::m12::DecodeError;
 use crate::m12::fields::Reader;
 use crate::m12::fields::Writer;
+use crate::m12::message::GB_COMBINED_TIME;
 use crate::m12::message::GC_PULSE_CONTROL;
 use crate::m12::message::GD_POSITION_CONTROL;
 use crate::m12::message::GE_TIME_RAIM_SELECT;
 use crate::m12::message::GF_TIME_RAIM_ALARM;
+use crate::m12::status::GMT_NEGATIVE;
+use crate::m12::status::GMT_POSITIVE;
+use crate::m12::status::GmtOffset;
+use crate::m12::status::GmtSign;
 use crate::m12::unknown;
 use crate::m12::within;
 use crate::message::AG_MASK_ANGLE;
@@ -34,6 +40,7 @@ use gps_types::units::Degrees;
 use gps_types::units::HundredNanoseconds;
 use gps_types::units::MilliArcSeconds;
 use gps_types::units::Nanoseconds;
+use gps_types::values::DateTime;
 use gps_types::values::TimeBase;
 
 /// The byte a query's data is made of, unless [`Setting::query_data`]
@@ -473,6 +480,152 @@ impl Setting for CableDelay {
 
     fn from_data(data: &Self::Data) -> Result<Self, DecodeError> {
         nanoseconds(Self::ID, "time offset", data, Self::MOST.0).map(Self)
+    }
+}
+
+/// `@@Gb`'s date and time, each field's least and greatest (p. 141).
+const MONTH_LEAST: u8 = 1;
+const MONTH_MOST: u8 = 12;
+const DAY_LEAST: u8 = 1;
+const DAY_MOST: u8 = 31;
+const YEAR_LEAST: u16 = 1982;
+const YEAR_MOST: u16 = 2100;
+const HOUR_MOST: u8 = 23;
+const MINUTE_MOST: u8 = 59;
+const SECOND_MOST: u8 = 59;
+/// `@@Gb`'s GMT offset, its hours' and minutes' greatest (p. 141).
+const GMT_HOURS_MOST: u8 = 23;
+const GMT_MINUTES_MOST: u8 = 59;
+
+/// `@@Gb`, the combined time: the receiver's estimate of the date, the
+/// time and the GMT offset (pp. 140 to 142).  The guide says a receiver
+/// tracking at least one satellite ignores a set and answers with the
+/// date and time it has calculated, and gives the defaults as 12:00:00,
+/// 1/1/99 and an offset of 0:00 (p. 140).  It does not say which time
+/// base the time is in.
+///
+/// The query, ten `0xFF` (p. 141), is out of range in every field but
+/// the GMT offset's sign, where `0xFF` is negative.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CombinedTime {
+    /// The date and time.
+    date_time: DateTime,
+    /// The GMT offset's sign.
+    gmt_sign: GmtSign,
+    /// The GMT offset's hours.
+    gmt_hours: u8,
+    /// The GMT offset's minutes.
+    gmt_minutes: u8,
+}
+
+impl CombinedTime {
+    /// `None` for a month outside 1 to 12, a day outside 1 to 31, a year
+    /// outside 1982 to 2100, an hour above 23, a minute or second above
+    /// 59, or a GMT offset of more than 23 hours or 59 minutes (p. 141).
+    /// The guide gives a day 1 to 31 in any month.
+    #[must_use]
+    pub const fn new(
+        date_time: DateTime,
+        gmt_sign: GmtSign,
+        gmt_hours: u8,
+        gmt_minutes: u8,
+    ) -> Option<Self> {
+        let date_in = date_time.month >= MONTH_LEAST
+            && date_time.month <= MONTH_MOST
+            && date_time.day >= DAY_LEAST
+            && date_time.day <= DAY_MOST
+            && date_time.year >= YEAR_LEAST
+            && date_time.year <= YEAR_MOST;
+        let time_in = date_time.hour <= HOUR_MOST
+            && date_time.minute <= MINUTE_MOST
+            && date_time.second <= SECOND_MOST;
+        let offset_in = gmt_hours <= GMT_HOURS_MOST && gmt_minutes <= GMT_MINUTES_MOST;
+        if !(date_in && time_in && offset_in) {
+            return None;
+        }
+        Some(Self {
+            date_time,
+            gmt_sign,
+            gmt_hours,
+            gmt_minutes,
+        })
+    }
+
+    /// The date and time.
+    #[must_use]
+    pub const fn date_time(&self) -> DateTime {
+        self.date_time
+    }
+
+    /// The GMT offset.
+    #[must_use]
+    pub const fn gmt_offset(&self) -> GmtOffset {
+        GmtOffset {
+            sign: Coded::Known(self.gmt_sign),
+            hours: self.gmt_hours,
+            minutes: self.gmt_minutes,
+        }
+    }
+}
+
+impl Setting for CombinedTime {
+    const ID: MessageId = GB_COMBINED_TIME;
+    type Data = [u8; 10];
+
+    fn to_data(&self) -> Self::Data {
+        let mut data = Self::Data::default();
+        let sign = match self.gmt_sign {
+            GmtSign::Positive => GMT_POSITIVE,
+            GmtSign::Negative => GMT_NEGATIVE,
+        };
+        Writer::new(&mut data)
+            .bytes(&[self.date_time.month, self.date_time.day])
+            .bytes(&self.date_time.year.to_be_bytes())
+            .bytes(&[
+                self.date_time.hour,
+                self.date_time.minute,
+                self.date_time.second,
+                sign,
+                self.gmt_hours,
+                self.gmt_minutes,
+            ]);
+        data
+    }
+
+    fn from_data(data: &Self::Data) -> Result<Self, DecodeError> {
+        let mut reader = Reader::new(data);
+        let month = within(Self::ID, "month", reader.u8(), MONTH_LEAST, MONTH_MOST)?;
+        let day = within(Self::ID, "day", reader.u8(), DAY_LEAST, DAY_MOST)?;
+        let year = within(Self::ID, "year", reader.u16(), YEAR_LEAST, YEAR_MOST)?;
+        let hour = within(Self::ID, "hours", reader.u8(), 0, HOUR_MOST)?;
+        let minute = within(Self::ID, "minutes", reader.u8(), 0, MINUTE_MOST)?;
+        let second = within(Self::ID, "seconds", reader.u8(), 0, SECOND_MOST)?;
+        let gmt_sign = match reader.u8() {
+            GMT_POSITIVE => GmtSign::Positive,
+            GMT_NEGATIVE => GmtSign::Negative,
+            other => return Err(unknown(Self::ID, "GMT offset sign", other)),
+        };
+        let gmt_hours = within(Self::ID, "GMT offset hours", reader.u8(), 0, GMT_HOURS_MOST)?;
+        let gmt_minutes = within(
+            Self::ID,
+            "GMT offset minutes",
+            reader.u8(),
+            0,
+            GMT_MINUTES_MOST,
+        )?;
+        Ok(Self {
+            date_time: DateTime {
+                year,
+                month,
+                day,
+                hour,
+                minute,
+                second,
+            },
+            gmt_sign,
+            gmt_hours,
+            gmt_minutes,
+        })
     }
 }
 
