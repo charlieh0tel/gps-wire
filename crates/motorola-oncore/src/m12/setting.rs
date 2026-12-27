@@ -482,6 +482,7 @@ impl Setting for CableDelay {
     }
 
     fn from_data(data: &Self::Data) -> Result<Self, DecodeError> {
+        // "time offset" is the guide's name for this field (p. 103).
         nanoseconds(Self::ID, "time offset", data, Self::MOST.0).map(Self)
     }
 }
