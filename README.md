@@ -239,6 +239,9 @@ In `motorola/`:
 - `ut-engg-notes.pdf`: *Oncore Engineering Note: UT Plus Oncore*.
 - `m12plus-users-guide.pdf`: *M12+ GPS Receiver User's Guide*, Motorola,
   revision 6.X, 09FEB05 (M12+).
+- `m12-users-guide-supplement.pdf`: *M12 Oncore User's Guide
+  Supplement*, Motorola, revision 1.0, January 25, 2000
+  (M12 supplement).
 
 In `cns/`, `u-blox/` and `gps.gov/`:
 
@@ -254,8 +257,6 @@ In `motorola/`, cited by no code yet:
 
 - `oncore-users-guide-rev-7.pdf`: *Oncore GPS User's Guide*, Motorola
   68P41117U01, revision 7.0, May 1996: the Basic, XT and VP Oncore.
-- `m12-users-guide-supplement.pdf`: *M12 Oncore User's Guide
-  Supplement*, Motorola, revision 1.0, January 25, 2000.
 - `m12m-users-guide.pdf`: *M12M GPS Receiver User's Guide*, i-Lotus,
   revision D, May 12, 2008.
 
