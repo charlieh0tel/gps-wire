@@ -28,8 +28,18 @@ pub(crate) const VER_HEADER: usize = SOFTWARE_VERSION + HARDWARE_VERSION;
 pub(crate) const VER_EXTENSION: usize = 30;
 /// What ends a string of `MON-VER`, short of its field.
 const NUL: u8 = 0;
+/// `MON-RF`'s payload before its first block, each block's, and where
+/// in the header its count of blocks, `nBlocks`, is (TIM 2.25 p. 103).
+pub(crate) const RF_HEADER: usize = 4;
+pub(crate) const RF_BLOCK: usize = 24;
+pub(crate) const RF_COUNT: usize = 1;
+/// The `version` of `MON-RF` the document gives (p. 103).
+const RF_VERSION: u8 = 0;
+/// `MON-RF`'s `flags`: `jammingState`, bits 1 and 0 (p. 103).
+const RF_JAMMING_WIDTH: u32 = 2;
 
-/// The antenna supervisor's state: `MON-HW`'s `aStatus` (p. 342).
+/// The antenna supervisor's state: `MON-HW`'s `aStatus` (p. 342), and
+/// `MON-RF`'s `antStatus`, of the same values (TIM 2.25 p. 103).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AntennaStatus {
     /// 2: OK.
@@ -43,7 +53,8 @@ pub enum AntennaStatus {
     Unknown,
 }
 
-/// Whether the antenna is powered: `MON-HW`'s `aPower` (p. 342).
+/// Whether the antenna is powered: `MON-HW`'s `aPower` (p. 342), and
+/// `MON-RF`'s `antPower`, of the same values (TIM 2.25 p. 103).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AntennaPower {
     /// 0: off.
@@ -99,6 +110,29 @@ pub struct MonHw {
     pub pull_low: u32,
 }
 
+impl AntennaStatus {
+    /// The state of an `aStatus` or `antStatus`.
+    const fn new(value: u8) -> Self {
+        match value {
+            ANTENNA_OK => Self::Ok,
+            ANTENNA_SHORT => Self::Short,
+            ANTENNA_OPEN => Self::Open,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+impl AntennaPower {
+    /// The power of an `aPower` or `antPower`.
+    const fn new(value: u8) -> Self {
+        match value {
+            POWER_OFF => Self::Off,
+            POWER_ON => Self::On,
+            _ => Self::Unknown,
+        }
+    }
+}
+
 impl MonHw {
     pub(crate) fn parse(fields: Fields<'_>) -> Self {
         let flags = u32::from(fields.u8(22));
@@ -109,17 +143,8 @@ impl MonHw {
             pin_value: fields.u32(12),
             noise: fields.u16(16),
             agc_count: fields.u16(18),
-            antenna: match fields.u8(20) {
-                ANTENNA_OK => AntennaStatus::Ok,
-                ANTENNA_SHORT => AntennaStatus::Short,
-                ANTENNA_OPEN => AntennaStatus::Open,
-                _ => AntennaStatus::Unknown,
-            },
-            antenna_power: match fields.u8(21) {
-                POWER_OFF => AntennaPower::Off,
-                POWER_ON => AntennaPower::On,
-                _ => AntennaPower::Unknown,
-            },
+            antenna: AntennaStatus::new(fields.u8(20)),
+            antenna_power: AntennaPower::new(fields.u8(21)),
             rtc_calibrated: fields.bit(22, HW_RTC_CALIBRATED),
             safe_boot: fields.bit(22, HW_SAFE_BOOT),
             jamming_state: bit_field(flags, HW_JAMMING_SHIFT, HW_JAMMING_WIDTH),
@@ -179,5 +204,89 @@ impl<'a> MonVer<'a> {
             .0
             .iter()
             .map(|extension| string(extension))
+    }
+}
+
+/// One RF block of `UBX-MON-RF` (TIM 2.25 section 3.13.9, pp. 103-104),
+/// a band's, every field.  TIM 2.20's interface description (section
+/// 3.14.9, pp. 129-130) names byte 20 `jamInd`, a CW jamming indicator,
+/// and counts `agcCnt` as SIGHI xor SIGLO.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RfBlock {
+    /// `blockId`: 0 the L1 band, 1 the L2 or L5 band, as the product
+    /// is configured.
+    pub id: u8,
+    /// `flags` bits 1 and 0, `jammingState`: 0 unknown or disabled, 1
+    /// no significant jamming, 2 a warning, 3 critical.  Always 0 in a
+    /// protocol version with `UBX-SEC-SIG` version 2 (p. 103).
+    pub jamming_state: u8,
+    /// `antStatus`.
+    pub antenna: AntennaStatus,
+    /// `antPower`.
+    pub antenna_power: AntennaPower,
+    /// `postStatus`: the power-on self-test's status word.
+    pub post_status: u32,
+    /// `noisePerMS`: the noise level the GPS core measures.
+    pub noise: u16,
+    /// `agcCnt`: the AGC monitor, 0 to 8191, 8191 the most gain.
+    pub agc_count: u16,
+    /// `cwSuppression`: the CW interference suppression level, 0 no CW
+    /// jamming to 255 strong.
+    pub cw_suppression: u8,
+    /// `ofsI`: the complex signal's I part's imbalance, -128 to 127.
+    pub i_offset: i8,
+    /// `magI`: its I part's magnitude, 0 no signal to 255.
+    pub i_magnitude: u8,
+    /// `ofsQ`: its Q part's imbalance, -128 to 127.
+    pub q_offset: i8,
+    /// `magQ`: its Q part's magnitude, 0 no signal to 255.
+    pub q_magnitude: u8,
+}
+
+impl RfBlock {
+    fn parse(fields: Fields<'_>) -> Self {
+        Self {
+            id: fields.u8(0),
+            jamming_state: bit_field(u32::from(fields.u8(1)), 0, RF_JAMMING_WIDTH),
+            antenna: AntennaStatus::new(fields.u8(2)),
+            antenna_power: AntennaPower::new(fields.u8(3)),
+            post_status: fields.u32(4),
+            noise: fields.u16(12),
+            agc_count: fields.u16(14),
+            cw_suppression: fields.u8(16),
+            i_offset: fields.i8(17),
+            i_magnitude: fields.u8(18),
+            q_offset: fields.i8(19),
+            q_magnitude: fields.u8(20),
+        }
+    }
+}
+
+/// `UBX-MON-RF` (TIM 2.25 section 3.13.9, pp. 103-104): a u-blox F9's
+/// RF blocks, one a band it receives.  The M8 document does not give
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MonRf<'a> {
+    /// The blocks.
+    blocks: &'a [u8],
+}
+
+impl<'a> MonRf<'a> {
+    /// `None` for a version other than the document's, or an `nBlocks`
+    /// that does not match the payload's length.
+    pub(crate) fn parse(payload: &'a [u8]) -> Option<Self> {
+        let fields = Fields(payload);
+        let blocks = payload.get(RF_HEADER..)?;
+        (fields.u8(0) == RF_VERSION && usize::from(fields.u8(RF_COUNT)) * RF_BLOCK == blocks.len())
+            .then_some(Self { blocks })
+    }
+
+    /// The blocks, in the message's order.
+    pub fn blocks(&self) -> impl Iterator<Item = RfBlock> + use<'a> {
+        self.blocks
+            .as_chunks::<RF_BLOCK>()
+            .0
+            .iter()
+            .map(|block| RfBlock::parse(Fields(block)))
     }
 }
