@@ -18,6 +18,7 @@ use crate::message::CFG_TMODE2;
 use crate::message::CFG_TP5;
 use crate::message::MESSAGES;
 use crate::message::MON_HW;
+use crate::message::MON_RF;
 use crate::message::MON_VER;
 use crate::message::Message;
 use crate::message::NAV_CLOCK;
@@ -305,6 +306,8 @@ fn every_message_has_its_documented_length() {
         (ACK_ACK, 2),
         (ACK_NAK, 2),
         (MON_HW, 60),
+        (MON_RF, 4),
+        (MON_RF, 4 + 24 * 2),
         (MON_VER, 40),
         (MON_VER, 40 + 30 * 2),
         (TIM_TP, 16),
@@ -316,7 +319,7 @@ fn every_message_has_its_documented_length() {
         assert!(!own.allows(length + 1), "{id}");
         assert!(!own.allows(length - 1), "{id}");
     }
-    assert_eq!(MESSAGES.len(), 19);
+    assert_eq!(MESSAGES.len(), 20);
     assert_eq!(rxm_rawx_length(20), 656);
     assert_eq!(payload_length(MessageId::new(0x01, 0x03)), None);
     assert_eq!(nav_sat_length(32), 392);

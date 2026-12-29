@@ -15,6 +15,7 @@ use crate::frame::MessageId;
 use crate::message::ACK_ACK;
 use crate::message::ACK_NAK;
 use crate::message::MON_HW;
+use crate::message::MON_RF;
 use crate::message::MON_VER;
 use crate::message::Message;
 use crate::message::NAV_CLOCK;
@@ -34,6 +35,7 @@ use crate::message::TIM_TP;
 use crate::mon::AntennaPower;
 use crate::mon::AntennaStatus;
 use crate::mon::MonHw;
+use crate::mon::RfBlock;
 use crate::nav::FixType;
 use crate::nav::NavClock;
 use crate::nav::NavDop;
@@ -660,6 +662,60 @@ fn mon_ver_every_field() {
     assert_eq!(bare.extensions().count(), 0);
     // A part of an extension is not a message's length.
     assert_eq!(Message::parse_payload(MON_VER, &bytes[..41]), None);
+}
+
+/// `MON-RF` (TIM 2.25 pp. 103-104): the header and every field of a
+/// block, each a value no other has.
+#[test]
+fn mon_rf_every_field() {
+    let block = |id: u8| -> [u8; 24] {
+        payload(&[
+            // blockId, flags jammingState 2 and a bit above it,
+            // antStatus SHORT, antPower ON.
+            (0, &[id, 0b110, 3, 1]),
+            (4, &0x0102_0304_u32.to_le_bytes()),
+            (12, &5_u16.to_le_bytes()),
+            (14, &6_u16.to_le_bytes()),
+            (
+                16,
+                &[7, (-8_i8).cast_unsigned(), 9, (-10_i8).cast_unsigned(), 11],
+            ),
+        ])
+    };
+    let mut bytes = std::vec![0, 2, 0, 0];
+    bytes.extend(block(0));
+    bytes.extend(block(1));
+    let Some(Message::MonRf(rf)) = decode(MON_RF, &bytes) else {
+        panic!();
+    };
+    let blocks = rf.blocks().collect::<Vec<_>>();
+    assert_eq!(
+        blocks[0],
+        RfBlock {
+            id: 0,
+            jamming_state: 2,
+            antenna: AntennaStatus::Short,
+            antenna_power: AntennaPower::On,
+            post_status: 0x0102_0304,
+            noise: 5,
+            agc_count: 6,
+            cw_suppression: 7,
+            i_offset: -8,
+            i_magnitude: 9,
+            q_offset: -10,
+            q_magnitude: 11,
+        }
+    );
+    assert_eq!((blocks.len(), blocks[1].id), (2, 1));
+    assert_eq!(Message::MonRf(rf).epoch(), None);
+    // nBlocks must be the length's count, and the version the
+    // document's.
+    let mut wrong = bytes.clone();
+    wrong[1] = 1;
+    assert_eq!(Message::parse_payload(MON_RF, &wrong), None);
+    let mut wrong = bytes.clone();
+    wrong[0] = 1;
+    assert_eq!(decode(MON_RF, &wrong), None);
 }
 
 /// `MON-HW` (pp. 342-343), every field.

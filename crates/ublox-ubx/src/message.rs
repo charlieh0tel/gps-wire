@@ -13,7 +13,11 @@ use crate::frame::Frame;
 use crate::frame::Header;
 use crate::frame::MessageId;
 use crate::mon::MonHw;
+use crate::mon::MonRf;
 use crate::mon::MonVer;
+use crate::mon::RF_BLOCK;
+use crate::mon::RF_COUNT;
+use crate::mon::RF_HEADER;
 use crate::mon::VER_EXTENSION;
 use crate::mon::VER_HEADER;
 use crate::nav::NAV_SAT_BLOCK;
@@ -226,6 +230,9 @@ pub const MGA_INI: MessageId = MessageId::new(CLASS_MGA, 0x40);
 pub const MON_VER: MessageId = MessageId::new(CLASS_MON, 0x04);
 /// `UBX-MON-HW`, the hardware's status (section 32.16.4, p. 342).
 pub const MON_HW: MessageId = MessageId::new(CLASS_MON, 0x09);
+/// `UBX-MON-RF`, a u-blox F9's RF blocks (TIM 2.25 section 3.13.9,
+/// p. 103).
+pub const MON_RF: MessageId = MessageId::new(CLASS_MON, 0x38);
 /// `UBX-TIM-TP`, the next time pulse (section 32.20.8, p. 432).
 pub const TIM_TP: MessageId = MessageId::new(CLASS_TIM, 0x01);
 
@@ -306,7 +313,7 @@ impl PayloadLength {
 
 /// The messages this crate decodes, each with its payload's length as
 /// its section's "Message Structure" gives it.
-pub const MESSAGES: [(MessageId, PayloadLength); 19] = [
+pub const MESSAGES: [(MessageId, PayloadLength); 20] = [
     (NAV_POSECEF, PayloadLength::Fixed(20)),
     (NAV_DOP, PayloadLength::Fixed(18)),
     (NAV_PVT, PayloadLength::Fixed(92)),
@@ -342,6 +349,14 @@ pub const MESSAGES: [(MessageId, PayloadLength); 19] = [
     (ACK_NAK, PayloadLength::Fixed(2)),
     (ACK_ACK, PayloadLength::Fixed(2)),
     (MON_HW, PayloadLength::Fixed(60)),
+    (
+        MON_RF,
+        PayloadLength::Blocks {
+            header: RF_HEADER,
+            block: RF_BLOCK,
+            count: RF_COUNT,
+        },
+    ),
     (
         MON_VER,
         PayloadLength::Uncounted {
@@ -520,6 +535,8 @@ pub enum Message<'a> {
     MonHw(MonHw),
     /// `UBX-MON-VER`.
     MonVer(MonVer<'a>),
+    /// `UBX-MON-RF`.
+    MonRf(MonRf<'a>),
     /// `UBX-TIM-TP`.
     TimTp(TimTp),
     /// `UBX-CFG-TMODE2`, the answer to its poll.
@@ -533,9 +550,9 @@ pub enum Message<'a> {
 impl<'a> Message<'a> {
     /// What a frame says.  `None` for a message not in [`MESSAGES`] or
     /// not of a length it may have, or a poll request; for a `NAV-SAT`,
-    /// `RXM-RAWX` or `RXM-SFRBX` whose count of blocks is not the one
-    /// its length gives; for a `NAV-SAT` or `NAV-TIMELS` of a version
-    /// other than the document's; for a `CFG-TP5` of a version other
+    /// `RXM-RAWX`, `RXM-SFRBX` or `MON-RF` whose count of blocks is not
+    /// the one its length gives; for a `NAV-SAT`, `NAV-TIMELS` or
+    /// `MON-RF` of a version other than the document's; for a `CFG-TP5` of a version other
     /// than 1; and for a `CFG-VALGET` that is a poll or whose items are
     /// not whole.
     #[must_use]
@@ -570,6 +587,7 @@ impl<'a> Message<'a> {
             ACK_ACK => Self::AckAck(Ack::parse(fields)),
             MON_HW => Self::MonHw(MonHw::parse(fields)),
             MON_VER => Self::MonVer(MonVer::parse(payload)?),
+            MON_RF => Self::MonRf(MonRf::parse(payload)?),
             TIM_TP => Self::TimTp(TimTp::parse(fields)),
             CFG_TMODE2 => Self::CfgTmode2(CfgTmode2::parse(fields)),
             CFG_TP5 => Self::CfgTp5(CfgTp5::parse(fields)?),
@@ -598,6 +616,7 @@ impl<'a> Message<'a> {
             | Self::AckAck(_)
             | Self::MonHw(_)
             | Self::MonVer(_)
+            | Self::MonRf(_)
             | Self::TimTp(_)
             | Self::CfgTmode2(_)
             | Self::CfgTp5(_)

@@ -170,6 +170,7 @@ deframer's buffer, and not decoded.
 | `CFG-VALSET` | Configuration items, set (F9), both versions; keys of signals, message rates, rates and outputs named | encode | - | TIM 2.25 3.10.8, pp. 73-75 | ZED-F9T-20B: acknowledged, RAM layer, no transaction |
 | `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329 | **no** |
 | `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343 | **no** |
+| `MON-RF` | RF information, each band's block (F9) | - | decode | TIM 2.25 3.13.9, pp. 103-104 | **no** |
 | `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356 | **no** |
 | `NAV-CLOCK` | Clock solution | - | decode | 32.17.3, p. 359 | **no** |
 | `NAV-DOP` | Dilution of precision | - | decode | 32.17.6, pp. 361-362 | NEO-M8T: its values in position hold |
