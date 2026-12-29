@@ -75,6 +75,84 @@ pub const SYSTEM_QZSS: u8 = 5;
 /// `gnssId` for GLONASS.
 pub const SYSTEM_GLONASS: u8 = 6;
 
+/// `gnssId` for `NavIC` (TIM 2.25's interface description, Table 4,
+/// p. 17), which the M8 document does not give.
+pub const SYSTEM_NAVIC: u8 = 7;
+
+// `sigId`, which of a satellite's signals, by system: TIM 2.25's
+// interface description, Table 4 (pp. 16-17).  The M8 document names
+// the table (appendix B, p. 446) but prints it empty.  A `sigId` means
+// a signal only with its `gnssId`.
+
+/// `sigId` of GPS L1C/A, with [`SYSTEM_GPS`] (Table 4, p. 16).
+pub const SIGNAL_GPS_L1_CA: u8 = 0;
+/// `sigId` of GPS L2 CL, with [`SYSTEM_GPS`] (p. 16).
+pub const SIGNAL_GPS_L2_CL: u8 = 3;
+/// `sigId` of GPS L2 CM, with [`SYSTEM_GPS`] (p. 16).
+pub const SIGNAL_GPS_L2_CM: u8 = 4;
+/// `sigId` of GPS L5 I, with [`SYSTEM_GPS`] (p. 16).
+pub const SIGNAL_GPS_L5_I: u8 = 6;
+/// `sigId` of GPS L5 Q, with [`SYSTEM_GPS`] (p. 16).
+pub const SIGNAL_GPS_L5_Q: u8 = 7;
+/// `sigId` of SBAS L1C/A, with [`SYSTEM_SBAS`] (p. 16).
+pub const SIGNAL_SBAS_L1_CA: u8 = 0;
+/// `sigId` of Galileo E1 C, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E1_C: u8 = 0;
+/// `sigId` of Galileo E1 B, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E1_B: u8 = 1;
+/// `sigId` of Galileo E5 aI, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E5A_I: u8 = 3;
+/// `sigId` of Galileo E5 aQ, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E5A_Q: u8 = 4;
+/// `sigId` of Galileo E5 bI, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E5B_I: u8 = 5;
+/// `sigId` of Galileo E5 bQ, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E5B_Q: u8 = 6;
+/// `sigId` of Galileo E6 B, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E6_B: u8 = 8;
+/// `sigId` of Galileo E6 C, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E6_C: u8 = 9;
+/// `sigId` of Galileo E6 A, with [`SYSTEM_GALILEO`] (p. 16).
+pub const SIGNAL_GALILEO_E6_A: u8 = 10;
+/// `sigId` of `BeiDou` B1I D1, with [`SYSTEM_BEIDOU`] (p. 16).
+pub const SIGNAL_BEIDOU_B1I_D1: u8 = 0;
+/// `sigId` of `BeiDou` B1I D2, with [`SYSTEM_BEIDOU`] (p. 16).
+pub const SIGNAL_BEIDOU_B1I_D2: u8 = 1;
+/// `sigId` of `BeiDou` B2I D1, with [`SYSTEM_BEIDOU`] (p. 16).
+pub const SIGNAL_BEIDOU_B2I_D1: u8 = 2;
+/// `sigId` of `BeiDou` B2I D2, with [`SYSTEM_BEIDOU`] (p. 16).
+pub const SIGNAL_BEIDOU_B2I_D2: u8 = 3;
+/// `sigId` of `BeiDou` B3I D1, with [`SYSTEM_BEIDOU`] (p. 16).
+pub const SIGNAL_BEIDOU_B3I_D1: u8 = 4;
+/// `sigId` of `BeiDou` B1 Cp (pilot), with [`SYSTEM_BEIDOU`] (p. 16).
+pub const SIGNAL_BEIDOU_B1C_PILOT: u8 = 5;
+/// `sigId` of `BeiDou` B1 Cd (data), with [`SYSTEM_BEIDOU`] (p. 17).
+pub const SIGNAL_BEIDOU_B1C_DATA: u8 = 6;
+/// `sigId` of `BeiDou` B2 ap (pilot), with [`SYSTEM_BEIDOU`] (p. 17).
+pub const SIGNAL_BEIDOU_B2A_PILOT: u8 = 7;
+/// `sigId` of `BeiDou` B2 ad (data), with [`SYSTEM_BEIDOU`] (p. 17).
+pub const SIGNAL_BEIDOU_B2A_DATA: u8 = 8;
+/// `sigId` of `BeiDou` B3I D2, with [`SYSTEM_BEIDOU`] (p. 16).
+pub const SIGNAL_BEIDOU_B3I_D2: u8 = 10;
+/// `sigId` of QZSS L1C/A, with [`SYSTEM_QZSS`] (p. 17).
+pub const SIGNAL_QZSS_L1_CA: u8 = 0;
+/// `sigId` of QZSS L1S, with [`SYSTEM_QZSS`] (p. 17).
+pub const SIGNAL_QZSS_L1S: u8 = 1;
+/// `sigId` of QZSS L2 CM, with [`SYSTEM_QZSS`] (p. 17).
+pub const SIGNAL_QZSS_L2_CM: u8 = 4;
+/// `sigId` of QZSS L2 CL, with [`SYSTEM_QZSS`] (p. 17).
+pub const SIGNAL_QZSS_L2_CL: u8 = 5;
+/// `sigId` of QZSS L5 I, with [`SYSTEM_QZSS`] (p. 17).
+pub const SIGNAL_QZSS_L5_I: u8 = 8;
+/// `sigId` of QZSS L5 Q, with [`SYSTEM_QZSS`] (p. 17).
+pub const SIGNAL_QZSS_L5_Q: u8 = 9;
+/// `sigId` of GLONASS L1 OF, with [`SYSTEM_GLONASS`] (p. 17).
+pub const SIGNAL_GLONASS_L1_OF: u8 = 0;
+/// `sigId` of GLONASS L2 OF, with [`SYSTEM_GLONASS`] (p. 17).
+pub const SIGNAL_GLONASS_L2_OF: u8 = 2;
+/// `sigId` of `NavIC` L5 A, with [`SYSTEM_NAVIC`] (p. 17).
+pub const SIGNAL_NAVIC_L5_A: u8 = 0;
+
 /// `UBX-NAV-POSECEF`, the position in Earth-centered coordinates
 /// (section 32.17.15, p. 374).
 pub const NAV_POSECEF: MessageId = MessageId::new(CLASS_NAV, 0x01);
