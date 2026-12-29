@@ -43,7 +43,8 @@
 //!
 //! [`Message::parse`](message::Message::parse) decodes a frame of
 //! [`MESSAGES`](message::MESSAGES), each by a type in its class's
-//! module ([`nav`], [`rxm`], [`mon`], [`tim`], [`ack`], [`cfg`](mod@cfg)).  A decoder
+//! module ([`nav`], [`rxm`], [`mon`], [`tim`], [`ack`], [`cfg`](mod@cfg),
+//! [`val`]).  A decoder
 //! keeps every field of its message, in the message's own units
 //! ([`units`]).  A message is decoded only at its exact length: a
 //! fixed one's, or, for one of a header and blocks, a length whose
@@ -60,8 +61,8 @@
 //!
 //! # Configuring
 //!
-//! A message a caller sends is a struct of its fields in [`cfg`](mod@cfg) or
-//! [`mga`], const-constructible, whose [`Encode`](frame::Encode) writes
+//! A message a caller sends is a struct of its fields in [`cfg`](mod@cfg),
+//! [`val`] or [`mga`], const-constructible, whose [`Encode`](frame::Encode) writes
 //! the whole frame, sync bytes to checksum, into the caller's slice and
 //! returns its length, with no allocation; each module gives its
 //! payloads' lengths, to size a buffer.  It writes the values it holds: which
@@ -74,7 +75,8 @@
 //! frame is, to match the receiver's `UBX-ACK-ACK` or `UBX-ACK-NAK` to
 //! it.  The answers to the polls of `CFG-TMODE2` and `CFG-TP5` are
 //! decoded by [`Message::parse`](message::Message::parse), into the
-//! same structs.
+//! same structs, and `CFG-VALGET`'s into its own.  A u-blox F9 is
+//! configured by [`val`]'s items, as its own document gives them.
 //!
 //! # Streaming
 //!
@@ -136,6 +138,7 @@ pub mod rxm;
 pub mod subframe;
 pub mod tim;
 pub mod units;
+pub mod val;
 
 #[cfg(test)]
 extern crate std;

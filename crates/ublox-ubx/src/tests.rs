@@ -316,7 +316,7 @@ fn every_message_has_its_documented_length() {
         assert!(!own.allows(length + 1), "{id}");
         assert!(!own.allows(length - 1), "{id}");
     }
-    assert_eq!(MESSAGES.len(), 18);
+    assert_eq!(MESSAGES.len(), 19);
     assert_eq!(rxm_rawx_length(20), 656);
     assert_eq!(payload_length(MessageId::new(0x01, 0x03)), None);
     assert_eq!(nav_sat_length(32), 392);
@@ -608,3 +608,4 @@ fn a_payload_off_its_length_is_not_decoded() {
 mod decoders;
 mod encoders;
 mod streaming;
+mod val;

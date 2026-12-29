@@ -89,6 +89,14 @@ pub enum EncodeError {
     /// More blocks than a message's one-byte count can say.
     #[error("{0} blocks are more than a message can count")]
     TooManyBlocks(usize),
+    /// More configuration keys or items than a message may hold,
+    /// [`ITEMS_MOST`](crate::val::ITEMS_MOST).
+    #[error("{0} configuration keys or items are more than a message may hold")]
+    TooManyItems(usize),
+    /// A configuration item whose key gives no storage size the
+    /// document has, or whose value does not fit the size it gives.
+    #[error("configuration item {0:#010x} has no size or a value that does not fit it")]
+    BadItem(u32),
     /// The output buffer is shorter than the frame.
     #[error(transparent)]
     NoRoom(#[from] NoRoom),
@@ -106,7 +114,8 @@ pub fn encode(id: MessageId, payload: &[u8], out: &mut [u8]) -> Result<usize, En
 }
 
 /// A message a caller sends a receiver, written whole into a frame: each
-/// struct of [`cfg`](mod@crate::cfg) and [`mga`](crate::mga), so a
+/// struct of [`cfg`](mod@crate::cfg), [`val`](crate::val) and
+/// [`mga`](crate::mga), so a
 /// caller can be generic over them.
 pub trait Encode {
     /// Writes the frame, sync bytes through checksum, into `out` and
@@ -115,9 +124,11 @@ pub trait Encode {
     ///
     /// # Errors
     ///
-    /// [`EncodeError::NoRoom`] if `out` is shorter than the frame, and
+    /// [`EncodeError::NoRoom`] if `out` is shorter than the frame,
     /// [`EncodeError::TooManyBlocks`] for a message of more blocks than
-    /// its one-byte count can say.
+    /// its one-byte count can say, and for [`val`](crate::val)'s
+    /// messages [`EncodeError::TooManyItems`] and
+    /// [`EncodeError::BadItem`].
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError>;
 }
 
