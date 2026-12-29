@@ -28,6 +28,8 @@ use crate::message::NAV_TIMELS;
 use crate::message::NAV_VELECEF;
 use crate::message::RXM_RAWX;
 use crate::message::RXM_SFRBX;
+use crate::message::SYSTEM_GLONASS;
+use crate::message::SYSTEM_GPS;
 use crate::message::TIM_TP;
 use crate::mon::AntennaPower;
 use crate::mon::AntennaStatus;
@@ -760,4 +762,38 @@ fn nav_eoe_is_its_epochs() {
         decode(NAV_EOE, &9_u32.to_le_bytes()).unwrap().epoch(),
         Some(Milliseconds(9))
     );
+}
+
+/// `freqId` less 7 is a GLONASS satellite's frequency slot, `freqId` 0
+/// to 13 (pp. 410, 413, 419 and 420); another system's has none.
+#[test]
+fn a_glonass_frequency_slot_is_its_freq_id_less_7() {
+    const SLOTS: [(u8, u8, Option<i8>); 5] = [
+        (SYSTEM_GLONASS, 0, Some(-7)),
+        (SYSTEM_GLONASS, 7, Some(0)),
+        (SYSTEM_GLONASS, 13, Some(6)),
+        (SYSTEM_GLONASS, 14, None),
+        (SYSTEM_GPS, 7, None),
+    ];
+    let mut bytes = rawx_header(1).to_vec();
+    bytes.extend(rawx_block(5, 0));
+    let Some(Message::RxmRawx(rawx)) = decode(RXM_RAWX, &bytes) else {
+        panic!();
+    };
+    let measured = rawx.measurements().next().unwrap();
+    let words = [0_u8; 4 * 10];
+    for (system, frequency, slot) in SLOTS {
+        let measurement = Measurement {
+            system,
+            frequency,
+            ..measured
+        };
+        assert_eq!(measurement.glonass_slot(), slot, "{system} {frequency}");
+        let mut bytes = std::vec![system, 1, 0, frequency, 10, 0, 2, 0];
+        bytes.extend(words);
+        let Some(Message::RxmSfrbx(subframe)) = decode(RXM_SFRBX, &bytes) else {
+            panic!();
+        };
+        assert_eq!(subframe.glonass_slot(), slot, "{system} {frequency}");
+    }
 }
