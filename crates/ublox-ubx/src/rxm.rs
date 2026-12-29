@@ -3,6 +3,7 @@
 
 use crate::fields::Fields;
 use crate::fields::bit_field;
+use crate::message::SIGNAL_GPS_L1_CA;
 use crate::message::SYSTEM_GPS;
 use crate::subframe::WORDS;
 use crate::subframe::Words;
@@ -28,10 +29,6 @@ pub(crate) const SFRBX_COUNT: usize = 4;
 /// The first version of `RXM-SFRBX` whose byte 2 is `sigId` (section
 /// 32.18.7, pp. 419-420); before it the byte is reserved.
 const SFRBX_SIGNALED: u8 = 2;
-/// `sigId` of GPS L1 C/A (TIM 2.25's interface description, Table 4,
-/// p. 16).  The M8 document names `sigId`'s table (appendix B, p. 446)
-/// but prints it empty.
-const SIGNAL_GPS_L1_CA: u8 = 0;
 
 /// `RXM-RAWX`'s `recStat` bits.
 const RAWX_LEAP_KNOWN: u32 = 0;
@@ -112,9 +109,10 @@ pub struct Measurement {
     pub system: u8,
     /// `svId`: its number in that system.
     pub id: u8,
-    /// `sigId`: which of the satellite's signals, as sent.  The second
-    /// version's, from protocol version 27 (p. 413); reserved in the
-    /// first version and before.
+    /// `sigId`: which of the satellite's signals, as sent, a
+    /// `SIGNAL_*` of [`message`](crate::message) with [`Self::system`].
+    /// The second version's, from protocol version 27 (p. 413);
+    /// reserved in the first version and before.
     pub signal_id: u8,
     /// `freqId`: a GLONASS satellite's frequency slot plus 7.
     pub frequency: u8,
@@ -209,7 +207,8 @@ pub struct RxmSfrbx<'a> {
     pub id: u8,
     /// `freqId`: a GLONASS satellite's frequency slot plus 7.
     pub frequency: u8,
-    /// `sigId`: which of the satellite's signals, in the second
+    /// `sigId`: which of the satellite's signals, a `SIGNAL_*` of
+    /// [`message`](crate::message) with [`Self::system`], in the second
     /// version; 0 in the first.
     pub signal_id: u8,
     /// `numWords`: how many words follow.
