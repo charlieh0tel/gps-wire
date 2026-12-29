@@ -479,7 +479,7 @@ fn rawx_block(id: u8, track: u8) -> [u8; 32] {
         (0, &PSEUDORANGE.0.to_le_bytes()),
         (8, &CARRIER_PHASE.0.to_le_bytes()),
         (16, &DOPPLER.0.to_le_bytes()),
-        (20, &[0, id, 0, 9]),
+        (20, &[0, id, 3, 9]),
         (24, &64_500_u16.to_le_bytes()),
         (26, &[41, 0xf3, 0xf4, 0xf5, track]),
     ])
@@ -504,6 +504,7 @@ fn rxm_rawx_every_field() {
             measurements: 2,
             leap_seconds_known: true,
             clock_reset: true,
+            version: 1,
         }
     );
     let [first, second] = rawx.measurements().collect::<Vec<_>>()[..] else {
@@ -517,6 +518,7 @@ fn rxm_rawx_every_field() {
             doppler: DOPPLER,
             system: 0,
             id: 5,
+            signal_id: 3,
             frequency: 9,
             lock_time: Milliseconds(64_500),
             signal: DecibelHertz(41),
@@ -552,7 +554,7 @@ fn rxm_sfrbx_every_field() {
         (
             subframe.system,
             subframe.id,
-            subframe.signal,
+            subframe.signal_id,
             subframe.frequency,
             subframe.count,
             subframe.channel,

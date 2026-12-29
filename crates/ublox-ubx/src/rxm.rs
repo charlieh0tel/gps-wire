@@ -28,7 +28,9 @@ pub(crate) const SFRBX_COUNT: usize = 4;
 /// The first version of `RXM-SFRBX` whose byte 2 is `sigId` (section
 /// 32.18.7, pp. 419-420); before it the byte is reserved.
 const SFRBX_SIGNALED: u8 = 2;
-/// `sigId` of GPS L1 C/A (appendix A).
+/// `sigId` of GPS L1 C/A.  The document names `sigId`'s table
+/// (appendix B, p. 446) but prints it empty, so this value has no page
+/// in `third_party/` yet.
 const SIGNAL_GPS_L1_CA: u8 = 0;
 
 /// `RXM-RAWX`'s `recStat` bits.
@@ -48,8 +50,10 @@ pub const fn rxm_rawx_length(measurements: usize) -> usize {
     RAWX_HEADER + RAWX_BLOCK * measurements
 }
 
-/// `UBX-RXM-RAWX`'s header (section 32.18.4, pp. 409-411), before its
-/// measurements.
+/// `UBX-RXM-RAWX`'s header (section 32.18.4), before its measurements.
+/// The document gives two versions: the first (32.18.4.1, pp. 409-411)
+/// with bytes 13 to 15 reserved, the second (32.18.4.2, pp. 412-414)
+/// with byte 13 its version, 1.  Either is taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RxmRawxHeader {
     /// `rcvTow`, in seconds: the receiver's time of week of the
@@ -66,6 +70,8 @@ pub struct RxmRawxHeader {
     /// `recStat` bit 1, `clkReset`: the clock was reset, and the
     /// carrier phases are discontinuous.
     pub clock_reset: bool,
+    /// `version`: 1 in the second version; reserved in the first.
+    pub version: u8,
 }
 
 impl RxmRawxHeader {
@@ -80,12 +86,13 @@ impl RxmRawxHeader {
             measurements,
             leap_seconds_known: fields.bit(12, RAWX_LEAP_KNOWN),
             clock_reset: fields.bit(12, RAWX_CLOCK_RESET),
+            version: fields.u8(13),
         })
     }
 }
 
-/// One measurement's block of `UBX-RXM-RAWX` (pp. 410-411), every
-/// field.
+/// One measurement's block of `UBX-RXM-RAWX` (pp. 410-411 and
+/// 413-414), every field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Measurement {
     /// `prMes`, in meters: the pseudorange.
@@ -99,6 +106,10 @@ pub struct Measurement {
     pub system: u8,
     /// `svId`: its number in that system.
     pub id: u8,
+    /// `sigId`: which of the satellite's signals, as sent.  The second
+    /// version's, from protocol version 27 (p. 413); reserved in the
+    /// first version and before.
+    pub signal_id: u8,
     /// `freqId`: a GLONASS satellite's frequency slot plus 7.
     pub frequency: u8,
     /// `locktime`: how long the carrier phase has been locked, up to
@@ -136,6 +147,7 @@ impl Measurement {
             doppler: F32Bits(fields.u32(16)),
             system: fields.u8(20),
             id: fields.u8(21),
+            signal_id: fields.u8(22),
             frequency: fields.u8(23),
             lock_time: Milliseconds(fields.u16(24)),
             signal: DecibelHertz(fields.u8(26)),
@@ -150,7 +162,7 @@ impl Measurement {
     }
 }
 
-/// `UBX-RXM-RAWX` (section 32.18.4, p. 409), whole.
+/// `UBX-RXM-RAWX` (section 32.18.4, pp. 409-414), whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RxmRawx<'a> {
     /// Its header.
@@ -191,8 +203,9 @@ pub struct RxmSfrbx<'a> {
     pub id: u8,
     /// `freqId`: a GLONASS satellite's frequency slot plus 7.
     pub frequency: u8,
-    /// `sigId`: the signal, in the second version; 0 in the first.
-    pub signal: u8,
+    /// `sigId`: which of the satellite's signals, in the second
+    /// version; 0 in the first.
+    pub signal_id: u8,
     /// `numWords`: how many words follow.
     pub count: u8,
     /// `chn`: the tracking channel it came on, in the second version;
@@ -214,7 +227,7 @@ impl<'a> RxmSfrbx<'a> {
         (usize::from(count) * SFRBX_WORD == words.len()).then(|| Self {
             system: fields.u8(0),
             id: fields.u8(1),
-            signal: fields.u8(2),
+            signal_id: fields.u8(2),
             frequency: fields.u8(3),
             count,
             channel: fields.u8(5),
@@ -245,7 +258,7 @@ impl<'a> RxmSfrbx<'a> {
     #[must_use]
     pub fn gps_words(&self) -> Option<Words> {
         let words: &[[u8; SFRBX_WORD]; WORDS] = self.words.as_chunks().0.try_into().ok()?;
-        let l1_ca = self.version < SFRBX_SIGNALED || self.signal == SIGNAL_GPS_L1_CA;
+        let l1_ca = self.version < SFRBX_SIGNALED || self.signal_id == SIGNAL_GPS_L1_CA;
         (self.system == SYSTEM_GPS && l1_ca).then(|| Words::new(words.map(u32::from_le_bytes)))
     }
 }
