@@ -41,6 +41,8 @@ use crate::rxm::SFRBX_COUNT;
 use crate::rxm::SFRBX_HEADER;
 use crate::rxm::SFRBX_WORD;
 use crate::tim::TimTp;
+use crate::val::CfgValGet;
+use crate::val::VAL_HEADER;
 use gps_types::units::Milliseconds;
 
 /// The navigation results' class (section 32.6, p. 172).
@@ -132,6 +134,12 @@ pub const CFG_TP5: MessageId = MessageId::new(CLASS_CFG, 0x31);
 pub const CFG_TMODE2: MessageId = MessageId::new(CLASS_CFG, 0x3d);
 /// `UBX-CFG-GNSS`, the systems tracked (section 32.10.13, p. 207).
 pub const CFG_GNSS: MessageId = MessageId::new(CLASS_CFG, 0x3e);
+/// `UBX-CFG-VALSET`, configuration items set (TIM 2.25 section 3.10.8,
+/// p. 73).
+pub const CFG_VALSET: MessageId = MessageId::new(CLASS_CFG, 0x8a);
+/// `UBX-CFG-VALGET`, configuration items read (TIM 2.25 section 3.10.7,
+/// p. 72).
+pub const CFG_VALGET: MessageId = MessageId::new(CLASS_CFG, 0x8b);
 /// `UBX-MGA-INI`, initial assistance, of which `type` says which
 /// (section 32.15.9, p. 328).
 pub const MGA_INI: MessageId = MessageId::new(CLASS_MGA, 0x40);
@@ -220,7 +228,7 @@ impl PayloadLength {
 
 /// The messages this crate decodes, each with its payload's length as
 /// its section's "Message Structure" gives it.
-pub const MESSAGES: [(MessageId, PayloadLength); 18] = [
+pub const MESSAGES: [(MessageId, PayloadLength); 19] = [
     (NAV_POSECEF, PayloadLength::Fixed(20)),
     (NAV_DOP, PayloadLength::Fixed(18)),
     (NAV_PVT, PayloadLength::Fixed(92)),
@@ -277,6 +285,16 @@ pub const MESSAGES: [(MessageId, PayloadLength); 18] = [
         PayloadLength::Polled {
             answer: TP5_LENGTH,
             request: TP5_POLL_LENGTH,
+        },
+    ),
+    // Its poll and its answer are each its header and any number of
+    // bytes; the version tells them apart.
+    (
+        CFG_VALGET,
+        PayloadLength::Uncounted {
+            header: VAL_HEADER,
+            block: 1,
+            request: 0,
         },
     ),
 ];
@@ -430,6 +448,8 @@ pub enum Message<'a> {
     CfgTmode2(CfgTmode2),
     /// `UBX-CFG-TP5`, the answer to its poll.
     CfgTp5(CfgTp5),
+    /// `UBX-CFG-VALGET`, the answer to its poll.
+    CfgValGet(CfgValGet<'a>),
 }
 
 impl<'a> Message<'a> {
@@ -437,8 +457,9 @@ impl<'a> Message<'a> {
     /// not of a length it may have, or a poll request; for a `NAV-SAT`,
     /// `RXM-RAWX` or `RXM-SFRBX` whose count of blocks is not the one
     /// its length gives; for a `NAV-SAT` or `NAV-TIMELS` of a version
-    /// other than the document's; and for a `CFG-TP5` of a version
-    /// other than 1.
+    /// other than the document's; for a `CFG-TP5` of a version other
+    /// than 1; and for a `CFG-VALGET` that is a poll or whose items are
+    /// not whole.
     #[must_use]
     pub fn parse(frame: Frame<'a>) -> Option<Self> {
         Self::parse_payload(frame.id(), frame.payload())
@@ -474,6 +495,7 @@ impl<'a> Message<'a> {
             TIM_TP => Self::TimTp(TimTp::parse(fields)),
             CFG_TMODE2 => Self::CfgTmode2(CfgTmode2::parse(fields)),
             CFG_TP5 => Self::CfgTp5(CfgTp5::parse(fields)?),
+            CFG_VALGET => Self::CfgValGet(CfgValGet::parse(payload)?),
             _ => return None,
         })
     }
@@ -500,7 +522,8 @@ impl<'a> Message<'a> {
             | Self::MonVer(_)
             | Self::TimTp(_)
             | Self::CfgTmode2(_)
-            | Self::CfgTp5(_) => None,
+            | Self::CfgTp5(_)
+            | Self::CfgValGet(_) => None,
         }
     }
 }

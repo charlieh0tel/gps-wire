@@ -22,8 +22,9 @@ and UBX messages are encoded and decoded from the host's side only.
 
 ## Receivers
 
-The Motorola Oncore family and the u-blox 8 and M8 receivers, as far as
-the messages below go.  Each part was checked against:
+The Motorola Oncore family, the u-blox 8 and M8 receivers, and the
+u-blox F9 TIM receivers' configuration interface, as far as the messages
+below go.  Each part was checked against:
 
 - **Framing**: the M12+ guide's frame and checksum (pp. 30-34).  Where
   the guide says only that a bad frame is discarded, the deframer picks
@@ -34,8 +35,9 @@ the messages below go.  Each part was checked against:
 - **The M12+ host side**: the M12+ guide, and bench observations of a
   Synergy SSR-M8F+ in a CNS Clock II and of a Motorola M12+ timing
   receiver where its documentation says so.
-- **UBX**: the u-blox 8 / M8 protocol specification, and bench
-  observations of a NEO-M8T where its documentation says so.  The
+- **UBX**: the u-blox 8 / M8 protocol specification, the F9 TIM 2.25
+  and 2.20 interface descriptions for `CFG-VALSET` and `CFG-VALGET`,
+  and bench observations of a NEO-M8T where its documentation says so.  The
   specification says only what a frame is; where the deframer picks the
   stream up again is this crate's own, given in its documentation.
 - **The GPS subframes**: IS-GPS-200N.
@@ -140,7 +142,8 @@ a direction no SmartClock image uses.
 
 ### UBX (`ublox_ubx::message`)
 
-Sections and pages are UBX-13003221's.  `frame::poll` encodes an empty
+Sections and pages are UBX-13003221's, but those marked TIM 2.25: the
+F9 TIM 2.25 interface description's, the same in TIM 2.20's.  `frame::poll` encodes an empty
 poll of any message; "poll" below is one with a parameter.  The answers
 to the polls of `CFG-TMODE2` and `CFG-TP5` are decoded, and no other
 configuration message's.  A message not listed is framed, if it fits the
@@ -162,6 +165,8 @@ deframer's buffer, and not decoded.
 | `CFG-RXM` | Receiver manager power mode | encode | - | 32.10.30.2, p. 258 | **no** |
 | `CFG-TMODE2` | Time mode settings | encode | decode | 32.10.36, pp. 266-267 | **no** |
 | `CFG-TP5` | Time pulse parameters, version 1 | encode (poll, set) | decode | 32.10.38, pp. 270-274 | **no** |
+| `CFG-VALGET` | Configuration items, read (F9) | encode (poll) | decode | TIM 2.25 3.10.7, pp. 72-73 | **no** |
+| `CFG-VALSET` | Configuration items, set (F9), both versions | encode | - | TIM 2.25 3.10.8, pp. 73-75 | **no** |
 | `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329 | **no** |
 | `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343 | **no** |
 | `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356 | **no** |
@@ -266,7 +271,11 @@ In `cns/`, `u-blox/` and `gps.gov/`:
   revision R28.
 - `u-blox-F9-TIM-2.25_InterfaceDescription_UBXDOC-963802114-13231.pdf`:
   *u-blox F9 TIM 2.25 Interface description*, revision R01 (TIM 2.25):
-  the signal identifiers alone.
+  the signal identifiers, `CFG-VALSET`, `CFG-VALGET` and the
+  configuration items.
+- `u-blox-F9-TIM-2.20_InterfaceDescription_UBX-21048598.pdf`: *u-blox F9
+  TIM 2.20 Interface Description*, revision R01 (TIM 2.20): the same
+  messages, checked against it.
 - `IS-GPS-200N.pdf`: the GPS interface specification: the subframes
   alone.
 
@@ -276,11 +285,6 @@ In `motorola/`, cited by no code yet:
   68P41117U01, revision 7.0, May 1996: the Basic, XT and VP Oncore.
 - `m12m-users-guide.pdf`: *M12M GPS Receiver User's Guide*, i-Lotus,
   revision D, May 12, 2008.
-
-In `u-blox/`, cited by no code yet:
-
-- `u-blox-F9-TIM-2.20_InterfaceDescription_UBX-21048598.pdf`: *u-blox F9
-  TIM 2.20 Interface Description*, revision R01 (TIM 2.20).
 
 ## Contributing
 
