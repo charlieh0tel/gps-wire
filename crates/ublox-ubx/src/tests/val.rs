@@ -21,12 +21,8 @@ use crate::val::Layer;
 use crate::val::Layers;
 use crate::val::Transaction;
 
-/// `CFG-RATE-MEAS`, `U2` (p. 228).
-const RATE_MEAS: ConfigKey = ConfigKey(0x3021_0001);
 /// `CFG-TP-TP1_ENA`, `L` (p. 235).
 const TP1_ENA: ConfigKey = ConfigKey(0x1005_0007);
-/// `CFG-UART1-BAUDRATE`, `U4` (p. 238).
-const UART1_BAUDRATE: ConfigKey = ConfigKey(0x4052_0001);
 /// `CFG-NAVMASK-SV_MASK_GPS`, `X8` (p. 210).
 const SV_MASK_GPS: ConfigKey = ConfigKey(0x5018_0013);
 /// A key of storage size 0, which the document does not give (p. 181).
@@ -41,7 +37,7 @@ const MASK: u64 = 0x0123_4567_89ab_cdef;
 /// The items, one of each storage size.
 const ITEMS: [ConfigItem; 4] = [
     ConfigItem {
-        key: RATE_MEAS,
+        key: ConfigKey::RATE_MEAS,
         value: MEASUREMENT_MS,
     },
     ConfigItem {
@@ -49,7 +45,7 @@ const ITEMS: [ConfigItem; 4] = [
         value: 1,
     },
     ConfigItem {
-        key: UART1_BAUDRATE,
+        key: ConfigKey::UART1_BAUDRATE,
         value: BAUD,
     },
     ConfigItem {
@@ -62,11 +58,11 @@ const ITEMS: [ConfigItem; 4] = [
 /// with no padding (p. 183).
 fn items_data() -> Vec<u8> {
     let mut data = Vec::new();
-    data.extend(RATE_MEAS.0.to_le_bytes());
+    data.extend(ConfigKey::RATE_MEAS.0.to_le_bytes());
     data.extend(&MEASUREMENT_MS.to_le_bytes()[..2]);
     data.extend(TP1_ENA.0.to_le_bytes());
     data.push(1);
-    data.extend(UART1_BAUDRATE.0.to_le_bytes());
+    data.extend(ConfigKey::UART1_BAUDRATE.0.to_le_bytes());
     data.extend(&BAUD.to_le_bytes()[..4]);
     data.extend(SV_MASK_GPS.0.to_le_bytes());
     data.extend(MASK.to_le_bytes());
@@ -138,8 +134,8 @@ fn valset_refuses_what_it_cannot_send() {
     for (key, value) in [
         (NO_SIZE, 0),
         (TP1_ENA, 2),
-        (RATE_MEAS, u64::from(u16::MAX) + 1),
-        (UART1_BAUDRATE, u64::from(u32::MAX) + 1),
+        (ConfigKey::RATE_MEAS, u64::from(u16::MAX) + 1),
+        (ConfigKey::UART1_BAUDRATE, u64::from(u32::MAX) + 1),
     ] {
         let item = [ConfigItem { key, value }];
         assert_eq!(
@@ -161,17 +157,17 @@ fn valget_poll_is_version_0_and_its_keys() {
     const POSITION: u16 = 64;
     let mut payload = std::vec![0, 7];
     payload.extend(POSITION.to_le_bytes());
-    payload.extend(RATE_MEAS.0.to_le_bytes());
+    payload.extend(ConfigKey::RATE_MEAS.0.to_le_bytes());
     payload.extend(RATE_ALL.0.to_le_bytes());
     let poll = CfgValGetPoll {
         layer: Layer::Default,
         position: POSITION,
-        keys: &[RATE_MEAS, RATE_ALL],
+        keys: &[ConfigKey::RATE_MEAS, RATE_ALL],
     };
     assert_eq!(encoded(&poll), Ok(frame(CFG_VALGET, &payload)));
     // A poll is not decoded.
     assert_eq!(decode(CFG_VALGET, &payload), None);
-    let many = [RATE_MEAS; ITEMS_MOST + 1];
+    let many = [ConfigKey::RATE_MEAS; ITEMS_MOST + 1];
     let poll = CfgValGetPoll {
         layer: Layer::Ram,
         position: 0,
@@ -213,4 +209,51 @@ fn valget_answer_gives_its_items() {
     no_size.extend(NO_SIZE.0.to_le_bytes());
     no_size.push(0);
     assert_eq!(Message::parse_payload(CFG_VALGET, &no_size), None);
+}
+
+/// Each named key's storage size is its type's (section 5.2, p. 181):
+/// `None` for `L`, a bit, else its bytes.
+#[test]
+fn each_named_key_is_its_types_size() {
+    for (key, bytes) in [
+        (ConfigKey::SIGNAL_GPS_ENA, None),
+        (ConfigKey::SIGNAL_GPS_L1CA_ENA, None),
+        (ConfigKey::SIGNAL_GPS_L2C_ENA, None),
+        (ConfigKey::SIGNAL_GPS_L5_ENA, None),
+        (ConfigKey::SIGNAL_GAL_ENA, None),
+        (ConfigKey::SIGNAL_GAL_E1_ENA, None),
+        (ConfigKey::SIGNAL_GAL_E5A_ENA, None),
+        (ConfigKey::SIGNAL_GAL_E5B_ENA, None),
+        (ConfigKey::SIGNAL_BDS_ENA, None),
+        (ConfigKey::SIGNAL_BDS_B1_ENA, None),
+        (ConfigKey::SIGNAL_BDS_B1C_ENA, None),
+        (ConfigKey::SIGNAL_BDS_B2_ENA, None),
+        (ConfigKey::SIGNAL_BDS_B2A_ENA, None),
+        (ConfigKey::SIGNAL_QZSS_ENA, None),
+        (ConfigKey::SIGNAL_QZSS_L1CA_ENA, None),
+        (ConfigKey::SIGNAL_QZSS_L2C_ENA, None),
+        (ConfigKey::SIGNAL_QZSS_L5_ENA, None),
+        (ConfigKey::MSGOUT_UBX_NAV_PVT_UART1, Some(1)),
+        (ConfigKey::MSGOUT_UBX_NAV_PVT_USB, Some(1)),
+        (ConfigKey::MSGOUT_UBX_RXM_RAWX_UART1, Some(1)),
+        (ConfigKey::MSGOUT_UBX_RXM_RAWX_USB, Some(1)),
+        (ConfigKey::MSGOUT_UBX_RXM_SFRBX_UART1, Some(1)),
+        (ConfigKey::MSGOUT_UBX_RXM_SFRBX_USB, Some(1)),
+        (ConfigKey::RATE_MEAS, Some(2)),
+        (ConfigKey::RATE_NAV, Some(2)),
+        (ConfigKey::RATE_TIMEREF, Some(1)),
+        (ConfigKey::UART1_BAUDRATE, Some(4)),
+        (ConfigKey::UART1OUTPROT_UBX, None),
+        (ConfigKey::UART1OUTPROT_NMEA, None),
+        (ConfigKey::USBOUTPROT_UBX, None),
+        (ConfigKey::USBOUTPROT_NMEA, None),
+    ] {
+        match bytes {
+            None => assert!(key.is_bit() && key.value_bytes() == Some(1), "{key:?}"),
+            Some(bytes) => {
+                assert!(!key.is_bit(), "{key:?}");
+                assert_eq!(key.value_bytes(), Some(bytes), "{key:?}");
+            }
+        }
+    }
 }

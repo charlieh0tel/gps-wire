@@ -166,7 +166,7 @@ deframer's buffer, and not decoded.
 | `CFG-TMODE2` | Time mode settings | encode | decode | 32.10.36, pp. 266-267 | **no** |
 | `CFG-TP5` | Time pulse parameters, version 1 | encode (poll, set) | decode | 32.10.38, pp. 270-274 | **no** |
 | `CFG-VALGET` | Configuration items, read (F9) | encode (poll) | decode | TIM 2.25 3.10.7, pp. 72-73 | **no** |
-| `CFG-VALSET` | Configuration items, set (F9), both versions | encode | - | TIM 2.25 3.10.8, pp. 73-75 | **no** |
+| `CFG-VALSET` | Configuration items, set (F9), both versions; keys of signals, message rates, rates and outputs named | encode | - | TIM 2.25 3.10.8, pp. 73-75 | **no** |
 | `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329 | **no** |
 | `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343 | **no** |
 | `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356 | **no** |

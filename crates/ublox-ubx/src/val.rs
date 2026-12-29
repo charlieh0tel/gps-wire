@@ -78,6 +78,84 @@ impl ConfigKey {
     }
 }
 
+/// The configuration keys named here, from the TIM 2.25 interface
+/// description's configuration reference (section 5.9), each with its
+/// type; the same IDs are in TIM 2.20's.  Any other key is a
+/// [`ConfigKey`] of its ID.
+impl ConfigKey {
+    /// `CFG-SIGNAL-GPS_ENA`, `L` (p. 232): GPS enabled.
+    pub const SIGNAL_GPS_ENA: Self = Self(0x1031_001f);
+    /// `CFG-SIGNAL-GPS_L1CA_ENA`, `L` (p. 232): GPS L1C/A enabled.
+    pub const SIGNAL_GPS_L1CA_ENA: Self = Self(0x1031_0001);
+    /// `CFG-SIGNAL-GPS_L2C_ENA`, `L` (p. 232): GPS L2C enabled.
+    pub const SIGNAL_GPS_L2C_ENA: Self = Self(0x1031_0003);
+    /// `CFG-SIGNAL-GPS_L5_ENA`, `L` (p. 232): GPS L5 enabled.
+    pub const SIGNAL_GPS_L5_ENA: Self = Self(0x1031_0004);
+    /// `CFG-SIGNAL-GAL_ENA`, `L` (p. 232): Galileo enabled.
+    pub const SIGNAL_GAL_ENA: Self = Self(0x1031_0021);
+    /// `CFG-SIGNAL-GAL_E1_ENA`, `L` (p. 232): Galileo E1 enabled.
+    pub const SIGNAL_GAL_E1_ENA: Self = Self(0x1031_0007);
+    /// `CFG-SIGNAL-GAL_E5A_ENA`, `L` (p. 232): Galileo E5a enabled.
+    pub const SIGNAL_GAL_E5A_ENA: Self = Self(0x1031_0009);
+    /// `CFG-SIGNAL-GAL_E5B_ENA`, `L` (p. 232): Galileo E5b enabled.
+    pub const SIGNAL_GAL_E5B_ENA: Self = Self(0x1031_000a);
+    /// `CFG-SIGNAL-BDS_ENA`, `L` (p. 232): `BeiDou` enabled.
+    pub const SIGNAL_BDS_ENA: Self = Self(0x1031_0022);
+    /// `CFG-SIGNAL-BDS_B1_ENA`, `L` (p. 232): `BeiDou` B1I enabled.
+    pub const SIGNAL_BDS_B1_ENA: Self = Self(0x1031_000d);
+    /// `CFG-SIGNAL-BDS_B1C_ENA`, `L` (p. 232): `BeiDou` B1C enabled.
+    pub const SIGNAL_BDS_B1C_ENA: Self = Self(0x1031_000f);
+    /// `CFG-SIGNAL-BDS_B2_ENA`, `L` (p. 232): `BeiDou` B2I enabled.
+    pub const SIGNAL_BDS_B2_ENA: Self = Self(0x1031_000e);
+    /// `CFG-SIGNAL-BDS_B2A_ENA`, `L` (p. 232): `BeiDou` B2a enabled.
+    pub const SIGNAL_BDS_B2A_ENA: Self = Self(0x1031_0028);
+    /// `CFG-SIGNAL-QZSS_ENA`, `L` (p. 232): QZSS enabled.
+    pub const SIGNAL_QZSS_ENA: Self = Self(0x1031_0024);
+    /// `CFG-SIGNAL-QZSS_L1CA_ENA`, `L` (p. 232): QZSS L1C/A enabled.
+    pub const SIGNAL_QZSS_L1CA_ENA: Self = Self(0x1031_0012);
+    /// `CFG-SIGNAL-QZSS_L2C_ENA`, `L` (p. 232): QZSS L2C enabled.
+    pub const SIGNAL_QZSS_L2C_ENA: Self = Self(0x1031_0015);
+    /// `CFG-SIGNAL-QZSS_L5_ENA`, `L` (p. 232): QZSS L5 enabled.
+    pub const SIGNAL_QZSS_L5_ENA: Self = Self(0x1031_0017);
+    /// `CFG-MSGOUT-UBX_NAV_PVT_UART1`, `U1` (p. 204): `UBX-NAV-PVT`'s
+    /// output rate on UART1.
+    pub const MSGOUT_UBX_NAV_PVT_UART1: Self = Self(0x2091_0007);
+    /// `CFG-MSGOUT-UBX_NAV_PVT_USB`, `U1` (p. 204): `UBX-NAV-PVT`'s output
+    /// rate on USB.
+    pub const MSGOUT_UBX_NAV_PVT_USB: Self = Self(0x2091_0009);
+    /// `CFG-MSGOUT-UBX_RXM_RAWX_UART1`, `U1` (p. 207): `UBX-RXM-RAWX`'s
+    /// output rate on UART1.
+    pub const MSGOUT_UBX_RXM_RAWX_UART1: Self = Self(0x2091_02a5);
+    /// `CFG-MSGOUT-UBX_RXM_RAWX_USB`, `U1` (p. 207): `UBX-RXM-RAWX`'s
+    /// output rate on USB.
+    pub const MSGOUT_UBX_RXM_RAWX_USB: Self = Self(0x2091_02a7);
+    /// `CFG-MSGOUT-UBX_RXM_SFRBX_UART1`, `U1` (p. 208): `UBX-RXM-SFRBX`'s
+    /// output rate on UART1.
+    pub const MSGOUT_UBX_RXM_SFRBX_UART1: Self = Self(0x2091_0232);
+    /// `CFG-MSGOUT-UBX_RXM_SFRBX_USB`, `U1` (p. 208): `UBX-RXM-SFRBX`'s
+    /// output rate on USB.
+    pub const MSGOUT_UBX_RXM_SFRBX_USB: Self = Self(0x2091_0234);
+    /// `CFG-RATE-MEAS`, `U2` (p. 228): the nominal time between
+    /// measurements, in ms.
+    pub const RATE_MEAS: Self = Self(0x3021_0001);
+    /// `CFG-RATE-NAV`, `U2` (p. 228): measurements to each navigation
+    /// solution.
+    pub const RATE_NAV: Self = Self(0x3021_0002);
+    /// `CFG-RATE-TIMEREF`, `E1` (p. 228): the time system measurements are
+    /// aligned to.
+    pub const RATE_TIMEREF: Self = Self(0x2021_0003);
+    /// `CFG-UART1-BAUDRATE`, `U4` (p. 238): UART1's baud rate.
+    pub const UART1_BAUDRATE: Self = Self(0x4052_0001);
+    /// `CFG-UART1OUTPROT-UBX`, `L` (p. 239): UBX output on UART1.
+    pub const UART1OUTPROT_UBX: Self = Self(0x1074_0001);
+    /// `CFG-UART1OUTPROT-NMEA`, `L` (p. 239): NMEA output on UART1.
+    pub const UART1OUTPROT_NMEA: Self = Self(0x1074_0002);
+    /// `CFG-USBOUTPROT-UBX`, `L` (p. 242): UBX output on USB.
+    pub const USBOUTPROT_UBX: Self = Self(0x1078_0001);
+    /// `CFG-USBOUTPROT-NMEA`, `L` (p. 242): NMEA output on USB.
+    pub const USBOUTPROT_NMEA: Self = Self(0x1078_0002);
+}
+
 /// A configuration item (sections 5.2 and 5.5, pp. 181-183): a key and
 /// its value, little-endian in as many bytes as the key gives.  The
 /// value's type, signed, floating-point or a bit field, is the key's
