@@ -173,7 +173,7 @@ deframer's buffer, and not decoded.
 | `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398 | NEO-M8T: the range of `fTOW` |
 | `NAV-TIMELS` | Leap second event information | - | decode | 32.17.31, pp. 398-400 | **no** |
 | `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401 | **no** |
-| `RXM-RAWX` | Multi-GNSS raw measurements | - | decode, whole or streamed | 32.18.4, pp. 409-411 | **no** |
+| `RXM-RAWX` | Multi-GNSS raw measurements, both versions | - | decode, whole or streamed | 32.18.4, pp. 409-414 | **no** |
 | `RXM-SFRBX` | Broadcast navigation data subframe | - | decode | 32.18.7, pp. 419-420 | **no** |
 | `TIM-TP` | Time pulse time data | - | decode | 32.20.8, pp. 432-433 | **no** |
 
