@@ -220,18 +220,18 @@ From crates.io, from v0.2.2:
 
 ```toml
 [dependencies]
-gps-types = "0.2.3"
-motorola-oncore = "0.2.3"
-ublox-ubx = "0.2.3"
+gps-types = "0.3.0"
+motorola-oncore = "0.3.0"
+ublox-ubx = "0.3.0"
 ```
 
 Or from git, by tag:
 
 ```toml
 [dependencies]
-gps-types = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.3" }
-motorola-oncore = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.3" }
-ublox-ubx = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.2.3" }
+gps-types = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.3.0" }
+motorola-oncore = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.3.0" }
+ublox-ubx = { git = "https://github.com/charlieh0tel/gps-wire", tag = "v0.3.0" }
 ```
 
 Every crate in one build that depends on them must take them from the
