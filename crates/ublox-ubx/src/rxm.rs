@@ -4,6 +4,7 @@
 use crate::fields::Fields;
 use crate::fields::bit_field;
 use crate::message::SIGNAL_GPS_L1_CA;
+use crate::message::SYSTEM_GLONASS;
 use crate::message::SYSTEM_GPS;
 use crate::subframe::WORDS;
 use crate::subframe::Words;
@@ -29,6 +30,19 @@ pub(crate) const SFRBX_COUNT: usize = 4;
 /// The first version of `RXM-SFRBX` whose byte 2 is `sigId` (section
 /// 32.18.7, pp. 419-420); before it the byte is reserved.
 const SFRBX_SIGNALED: u8 = 2;
+
+/// `freqId`: a GLONASS satellite's frequency slot plus this, 0 to
+/// [`FREQUENCY_MOST`] (pp. 410, 413, 419 and 420).
+const FREQUENCY_SLOT_OFFSET: i8 = 7;
+const FREQUENCY_MOST: u8 = 13;
+
+/// The GLONASS frequency slot, -7 to 6, of a `freqId` of a satellite
+/// of `system`: `None` for another system's, or a `freqId` past
+/// [`FREQUENCY_MOST`].
+fn glonass_slot(system: u8, frequency: u8) -> Option<i8> {
+    (system == SYSTEM_GLONASS && frequency <= FREQUENCY_MOST)
+        .then(|| frequency.cast_signed() - FREQUENCY_SLOT_OFFSET)
+}
 
 /// `RXM-RAWX`'s `recStat` bits.
 const RAWX_LEAP_KNOWN: u32 = 0;
@@ -143,6 +157,14 @@ pub struct Measurement {
 }
 
 impl Measurement {
+    /// A GLONASS satellite's frequency slot, from `freqId` (pp. 410
+    /// and 413): `None` for another system's, or a `freqId` out of its
+    /// range.
+    #[must_use]
+    pub fn glonass_slot(&self) -> Option<i8> {
+        glonass_slot(self.system, self.frequency)
+    }
+
     pub(crate) fn parse(fields: Fields<'_>) -> Self {
         let deviation = |offset| bit_field(u32::from(fields.u8(offset)), 0, DEVIATION_WIDTH);
         Self {
@@ -239,6 +261,14 @@ impl<'a> RxmSfrbx<'a> {
             version: fields.u8(6),
             words,
         })
+    }
+
+    /// A GLONASS satellite's frequency slot, from `freqId` (pp. 419
+    /// and 420): `None` for another system's, or a `freqId` out of its
+    /// range.
+    #[must_use]
+    pub fn glonass_slot(&self) -> Option<i8> {
+        glonass_slot(self.system, self.frequency)
     }
 
     /// The words, in the order broadcast, each as the message gives it.
