@@ -37,7 +37,8 @@ below go.  Each part was checked against:
   receiver where its documentation says so.
 - **UBX**: the u-blox 8 / M8 protocol specification, the F9 TIM 2.25
   and 2.20 interface descriptions for `CFG-VALSET` and `CFG-VALGET`,
-  and bench observations of a NEO-M8T where its documentation says so.  The
+  and bench observations of a NEO-M8T and a ZED-F9T-20B where its
+  documentation says so.  The
   specification says only what a frame is; where the deframer picks the
   stream up again is this crate's own, given in its documentation.
 - **The GPS subframes**: IS-GPS-200N.
@@ -165,8 +166,8 @@ deframer's buffer, and not decoded.
 | `CFG-RXM` | Receiver manager power mode | encode | - | 32.10.30.2, p. 258 | **no** |
 | `CFG-TMODE2` | Time mode settings | encode | decode | 32.10.36, pp. 266-267 | **no** |
 | `CFG-TP5` | Time pulse parameters, version 1 | encode (poll, set) | decode | 32.10.38, pp. 270-274 | **no** |
-| `CFG-VALGET` | Configuration items, read (F9) | encode (poll) | decode | TIM 2.25 3.10.7, pp. 72-73 | **no** |
-| `CFG-VALSET` | Configuration items, set (F9), both versions; keys of signals, message rates, rates and outputs named | encode | - | TIM 2.25 3.10.8, pp. 73-75 | **no** |
+| `CFG-VALGET` | Configuration items, read (F9) | encode (poll) | decode | TIM 2.25 3.10.7, pp. 72-73 | ZED-F9T-20B: its answer before its ACK |
+| `CFG-VALSET` | Configuration items, set (F9), both versions; keys of signals, message rates, rates and outputs named | encode | - | TIM 2.25 3.10.8, pp. 73-75 | ZED-F9T-20B: acknowledged, RAM layer, no transaction |
 | `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329 | **no** |
 | `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343 | **no** |
 | `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356 | **no** |
@@ -179,7 +180,7 @@ deframer's buffer, and not decoded.
 | `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398 | NEO-M8T: the range of `fTOW` |
 | `NAV-TIMELS` | Leap second event information | - | decode | 32.17.31, pp. 398-400 | **no** |
 | `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401 | **no** |
-| `RXM-RAWX` | Multi-GNSS raw measurements, both versions | - | decode, whole or streamed | 32.18.4, pp. 409-414 | **no** |
+| `RXM-RAWX` | Multi-GNSS raw measurements, both versions | - | decode, whole or streamed | 32.18.4, pp. 409-414 | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
 | `RXM-SFRBX` | Broadcast navigation data subframe | - | decode | 32.18.7, pp. 419-420 | **no** |
 | `TIM-TP` | Time pulse time data | - | decode | 32.20.8, pp. 432-433 | **no** |
 
