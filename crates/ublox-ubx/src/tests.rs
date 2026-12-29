@@ -18,6 +18,7 @@ use crate::message::CFG_TMODE2;
 use crate::message::CFG_TP5;
 use crate::message::MESSAGES;
 use crate::message::MON_HW;
+use crate::message::MON_VER;
 use crate::message::Message;
 use crate::message::NAV_CLOCK;
 use crate::message::NAV_DOP;
@@ -280,7 +281,7 @@ fn encoding_needs_room_and_a_length_that_fits() {
     );
     // No payload at all.
     assert_eq!(
-        frame(MessageId::new(0x0a, 0x04), &[]),
+        frame(MON_VER, &[]),
         [0xb5, 0x62, 0x0a, 0x04, 0x00, 0x00, 0x0e, 0x34]
     );
 }
@@ -304,6 +305,8 @@ fn every_message_has_its_documented_length() {
         (ACK_ACK, 2),
         (ACK_NAK, 2),
         (MON_HW, 60),
+        (MON_VER, 40),
+        (MON_VER, 40 + 30 * 2),
         (TIM_TP, 16),
         (CFG_TMODE2, 28),
         (CFG_TP5, 32),
@@ -313,7 +316,7 @@ fn every_message_has_its_documented_length() {
         assert!(!own.allows(length + 1), "{id}");
         assert!(!own.allows(length - 1), "{id}");
     }
-    assert_eq!(MESSAGES.len(), 17);
+    assert_eq!(MESSAGES.len(), 18);
     assert_eq!(rxm_rawx_length(20), 656);
     assert_eq!(payload_length(MessageId::new(0x01, 0x03)), None);
     assert_eq!(nav_sat_length(32), 392);
@@ -402,8 +405,8 @@ fn a_length_that_lies_is_not_followed() {
 
 #[test]
 fn a_payload_past_the_buffer_is_not_followed() {
-    let unknown = MessageId::new(0x0a, 0x04);
-    let mut bytes = vec![0xb5, 0x62, 0x0a, 0x04, 0x11, 0x00];
+    let unknown = MessageId::new(0x7f, 0x7f);
+    let mut bytes = vec![0xb5, 0x62, 0x7f, 0x7f, 0x11, 0x00];
     bytes.extend(frame(NAV_EOE, &eoe(NOON)));
     assert_eq!(
         events::<16>(&bytes),
@@ -455,7 +458,7 @@ fn a_bad_checksum_drops_the_frame_and_the_next_is_found() {
 /// the buffer's length of what follows.
 #[test]
 fn a_damaged_length_costs_at_most_the_buffer() {
-    let unknown = MessageId::new(0x0a, 0x04);
+    let unknown = MessageId::new(0x7f, 0x7f);
     let mut bytes = frame(unknown, &[0; 2]);
     bytes[4] = 16;
     // The 16 bytes it now claims run through the next frame and into
@@ -587,7 +590,9 @@ fn a_payload_off_its_length_is_not_decoded() {
     // A fixed message's length, a streamed one's header's.
     let lengths = MESSAGES.map(|(id, length)| match length {
         PayloadLength::Fixed(own) => (id, own),
-        PayloadLength::Blocks { header, .. } => (id, header),
+        PayloadLength::Blocks { header, .. } | PayloadLength::Uncounted { header, .. } => {
+            (id, header)
+        }
         PayloadLength::Polled { answer, .. } => (id, answer),
     });
     let bytes = vec![0; lengths.iter().map(|&(_, own)| own).max().unwrap() + 1];

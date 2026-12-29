@@ -19,6 +19,15 @@ const HW_JAMMING_WIDTH: u32 = 2;
 const HW_CRYSTAL_ABSENT: u32 = 4;
 /// `MON-HW`'s `VP`: the virtual pins' mapping to physical ones.
 const VIRTUAL_PINS: usize = 17;
+/// `MON-VER`'s `swVersion`, then `hwVersion` (p. 354).
+const SOFTWARE_VERSION: usize = 30;
+const HARDWARE_VERSION: usize = 10;
+/// `MON-VER`'s payload before its first `extension`.
+pub(crate) const VER_HEADER: usize = SOFTWARE_VERSION + HARDWARE_VERSION;
+/// One `extension` of `MON-VER` (p. 355).
+pub(crate) const VER_EXTENSION: usize = 30;
+/// What ends a string of `MON-VER`, short of its field.
+const NUL: u8 = 0;
 
 /// The antenna supervisor's state: `MON-HW`'s `aStatus` (p. 342).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -122,5 +131,53 @@ impl MonHw {
             pull_high: fields.u32(52),
             pull_low: fields.u32(56),
         }
+    }
+}
+
+/// A field of `MON-VER`, its string: the bytes before the first NUL,
+/// or the whole field if it has none.
+fn string(field: &[u8]) -> &[u8] {
+    field
+        .iter()
+        .position(|&byte| byte == NUL)
+        .map_or(field, |end| &field[..end])
+}
+
+/// `UBX-MON-VER` (section 32.16.13.2, pp. 354-356): the receiver's
+/// software and hardware versions and its extension strings, each a
+/// NUL-terminated string of `CH`, given as sent and without its NUL.
+/// It is the answer to a poll of no payload, which
+/// [`poll`](crate::frame::poll) encodes (section 32.16.13.1, p. 354).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MonVer<'a> {
+    /// `swVersion`.
+    pub software: &'a [u8],
+    /// `hwVersion`.
+    pub hardware: &'a [u8],
+    /// The `extension` fields, 30 bytes each.
+    extensions: &'a [u8],
+}
+
+impl<'a> MonVer<'a> {
+    /// `None` for a payload shorter than its versions.
+    pub(crate) fn parse(payload: &'a [u8]) -> Option<Self> {
+        let (software, rest) = payload.split_at_checked(SOFTWARE_VERSION)?;
+        let (hardware, extensions) = rest.split_at_checked(HARDWARE_VERSION)?;
+        Some(Self {
+            software: string(software),
+            hardware: string(hardware),
+            extensions,
+        })
+    }
+
+    /// The `extension` strings, in the message's order: such as the
+    /// firmware's version, the protocol's and the module's name
+    /// (p. 355).
+    pub fn extensions(&self) -> impl Iterator<Item = &'a [u8]> + use<'a> {
+        self.extensions
+            .as_chunks::<VER_EXTENSION>()
+            .0
+            .iter()
+            .map(|extension| string(extension))
     }
 }
