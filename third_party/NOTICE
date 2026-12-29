@@ -116,6 +116,23 @@ In `u-blox/`.
                              UBX-13003221 R28, 30 January 2023.  The
                              UBX messages.
                              SHA-256 241b6bce16f27fa754f3ef13a082ebf9a42e32ecf3ec9f3544df8a2c439702a2.
+  u-blox-F9-TIM-2.20_InterfaceDescription_UBX-21048598.pdf
+                             "u-blox F9 TIM 2.20 Interface
+                             Description", UBX-21048598 R01, 21
+                             December 2021, C1-Public: interface
+                             version 29.20 of firmware TIM 2.20, run
+                             by the ZED-F9T-00B and -10B.  The UBX
+                             messages and configuration items.
+                             SHA-256 6c48c8f0763e4835a28e923ac5987b70f9a5c77f7a39811a17361313909c367d.
+  u-blox-F9-TIM-2.25_InterfaceDescription_UBXDOC-963802114-13231.pdf
+                             "u-blox F9 TIM 2.25 Interface
+                             description", UBXDOC-963802114-13231
+                             R01, 27 January 2025, C1-Public:
+                             interface version 29.25 of firmware TIM
+                             2.25, run by the ZED-F9T-20B.  The UBX
+                             messages, configuration items and signal
+                             identifiers.
+                             SHA-256 e0050855df585002d84d41b22616b8c1a7dd6682c9219c0e553ccc8da6c626bf.
 
 GPS Directorate
 ---------------

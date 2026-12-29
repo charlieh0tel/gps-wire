@@ -28,9 +28,9 @@ pub(crate) const SFRBX_COUNT: usize = 4;
 /// The first version of `RXM-SFRBX` whose byte 2 is `sigId` (section
 /// 32.18.7, pp. 419-420); before it the byte is reserved.
 const SFRBX_SIGNALED: u8 = 2;
-/// `sigId` of GPS L1 C/A.  The document names `sigId`'s table
-/// (appendix B, p. 446) but prints it empty, so this value has no page
-/// in `third_party/` yet.
+/// `sigId` of GPS L1 C/A (TIM 2.25's interface description, Table 4,
+/// p. 16).  The M8 document names `sigId`'s table (appendix B, p. 446)
+/// but prints it empty.
 const SIGNAL_GPS_L1_CA: u8 = 0;
 
 /// `RXM-RAWX`'s `recStat` bits.

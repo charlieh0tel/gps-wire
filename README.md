@@ -264,6 +264,9 @@ In `cns/`, `u-blox/` and `gps.gov/`:
 - `u-blox8-M8_ReceiverDescrProtSpec_UBX-13003221.pdf`: *u-blox 8 /
   u-blox M8 Receiver description including protocol specification*,
   revision R28.
+- `u-blox-F9-TIM-2.25_InterfaceDescription_UBXDOC-963802114-13231.pdf`:
+  *u-blox F9 TIM 2.25 Interface description*, revision R01 (TIM 2.25):
+  the signal identifiers alone.
 - `IS-GPS-200N.pdf`: the GPS interface specification: the subframes
   alone.
 
@@ -273,6 +276,11 @@ In `motorola/`, cited by no code yet:
   68P41117U01, revision 7.0, May 1996: the Basic, XT and VP Oncore.
 - `m12m-users-guide.pdf`: *M12M GPS Receiver User's Guide*, i-Lotus,
   revision D, May 12, 2008.
+
+In `u-blox/`, cited by no code yet:
+
+- `u-blox-F9-TIM-2.20_InterfaceDescription_UBX-21048598.pdf`: *u-blox F9
+  TIM 2.20 Interface Description*, revision R01 (TIM 2.20).
 
 ## Contributing
 
