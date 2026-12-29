@@ -13,6 +13,9 @@ use crate::frame::Frame;
 use crate::frame::Header;
 use crate::frame::MessageId;
 use crate::mon::MonHw;
+use crate::mon::MonVer;
+use crate::mon::VER_EXTENSION;
+use crate::mon::VER_HEADER;
 use crate::nav::NAV_SAT_BLOCK;
 use crate::nav::NAV_SAT_COUNT;
 use crate::nav::NAV_SAT_HEADER;
@@ -132,6 +135,9 @@ pub const CFG_GNSS: MessageId = MessageId::new(CLASS_CFG, 0x3e);
 /// `UBX-MGA-INI`, initial assistance, of which `type` says which
 /// (section 32.15.9, p. 328).
 pub const MGA_INI: MessageId = MessageId::new(CLASS_MGA, 0x40);
+/// `UBX-MON-VER`, the receiver's software and hardware versions
+/// (section 32.16.13, p. 354).
+pub const MON_VER: MessageId = MessageId::new(CLASS_MON, 0x04);
 /// `UBX-MON-HW`, the hardware's status (section 32.16.4, p. 342).
 pub const MON_HW: MessageId = MessageId::new(CLASS_MON, 0x09);
 /// `UBX-TIM-TP`, the next time pulse (section 32.20.8, p. 432).
@@ -156,6 +162,17 @@ pub enum PayloadLength {
         block: usize,
         /// Where in the header the count of blocks is.
         count: usize,
+    },
+    /// `header` bytes and any number of blocks of `block`, which the
+    /// length alone counts; or a poll request of no more than
+    /// `request` bytes, which is not decoded.
+    Uncounted {
+        /// The bytes before the first block.
+        header: usize,
+        /// Each block's bytes.
+        block: usize,
+        /// The longest poll request's.
+        request: usize,
     },
     /// A configuration message: `answer` bytes as the receiver sends
     /// it, or a poll request for it of no more than `request` bytes
@@ -182,6 +199,7 @@ impl PayloadLength {
                     && (length - header).is_multiple_of(block)
                     && (length - header) / block <= BLOCKS_MAX
             }
+            Self::Uncounted { request, .. } => length <= request || self.decodes(length),
             Self::Polled { answer, request } => length == answer || length <= request,
         }
     }
@@ -192,6 +210,9 @@ impl PayloadLength {
     pub const fn decodes(self, length: usize) -> bool {
         match self {
             Self::Polled { answer, .. } => length == answer,
+            Self::Uncounted { header, block, .. } => {
+                length >= header && (length - header).is_multiple_of(block)
+            }
             Self::Fixed(_) | Self::Blocks { .. } => self.allows(length),
         }
     }
@@ -199,7 +220,7 @@ impl PayloadLength {
 
 /// The messages this crate decodes, each with its payload's length as
 /// its section's "Message Structure" gives it.
-pub const MESSAGES: [(MessageId, PayloadLength); 17] = [
+pub const MESSAGES: [(MessageId, PayloadLength); 18] = [
     (NAV_POSECEF, PayloadLength::Fixed(20)),
     (NAV_DOP, PayloadLength::Fixed(18)),
     (NAV_PVT, PayloadLength::Fixed(92)),
@@ -235,6 +256,14 @@ pub const MESSAGES: [(MessageId, PayloadLength); 17] = [
     (ACK_NAK, PayloadLength::Fixed(2)),
     (ACK_ACK, PayloadLength::Fixed(2)),
     (MON_HW, PayloadLength::Fixed(60)),
+    (
+        MON_VER,
+        PayloadLength::Uncounted {
+            header: VER_HEADER,
+            block: VER_EXTENSION,
+            request: 0,
+        },
+    ),
     (TIM_TP, PayloadLength::Fixed(16)),
     (
         CFG_TMODE2,
@@ -290,7 +319,9 @@ pub(crate) fn streamed_layout(id: MessageId) -> Option<Layout> {
             block,
             count,
         }),
-        PayloadLength::Fixed(_) | PayloadLength::Polled { .. } => None,
+        PayloadLength::Fixed(_)
+        | PayloadLength::Uncounted { .. }
+        | PayloadLength::Polled { .. } => None,
     }
 }
 
@@ -391,6 +422,8 @@ pub enum Message<'a> {
     AckAck(Ack),
     /// `UBX-MON-HW`.
     MonHw(MonHw),
+    /// `UBX-MON-VER`.
+    MonVer(MonVer<'a>),
     /// `UBX-TIM-TP`.
     TimTp(TimTp),
     /// `UBX-CFG-TMODE2`, the answer to its poll.
@@ -437,6 +470,7 @@ impl<'a> Message<'a> {
             ACK_NAK => Self::AckNak(Ack::parse(fields)),
             ACK_ACK => Self::AckAck(Ack::parse(fields)),
             MON_HW => Self::MonHw(MonHw::parse(fields)),
+            MON_VER => Self::MonVer(MonVer::parse(payload)?),
             TIM_TP => Self::TimTp(TimTp::parse(fields)),
             CFG_TMODE2 => Self::CfgTmode2(CfgTmode2::parse(fields)),
             CFG_TP5 => Self::CfgTp5(CfgTp5::parse(fields)?),
@@ -463,6 +497,7 @@ impl<'a> Message<'a> {
             | Self::AckNak(_)
             | Self::AckAck(_)
             | Self::MonHw(_)
+            | Self::MonVer(_)
             | Self::TimTp(_)
             | Self::CfgTmode2(_)
             | Self::CfgTp5(_) => None,

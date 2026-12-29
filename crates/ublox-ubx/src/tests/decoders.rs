@@ -15,6 +15,7 @@ use crate::frame::MessageId;
 use crate::message::ACK_ACK;
 use crate::message::ACK_NAK;
 use crate::message::MON_HW;
+use crate::message::MON_VER;
 use crate::message::Message;
 use crate::message::NAV_CLOCK;
 use crate::message::NAV_DOP;
@@ -620,6 +621,43 @@ fn ack_and_nak_name_the_message() {
         decode(ACK_NAK, &[0x06, 0x31]),
         Some(Message::AckNak(Ack { message }))
     );
+}
+
+/// `MON-VER`'s strings, made up in the forms the document gives
+/// (p. 355).
+const SOFTWARE: &[u8] = b"ROM CORE 3.01 (107888)";
+const HARDWARE: &[u8] = b"00080000";
+const FIRMWARE: &[u8] = b"FWVER=TIM 1.10";
+const PROTOCOL: &[u8] = b"PROTVER=22.00";
+/// An extension that fills its field, with no NUL.
+const FULL: &[u8; 30] = b"GPS;GLO;GAL;BDS;SBAS;QZSS;IMES";
+
+/// `MON-VER` (pp. 354-356): each string to its NUL, or its field's
+/// end, and the extensions in order.
+#[test]
+fn mon_ver_every_field() {
+    let bytes: [u8; 40 + 30 * 3] = payload(&[
+        (0, SOFTWARE),
+        (30, HARDWARE),
+        (40, FIRMWARE),
+        (70, PROTOCOL),
+        (100, FULL),
+    ]);
+    let Some(Message::MonVer(version)) = decode(MON_VER, &bytes) else {
+        panic!();
+    };
+    assert_eq!((version.software, version.hardware), (SOFTWARE, HARDWARE));
+    assert_eq!(
+        version.extensions().collect::<Vec<_>>(),
+        [FIRMWARE, PROTOCOL, &FULL[..]]
+    );
+    assert_eq!(Message::MonVer(version).epoch(), None);
+    let Some(Message::MonVer(bare)) = decode(MON_VER, &bytes[..40]) else {
+        panic!();
+    };
+    assert_eq!(bare.extensions().count(), 0);
+    // A part of an extension is not a message's length.
+    assert_eq!(Message::parse_payload(MON_VER, &bytes[..41]), None);
 }
 
 /// `MON-HW` (pp. 342-343), every field.

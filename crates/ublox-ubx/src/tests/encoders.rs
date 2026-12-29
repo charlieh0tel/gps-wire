@@ -81,6 +81,7 @@ use crate::message::CFG_TMODE2;
 use crate::message::CFG_TP5;
 use crate::message::MGA_INI;
 use crate::message::MON_HW;
+use crate::message::MON_VER;
 use crate::message::Message;
 use crate::message::NAV_CLOCK;
 use crate::message::NAV_DOP;
@@ -131,6 +132,9 @@ const MSG_NAV_POSECEF: &str = "b5 62 06 01 03 00 01 01 01 0d 45";
 const MSG_NAV_CLOCK: &str = "b5 62 06 01 03 00 01 22 01 2e 87";
 const MSG_RXM_RAWX: &str = "b5 62 06 01 03 00 02 15 01 22 70";
 const MSG_MON_HW: &str = "b5 62 06 01 03 00 0a 09 01 1e 70";
+/// `MON-VER`'s poll, as its "Message Structure" gives it (p. 354), with
+/// its checksum.
+const MON_VER_POLL: &str = "b5 62 0a 04 00 00 0e 34";
 const MSG_TIM_TP: &str = "b5 62 06 01 03 00 0d 01 01 19 69";
 const MSG_RXM_SFRBX: &str = "b5 62 06 01 03 00 02 13 01 20 6c";
 const MSG_NAV_EOE: &str = "b5 62 06 01 03 00 01 61 01 6d 05";
@@ -694,12 +698,14 @@ fn a_poll_is_an_empty_frame_or_one_parameter() {
     let mut out = [0; LONGEST];
     for id in [
         CFG_PRT, CFG_MSG, CFG_DAT, CFG_RATE, CFG_RXM, CFG_ANT, CFG_NAVX5, CFG_NAV5, CFG_TP5,
-        CFG_TMODE2, CFG_GNSS,
+        CFG_TMODE2, CFG_GNSS, MON_VER,
     ] {
         let length = poll(id, &mut out).unwrap();
         assert_eq!(out[..length], frame(id, &[]), "{id}");
         assert_eq!(decode(id, &[]), None, "{id}");
     }
+    let length = poll(MON_VER, &mut out).unwrap();
+    assert_eq!(out[..length], hex(MON_VER_POLL));
     let length = CfgTp5Poll {
         time_pulse: TimePulse::Second,
     }

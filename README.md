@@ -164,6 +164,7 @@ deframer's buffer, and not decoded.
 | `CFG-TP5` | Time pulse parameters, version 1 | encode (poll, set) | decode | 32.10.38, pp. 270-274 | **no** |
 | `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329 | **no** |
 | `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343 | **no** |
+| `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356 | **no** |
 | `NAV-CLOCK` | Clock solution | - | decode | 32.17.3, p. 359 | **no** |
 | `NAV-DOP` | Dilution of precision | - | decode | 32.17.6, pp. 361-362 | NEO-M8T: its values in position hold |
 | `NAV-EOE` | End of epoch | - | decode | 32.17.8, p. 363 | **no** |

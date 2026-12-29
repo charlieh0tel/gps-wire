@@ -215,11 +215,11 @@ fn a_streamer_keeps_the_deframers_checks() {
             length: 9
         })]
     );
-    let long = frame(MessageId::new(0x0a, 0x04), &[0; BOARD + 1]);
+    let long = frame(MessageId::new(0x7f, 0x7f), &[0; BOARD + 1]);
     assert_eq!(
         streamed(&long, &[1])[0],
         Given::Error(FrameError::Overflow {
-            id: MessageId::new(0x0a, 0x04),
+            id: MessageId::new(0x7f, 0x7f),
             length: BOARD + 1,
             capacity: BOARD
         })
