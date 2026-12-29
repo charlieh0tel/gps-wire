@@ -11,6 +11,11 @@
 //! ID.  As in [`cfg`](mod@crate::cfg), the fields are written as they
 //! are held, and the receiver answers with `UBX-ACK-ACK` or
 //! `UBX-ACK-NAK`.
+//!
+//! Bench observation of a ZED-F9T-20B of timing firmware 2.25: it
+//! acknowledged [`CfgValSet`]s of up to 17 items in the RAM layer
+//! without a transaction, and answered [`CfgValGetPoll`]s of 17 and 7
+//! keys with the values set, each answer before its `UBX-ACK-ACK`.
 
 use crate::fields::Fields;
 use crate::fields::Writer;

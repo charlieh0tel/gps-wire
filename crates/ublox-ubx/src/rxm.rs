@@ -54,6 +54,12 @@ pub const fn rxm_rawx_length(measurements: usize) -> usize {
 /// The document gives two versions: the first (32.18.4.1, pp. 409-411)
 /// with bytes 13 to 15 reserved, the second (32.18.4.2, pp. 412-414)
 /// with byte 13 its version, 1.  Either is taken.
+///
+/// Bench observation of a ZED-F9T-20B of timing firmware 2.25, in two
+/// runs: after a `CFG-SIGNAL` change set by `CFG-VALSET`, it sent 9 to
+/// 12 of these with `week` 0 and no measurements, then times that had
+/// not yet settled, with `leapSec` clear until they had, 19 and 29
+/// epochs after the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RxmRawxHeader {
     /// `rcvTow`, in seconds: the receiver's time of week of the
