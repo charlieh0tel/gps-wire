@@ -185,7 +185,7 @@ deframer's buffer, and not decoded.
 | `NAV-DOP` | Dilution of precision | - | decode | 32.17.6, pp. 361-362; TIM 2.25 3.14.3, p. 109 | NEO-M8T: its values in position hold |
 | `NAV-EOE` | End of epoch | - | decode | 32.17.8, p. 363; TIM 2.25 3.14.4, pp. 109-110 | **no** |
 | `NAV-POSECEF` | Position solution in ECEF | - | decode | 32.17.15, p. 374; TIM 2.25 3.14.7, p. 113 | **no** |
-| `NAV-PVT` | Position, velocity and time solution | - | decode | 32.17.17, pp. 375-378; TIM 2.25 3.14.9, pp. 114-117, two `flags3` bits more, not decoded | **no** |
+| `NAV-PVT` | Position, velocity and time solution | - | decode | 32.17.17, pp. 375-378; TIM 2.25 3.14.9, pp. 114-117, its two `flags3` authentication bits too | **no** |
 | `NAV-SAT` | Satellite information | - | decode, whole or streamed | 32.17.20, pp. 381-383; TIM 2.25 3.14.10, pp. 117-118 | **no** |
 | `NAV-SVIN` | Survey-in data, version 0 (M8 high precision products) | - | decode | 32.17.26, pp. 392-393; not in TIM 2.25 or 2.20 | **no** |
 | `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398; TIM 2.25 3.14.16, pp. 124-125 | NEO-M8T: the range of `fTOW` |

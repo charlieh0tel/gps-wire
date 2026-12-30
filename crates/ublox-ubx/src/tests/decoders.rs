@@ -138,8 +138,8 @@ fn nav_pvt_every_field() {
         (68, &47_u32.to_le_bytes()),
         (72, &48_u32.to_le_bytes()),
         (76, &149_u16.to_le_bytes()),
-        // invalidLlh, lastCorrectionAge 11.
-        (78, &0b1_0111_u16.to_le_bytes()),
+        // invalidLlh, lastCorrectionAge 11, authTime, not nmaFixStatus.
+        (78, &0b10_0000_0001_0111_u16.to_le_bytes()),
         (84, &(-49_i32).to_le_bytes()),
         (88, &(-1_234_i16).to_le_bytes()),
         (90, &50_u16.to_le_bytes()),
@@ -174,6 +174,8 @@ fn nav_pvt_every_field() {
         position_dop,
         position_invalid,
         correction_age,
+        time_authenticated,
+        nma_fix_verified,
         vehicle_heading,
         magnetic_declination,
         magnetic_accuracy,
@@ -215,6 +217,8 @@ fn nav_pvt_every_field() {
     assert_eq!(position_dop, Hundredths(149));
     assert!(position_invalid);
     assert_eq!(correction_age, 11);
+    assert!(time_authenticated);
+    assert!(!nma_fix_verified);
     assert_eq!(vehicle_heading, TenMicrodegrees(-49));
     assert_eq!(magnetic_declination, HundredthDegrees(-1_234));
     assert_eq!(magnetic_accuracy, HundredthDegrees(50));
