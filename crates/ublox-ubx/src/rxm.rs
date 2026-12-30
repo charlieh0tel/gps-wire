@@ -217,10 +217,12 @@ impl<'a> RxmRawx<'a> {
     }
 }
 
-/// `UBX-RXM-SFRBX` (section 32.18.7, pp. 419-420): one subframe of a satellite's
-/// navigation data, as broadcast.  The layout is the same in both of
-/// the document's versions but for bytes 2 and 5, reserved in the
-/// first and `sigId` and `chn` in the second, so either is taken.
+/// `UBX-RXM-SFRBX` (section 32.18.7, pp. 419-420; TIM 2.25 section
+/// 3.16.7, pp. 157-158): one subframe of a satellite's navigation data,
+/// as broadcast.  The layout is the same in both of the M8 document's
+/// versions but for bytes 2 and 5, reserved in the first and `sigId`
+/// and `chn` in the second, so either is taken.  TIM 2.25 gives the
+/// second alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RxmSfrbx<'a> {
     /// `gnssId`: which system's satellite, [`SYSTEM_GPS`] for GPS.

@@ -9,6 +9,13 @@
 //! answers each with `UBX-ACK-ACK` or `UBX-ACK-NAK` (section 32.5.1, p.
 //! 172), which [`message_id`](crate::frame::message_id) of the frame
 //! sent matches to it.
+//!
+//! Of these, TIM 2.25's interface description gives only `CFG-CFG`,
+//! `CFG-MSG` and `CFG-PRT`, the last two as deprecated, for
+//! [`CfgValSet`](crate::val::CfgValSet)'s items (pp. 61 and 63).  It
+//! maps the others' fields to configuration items (section 5.10, pp.
+//! 242-246), but for `CFG-RXM`'s and `CFG-TMODE2`'s, which it does not
+//! name.  TIM 2.20's gives each but `CFG-RXM`, as cited on its type.
 
 use crate::fields::Fields;
 use crate::frame::Encode;
@@ -186,9 +193,9 @@ impl PortFlags {
     pub const EXTENDED_TX_TIMEOUT: Self = Self(1 << 1);
 }
 
-/// `UBX-CFG-PRT` for a UART (section 32.10.25.2, pp. 243-246): a
-/// port's configuration.  The receiver may change its baud rate before
-/// its acknowledgment.
+/// `UBX-CFG-PRT` for a UART (section 32.10.25.2, pp. 243-246; TIM 2.25
+/// section 3.10.4.2, pp. 63-65): a port's configuration.  The receiver
+/// may change its baud rate before its acknowledgment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgPrt {
     /// `portID`: which UART.
@@ -221,7 +228,8 @@ impl Encode for CfgPrt {
     }
 }
 
-/// `UBX-CFG-PRT`'s poll of one port (section 32.10.25.1, p. 243).
+/// `UBX-CFG-PRT`'s poll of one port (section 32.10.25.1, p. 243; TIM
+/// 2.25 section 3.10.4.1, p. 63).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgPrtPoll {
     /// `PortID`: the port whose configuration the receiver is to send.
@@ -236,8 +244,8 @@ impl Encode for CfgPrtPoll {
     }
 }
 
-/// `UBX-CFG-MSG` for the current port (section 32.10.18.3, p. 216):
-/// how often the port sends a message.
+/// `UBX-CFG-MSG` for the current port (section 32.10.18.3, p. 216; TIM
+/// 2.25 section 3.10.2.3, p. 62): how often the port sends a message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgMsg {
     /// `msgClass` and `msgID`.
@@ -258,7 +266,7 @@ impl Encode for CfgMsg {
 }
 
 /// `UBX-CFG-MSG`'s poll of a message's rates (section 32.10.18.1, p.
-/// 215).
+/// 215; TIM 2.25 section 3.10.2.1, p. 61).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgMsgPoll {
     /// `msgClass` and `msgID`.
@@ -323,8 +331,8 @@ impl AntennaPins {
     }
 }
 
-/// `UBX-CFG-ANT` (section 32.10.1, pp. 191-192): the antenna
-/// supervisor.
+/// `UBX-CFG-ANT` (section 32.10.1, pp. 191-192; TIM 2.20 section 3.10.1,
+/// p. 62): the antenna supervisor.  Not in TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgAnt {
     /// `flags`.
@@ -361,8 +369,9 @@ value_type! {
     }
 }
 
-/// `UBX-CFG-RATE` (section 32.10.27, pp. 254-255): the measurement and
-/// navigation rates.
+/// `UBX-CFG-RATE` (section 32.10.27, pp. 254-255; TIM 2.20 section
+/// 3.10.16, pp. 83-84): the measurement and navigation rates.  Not in
+/// TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgRate {
     /// `measRate`: the time between measurements.
@@ -393,7 +402,8 @@ value_type! {
     }
 }
 
-/// `UBX-CFG-RXM` (section 32.10.30.2, p. 258): the power mode.
+/// `UBX-CFG-RXM` (section 32.10.30.2, p. 258): the power mode.  In
+/// neither TIM 2.25 nor TIM 2.20.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgRxm {
     /// `lpMode`.
@@ -474,8 +484,9 @@ pub struct GnssBlock {
     pub flags: GnssFlags,
 }
 
-/// `UBX-CFG-GNSS` (section 32.10.13, pp. 207-209): the systems the
-/// receiver tracks, and their channels.  Its frame is
+/// `UBX-CFG-GNSS` (section 32.10.13, pp. 207-209; TIM 2.20 section
+/// 3.10.5, pp. 66-67): the systems the receiver tracks, and their
+/// channels.  Not in TIM 2.25.  Its frame is
 /// [`OVERHEAD`](crate::frame::OVERHEAD) and [`cfg_gnss_length`] of its
 /// blocks long.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -600,9 +611,9 @@ value_type! {
     }
 }
 
-/// `UBX-CFG-NAV5` (section 32.10.19, pp. 216-219): the navigation
-/// engine's settings, of which the receiver applies those its mask
-/// names.
+/// `UBX-CFG-NAV5` (section 32.10.19, pp. 216-219; TIM 2.20 section
+/// 3.10.10, pp. 71-73): the navigation engine's settings, of which the
+/// receiver applies those its mask names.  Not in TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgNav5 {
     /// `mask`.
@@ -708,9 +719,10 @@ impl AopConfig {
     pub const USE_AOP: Self = Self(1 << 0);
 }
 
-/// `UBX-CFG-NAVX5` version 2 (section 32.10.20.2, pp. 221-223): the
-/// navigation engine's expert settings, of which the receiver applies
-/// those its masks name.
+/// `UBX-CFG-NAVX5` version 2 (section 32.10.20.2, pp. 221-223; TIM 2.20
+/// section 3.10.11, pp. 73-74, its only version): the navigation
+/// engine's expert settings, of which the receiver applies those its
+/// masks name.  Not in TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgNavx5 {
     /// `mask1`.
@@ -790,9 +802,10 @@ impl TimeModeFlags {
     pub const ALTITUDE_INVALID: Self = Self(1 << 1);
 }
 
-/// `UBX-CFG-TMODE2` (section 32.10.36, pp. 266-267), every field: the
-/// time mode of a timing receiver.  Sent, and decoded from the answer
-/// to its poll.
+/// `UBX-CFG-TMODE2` (section 32.10.36, pp. 266-267; TIM 2.20 section
+/// 3.10.20, pp. 87-88), every field: the time mode of a timing
+/// receiver.  Sent, and decoded from the answer to its poll.  Not in
+/// TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgTmode2 {
     /// `timeMode`.
@@ -916,9 +929,10 @@ impl PulseFlags {
     }
 }
 
-/// `UBX-CFG-TP5` version 1 (section 32.10.38.4, pp. 272-274), every
-/// field: a time pulse's settings.  Sent, and decoded from the answer
-/// to its poll.
+/// `UBX-CFG-TP5` version 1 (section 32.10.38.4, pp. 272-274; TIM 2.20
+/// section 3.10.21, pp. 88-89, its only version), every field: a time
+/// pulse's settings.  Sent, and decoded from the answer to its poll.
+/// Not in TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgTp5 {
     /// `tpIdx`.
@@ -980,6 +994,8 @@ impl CfgTp5 {
 
 /// `UBX-CFG-TP5`'s poll of one time pulse (section 32.10.38.2, p. 270).
 /// An empty poll, [`poll`](crate::frame::poll), asks for `TIMEPULSE`.
+/// TIM 2.20 gives no poll of it (section 3.10.21, p. 88), and TIM 2.25
+/// no `CFG-TP5`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgTp5Poll {
     /// `tpIdx`: the pulse whose settings the receiver is to send.
@@ -994,8 +1010,9 @@ impl Encode for CfgTp5Poll {
     }
 }
 
-/// `UBX-CFG-DAT`'s user-defined datum (section 32.10.4.1, p. 195),
-/// each field an `R8` or `R4`'s bits.
+/// `UBX-CFG-DAT`'s user-defined datum (section 32.10.4.1, p. 195; TIM
+/// 2.20 section 3.10.3.1, pp. 63-64), each field an `R8` or `R4`'s
+/// bits.  Not in TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgDat {
     /// `majA`: the semi-major axis, in meters.
@@ -1038,7 +1055,9 @@ impl Encode for CfgDat {
 bit_field_type! {
     /// `CFG-CFG`'s `clearMask`, `saveMask` and `loadMask` (the bitfield
     /// graphic, p. 194): sections of the configuration.  The others
-    /// are reserved, and the document has them zero.
+    /// are reserved, and the M8 document has them zero.  TIM 2.25 gives
+    /// each mask as one field, `clearAll`, `saveAll` and `loadAll`: any
+    /// bit set acts on the whole configuration (pp. 60-61).
     ConfigSections(u32)
 }
 
@@ -1093,8 +1112,10 @@ impl DeviceMask {
     pub const SPI_FLASH: Self = Self(1 << 4);
 }
 
-/// `UBX-CFG-CFG` with `deviceMask` (section 32.10.3, pp. 193-195):
-/// configuration sections cleared, saved and loaded, in that order.
+/// `UBX-CFG-CFG` with `deviceMask` (section 32.10.3, pp. 193-195; TIM
+/// 2.25 section 3.10.1, pp. 60-61): configuration sections cleared,
+/// saved and loaded, in that order.  An F9 acts on the whole
+/// configuration, as [`ConfigSections`] says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgCfg {
     /// `clearMask`: those set to their defaults in permanent memory.

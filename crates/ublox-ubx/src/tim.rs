@@ -22,9 +22,9 @@ const TP_REFERENCE_SHIFT: u32 = 0;
 const TP_STANDARD_SHIFT: u32 = 4;
 const TP_REFERENCE_WIDTH: u32 = 4;
 
-/// `UBX-TIM-TP` (section 32.20.8, pp. 432-433), every field: the next
-/// time pulse.  The receiver sends it with the epoch before that pulse
-/// (section 19.2, pp. 72-73).
+/// `UBX-TIM-TP` (section 32.20.8, pp. 432-433; TIM 2.25 section 3.18.3,
+/// pp. 167-169), every field: the next time pulse.  The receiver sends
+/// it with the epoch before that pulse (section 19.2, pp. 72-73).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimTp {
     /// `towMS`: the pulse's time of week, in the pulse's time base.
@@ -42,7 +42,9 @@ pub struct TimTp {
     /// `utc`: whether UTC is available.
     pub utc_available: bool,
     /// Whether the pulse is locked to the satellites: `TpNotLocked`
-    /// clear.
+    /// clear.  TIM 2.20's interface description (section 3.19.3, pp.
+    /// 184-185) does not give the bit: from the firmware it describes,
+    /// `true` says nothing.
     pub locked: bool,
     /// `raim`: whether the receiver's (T)RAIM is active; `None` when
     /// it has no information.
