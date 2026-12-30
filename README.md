@@ -310,6 +310,9 @@ Run `git config core.hooksPath .githooks` once per clone: the
 does across the history.  The `pre-push` hook sends the manuals' contents to
 Git LFS.
 
+`tools/ubx-crosscheck` compares `ublox-ubx`'s decoders with pyubx2's on
+random frames, run by hand; its README says how.
+
 ## License
 
 GPL-3.0-only; see [`LICENSE`](LICENSE).

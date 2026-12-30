@@ -1,0 +1,23 @@
+[package]
+name = "ubx-crosscheck"
+description = "Writes random UBX frames and ublox-ubx's decoding of each, for crosscheck.py to compare with pyubx2's"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+# Its own workspace, so the root's neither builds nor publishes it.
+[workspace]
+
+[dependencies]
+ublox-ubx = { path = "../../crates/ublox-ubx" }
+
+[lints.rust]
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unsafe_code = "deny"
+
+[lints.clippy]
+doc_markdown = "warn"
+enum_glob_use = "deny"
+todo = "warn"
