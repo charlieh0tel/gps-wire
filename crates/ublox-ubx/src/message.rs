@@ -512,8 +512,11 @@ impl Part {
     }
 }
 
-/// A message of [`MESSAGES`], decoded.
+/// A message of [`MESSAGES`], decoded.  Non-exhaustive: a match on it
+/// needs a wildcard arm, so that a message added to [`MESSAGES`] is not
+/// a breaking change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Message<'a> {
     /// `UBX-NAV-POSECEF`.
     NavPosEcef(NavPosEcef),
