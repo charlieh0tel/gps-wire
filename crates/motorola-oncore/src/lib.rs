@@ -12,7 +12,8 @@
 //!   `gps_types`';
 //! - the host side of an M12+ timing receiver's messages, [`m12`]: its
 //!   settings, status, receiver ID, set to defaults and lengths, and the
-//!   `@@Sm` save of a Synergy SSR-M8 series receiver.
+//!   `@@Sc` constellation mode and `@@Sm` save of a Synergy SSR-M8
+//!   series receiver.
 //!
 //! It is `no_std`, does not allocate and does no floating-point
 //! arithmetic: an encoder writes into the caller's buffer, and a deframer
@@ -39,7 +40,8 @@
 //! - M12+, or the guide: M12+ GPS Receiver User's Guide, revision 6.X,
 //!   09FEB05.
 //! - CNS Clock II manual: CNS Systems' manual of 2024 for the CNS Clock
-//!   II, "Extended Motorola Format Commands", for `@@Sm` alone.
+//!   II, "Extended Motorola Format Commands", for `@@Sc` and `@@Sm`
+//!   alone.
 
 #![no_std]
 

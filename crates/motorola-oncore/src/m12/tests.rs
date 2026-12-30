@@ -13,6 +13,7 @@ use crate::framing::OVERHEAD;
 use crate::framing::encode;
 use crate::m12::Coded;
 use crate::m12::DecodeError;
+use crate::m12::constellation::ConstellationMode;
 use crate::m12::defaults::SetToDefaults;
 use crate::m12::message::GB_COMBINED_TIME;
 use crate::m12::message::GF_TIME_RAIM_ALARM;
@@ -23,6 +24,7 @@ use crate::m12::message::M12_MAX_COMMAND;
 use crate::m12::message::M12_MAX_RESPONSE;
 use crate::m12::message::MESSAGES;
 use crate::m12::message::OutputRate;
+use crate::m12::message::SC_SET_CONSTELLATION;
 use crate::m12::message::SM_SAVE_CONFIGURATION;
 use crate::m12::message::WO_UNDOCUMENTED;
 use crate::m12::message::command_length;
@@ -1058,6 +1060,72 @@ fn a_save_is_the_cns_manuals() {
             })),
         ]
     );
+}
+
+/// The CNS Clock II manual's `@@Sc`, p. 74: a query of `0x00`, a set of
+/// GPS alone, and answers of a mode, or of `0x00` or `0xFF`, which are
+/// queries and no mode.
+#[test]
+fn a_constellation_mode_is_the_cns_manuals() {
+    /// A bench SSR-M8F+'s answer to the query: GPS, GLONASS and QZSS.
+    const ANSWER: u8 = 0x13;
+    /// Every bit, a query.
+    const ALL: u8 = 0xFF;
+    assert_eq!(
+        query::<ConstellationMode>(),
+        [0x40, 0x40, 0x53, 0x63, 0x00, 0x30, 0x0D, 0x0A]
+    );
+    assert_eq!(
+        set(&ConstellationMode::GPS),
+        [0x40, 0x40, 0x53, 0x63, 0x01, 0x31, 0x0D, 0x0A]
+    );
+    let answers = [
+        frame(SC_SET_CONSTELLATION, &[ANSWER]),
+        frame(SC_SET_CONSTELLATION, &[0]),
+        frame(SC_SET_CONSTELLATION, &[ALL]),
+    ]
+    .concat();
+    let mode = ConstellationMode::GPS
+        .union(ConstellationMode::GLONASS)
+        .and_then(|mode| mode.union(ConstellationMode::QZSS))
+        .unwrap();
+    assert_eq!(
+        deframe_as::<ConstellationMode>(&answers),
+        [
+            Ok(Ok(mode)),
+            Ok(Err(DecodeError::OutOfRange {
+                id: SC_SET_CONSTELLATION,
+                field: "constellation mode",
+                value: 0,
+            })),
+            Ok(Err(DecodeError::OutOfRange {
+                id: SC_SET_CONSTELLATION,
+                field: "constellation mode",
+                value: ALL.into(),
+            })),
+        ]
+    );
+    assert_eq!(mode.bits(), ANSWER);
+    assert!(mode.contains(ConstellationMode::GLONASS));
+    assert!(!mode.contains(ConstellationMode::GALILEO));
+    assert_eq!(ConstellationMode::new(0), None);
+    assert_eq!(ConstellationMode::new(ALL), None);
+    let named = [
+        ConstellationMode::GPS,
+        ConstellationMode::GLONASS,
+        ConstellationMode::GALILEO,
+        ConstellationMode::BEIDOU,
+        ConstellationMode::QZSS,
+        ConstellationMode::OTHER_1,
+        ConstellationMode::OTHER_2,
+        ConstellationMode::SBAS,
+    ];
+    let (first, rest) = named.split_first().unwrap();
+    let most = rest[..rest.len() - 1]
+        .iter()
+        .try_fold(*first, |mode, &other| mode.union(other))
+        .unwrap();
+    assert_eq!(most.union(ConstellationMode::SBAS), None);
 }
 
 /// `@@Cf`, p. 125: the guide's complete hex string, answered by the same
