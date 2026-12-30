@@ -27,12 +27,14 @@ use crate::message::NAV_EOE;
 use crate::message::NAV_POSECEF;
 use crate::message::NAV_PVT;
 use crate::message::NAV_SAT;
+use crate::message::NAV_SVIN;
 use crate::message::NAV_TIMEGPS;
 use crate::message::NAV_TIMELS;
 use crate::message::NAV_VELECEF;
 use crate::message::PayloadLength;
 use crate::message::RXM_RAWX;
 use crate::message::RXM_SFRBX;
+use crate::message::TIM_SVIN;
 use crate::message::TIM_TP;
 use crate::message::payload_length;
 use crate::nav::LeapChange;
@@ -311,6 +313,8 @@ fn every_message_has_its_documented_length() {
         (MON_VER, 40),
         (MON_VER, 40 + 30 * 2),
         (TIM_TP, 16),
+        (TIM_SVIN, 28),
+        (NAV_SVIN, 40),
         (CFG_TMODE2, 28),
         (CFG_TP5, 32),
     ] {
@@ -319,7 +323,7 @@ fn every_message_has_its_documented_length() {
         assert!(!own.allows(length + 1), "{id}");
         assert!(!own.allows(length - 1), "{id}");
     }
-    assert_eq!(MESSAGES.len(), 20);
+    assert_eq!(MESSAGES.len(), 22);
     assert_eq!(rxm_rawx_length(20), 656);
     assert_eq!(payload_length(MessageId::new(0x01, 0x03)), None);
     assert_eq!(nav_sat_length(32), 392);

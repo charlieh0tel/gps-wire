@@ -12,6 +12,14 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Millimeters<T>(pub T);
 
+/// A length in tenths of a millimeter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct TenthMillimeters<T>(pub T);
+
+/// An area in square millimeters: a variance of a length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct SquareMillimeters(pub u32);
+
 /// A speed in millimeters a second.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct MillimetersPerSecond<T>(pub T);

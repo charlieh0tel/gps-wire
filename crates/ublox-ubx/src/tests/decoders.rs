@@ -24,6 +24,7 @@ use crate::message::NAV_EOE;
 use crate::message::NAV_POSECEF;
 use crate::message::NAV_PVT;
 use crate::message::NAV_SAT;
+use crate::message::NAV_SVIN;
 use crate::message::NAV_TIMEGPS;
 use crate::message::NAV_TIMELS;
 use crate::message::NAV_VELECEF;
@@ -31,6 +32,7 @@ use crate::message::RXM_RAWX;
 use crate::message::RXM_SFRBX;
 use crate::message::SYSTEM_GLONASS;
 use crate::message::SYSTEM_GPS;
+use crate::message::TIM_SVIN;
 use crate::message::TIM_TP;
 use crate::mon::AntennaPower;
 use crate::mon::AntennaStatus;
@@ -40,6 +42,7 @@ use crate::nav::FixType;
 use crate::nav::NavClock;
 use crate::nav::NavDop;
 use crate::nav::NavPvt;
+use crate::nav::NavSvin;
 use crate::nav::NavTimeGps;
 use crate::nav::NavTimeLs;
 use crate::nav::NavVelEcef;
@@ -52,6 +55,7 @@ use crate::subframe::Body;
 use crate::subframe::PREAMBLE;
 use crate::subframe::Subframe;
 use crate::subframe::tests::Bits;
+use crate::tim::TimSvin;
 use crate::tim::TimTp;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
@@ -65,8 +69,10 @@ use crate::units::MillimetersPerSecond;
 use crate::units::NanosecondsPerSecond;
 use crate::units::Picoseconds;
 use crate::units::PicosecondsPerSecond;
+use crate::units::SquareMillimeters;
 use crate::units::SubMilliseconds;
 use crate::units::TenMicrodegrees;
+use crate::units::TenthMillimeters;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Decimeters;
 use gps_types::units::Degrees;
@@ -809,6 +815,78 @@ fn tim_tp_every_field() {
             utc_standard: 3,
         }
     );
+}
+
+/// `TIM-SVIN` (p. 428; TIM 2.25 p. 166), every field; it has no
+/// epoch.
+#[test]
+fn tim_svin_every_field() {
+    let bytes: [u8; 28] = payload(&[
+        (0, &1_u32.to_le_bytes()),
+        (4, &(-2_i32).to_le_bytes()),
+        (8, &3_i32.to_le_bytes()),
+        (12, &(-4_i32).to_le_bytes()),
+        (16, &5_u32.to_le_bytes()),
+        (20, &6_u32.to_le_bytes()),
+        // valid, and active a value the documents do not give.
+        (24, &[1, 7]),
+    ]);
+    let survey = decode(TIM_SVIN, &bytes).unwrap();
+    assert_eq!(
+        survey,
+        Message::TimSvin(TimSvin {
+            duration: Seconds(1),
+            x: Centimeters(-2),
+            y: Centimeters(3),
+            z: Centimeters(-4),
+            variance: SquareMillimeters(5),
+            observations: 6,
+            valid: 1,
+            active: 7,
+        })
+    );
+    assert_eq!(survey.epoch(), None);
+}
+
+/// `NAV-SVIN` (pp. 392-393), every field; it is an epoch's, and of
+/// version 0 alone.
+#[test]
+fn nav_svin_every_field() {
+    let bytes: [u8; 40] = payload(&[
+        (4, &1_u32.to_le_bytes()),
+        (8, &2_u32.to_le_bytes()),
+        (12, &(-3_i32).to_le_bytes()),
+        (16, &4_i32.to_le_bytes()),
+        (20, &(-5_i32).to_le_bytes()),
+        // meanXHP -99, meanYHP 99, meanZHP 100, out of range.
+        (24, &[(-99_i8).cast_unsigned(), 99, 100]),
+        (28, &6_u32.to_le_bytes()),
+        (32, &7_u32.to_le_bytes()),
+        // valid a value the document does not give, active.
+        (36, &[8, 1]),
+    ]);
+    let survey = decode(NAV_SVIN, &bytes).unwrap();
+    assert_eq!(
+        survey,
+        Message::NavSvin(NavSvin {
+            time_of_week: Milliseconds(1),
+            duration: Seconds(2),
+            x: Centimeters(-3),
+            y: Centimeters(4),
+            z: Centimeters(-5),
+            x_high_precision: TenthMillimeters(-99),
+            y_high_precision: TenthMillimeters(99),
+            z_high_precision: TenthMillimeters(100),
+            accuracy: TenthMillimeters(6),
+            observations: 7,
+            valid: 8,
+            active: 1,
+        })
+    );
+    assert_eq!(survey.epoch(), Some(Milliseconds(1)));
+    let mut wrong = bytes;
+    wrong[0] = 1;
+    assert_eq!(decode(NAV_SVIN, &wrong), None);
 }
 
 /// `NAV-EOE` is an epoch's, and decodes to its `iTOW`.
