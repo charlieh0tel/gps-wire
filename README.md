@@ -224,6 +224,8 @@ Every other page of subframes 4 and 5 is given by its SV ID, undecoded.
   coordinates, and that of a `Frame` or `Deframer` the bytes it holds.
   A caller that must keep a location private must not print such a
   value.  The UBX errors carry no field of a payload.
+- `ublox_ubx::message::Message` is non-exhaustive: a match on it needs
+  a wildcard arm, and a message newly decoded is not a breaking change.
 - A UBX field sent as floating point (`R4`, `R8`) is kept as its bits,
   `F32Bits` and `F64Bits`, for a caller to convert.
 
