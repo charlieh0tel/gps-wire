@@ -92,8 +92,11 @@ const PVT_CONFIRMED_AVAILABLE: u32 = 5;
 const PVT_CONFIRMED_DATE: u32 = 6;
 const PVT_CONFIRMED_TIME: u32 = 7;
 /// `NAV-PVT`'s `flags3` (the bitfield graphic, p. 378), two bytes: `invalidLlh` bit 0,
-/// `lastCorrectionAge` bits 1 to 4.
+/// `lastCorrectionAge` bits 1 to 4; and TIM 2.25's `authTime` bit 13 and
+/// `nmaFixStatus` bit 14 (p. 116).
 const PVT_INVALID_POSITION: u16 = 1 << 0;
+const PVT_TIME_AUTHENTICATED: u16 = 1 << 13;
+const PVT_NMA_VERIFIED: u16 = 1 << 14;
 const PVT_CORRECTION_AGE_SHIFT: u32 = 1;
 const PVT_CORRECTION_AGE_WIDTH: u32 = 4;
 
@@ -131,10 +134,10 @@ pub struct PvtDate {
 }
 
 /// `UBX-NAV-PVT` (section 32.17.17, pp. 375-378; TIM 2.25 section
-/// 3.14.9, pp. 114-117), every field the M8 document gives.  TIM 2.25
-/// adds `flags3` bit 13, `authTime`, and bit 14, `nmaFixStatus` (p.
-/// 116), which neither the M8 document nor TIM 2.20's (section 3.15.11,
-/// p. 143) gives, and which are not decoded.
+/// 3.14.9, pp. 114-117): every field the M8 document gives, and the
+/// two `flags3` bits TIM 2.25 adds, `authTime` and `nmaFixStatus` (p.
+/// 116).  Neither the M8 document nor TIM 2.20's (section 3.15.11,
+/// p. 143) gives those two; they are given as sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavPvt {
     /// `iTOW`: the epoch.
@@ -195,6 +198,14 @@ pub struct NavPvt {
     /// differential correction, 0 none, 1 under a second, up to 12 and
     /// more for two minutes and more.
     pub correction_age: u8,
+    /// `flags3` bit 13, `authTime` (TIM 2.25 p. 116): the time is
+    /// validated against an external trusted time source.
+    pub time_authenticated: bool,
+    /// `flags3` bit 14, `nmaFixStatus` (TIM 2.25 p. 116): a fix mixing
+    /// satellites with data authenticated by Navigation Message
+    /// Authentication and satellites without is verified against the
+    /// authenticated ones.  Clear does not by itself mean spoofing.
+    pub nma_fix_verified: bool,
     /// `headVeh`, the vehicle's heading, if `headVehValid`.
     pub vehicle_heading: TenMicrodegrees<i32>,
     /// `magDec`, the magnetic declination, if `validMag`.
@@ -254,6 +265,8 @@ impl NavPvt {
                 PVT_CORRECTION_AGE_SHIFT,
                 PVT_CORRECTION_AGE_WIDTH,
             ),
+            time_authenticated: flags3 & PVT_TIME_AUTHENTICATED != 0,
+            nma_fix_verified: flags3 & PVT_NMA_VERIFIED != 0,
             vehicle_heading: TenMicrodegrees(fields.i32(84)),
             magnetic_declination: HundredthDegrees(fields.i16(88)),
             magnetic_accuracy: HundredthDegrees(fields.u16(90)),
