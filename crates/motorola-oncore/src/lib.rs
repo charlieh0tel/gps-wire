@@ -55,6 +55,9 @@ pub mod units;
 pub mod values;
 
 #[cfg(test)]
+mod properties;
+
+#[cfg(test)]
 mod tests {
     use core::mem::size_of;
 
