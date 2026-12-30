@@ -42,6 +42,9 @@ pub const HN_TIME_RAIM: MessageId = MessageId::new(*b"Hn");
 /// bytes, which agrees with that receiver's, and is not decoded.
 pub const HR_INVERSE_DIFFERENTIAL: MessageId = MessageId::new(*b"Hr");
 
+/// `@@Sc`, Set Constellation Mode: a Synergy SSR-M8 series
+/// receiver's, not an M12+'s ([`constellation`](crate::m12::constellation)).
+pub const SC_SET_CONSTELLATION: MessageId = MessageId::new(*b"Sc");
 /// `@@Sm`, Save configuration to non-volatile memory: a Synergy SSR-M8
 /// series receiver's, not an M12+'s ([`save`](crate::m12::save)).
 pub const SM_SAVE_CONFIGURATION: MessageId = MessageId::new(*b"Sm");
@@ -111,8 +114,9 @@ impl Message {
 }
 
 /// Every message of the M12+ host side, with the page that gives its layout and
-/// lengths: the guide's, but for `@@Sm`, the CNS Clock II manual's
-/// ([`save`](crate::m12::save)), and for `@@Wo`, none: its length is a
+/// lengths: the guide's, but for `@@Sc` and `@@Sm`, the CNS Clock II
+/// manual's ([`constellation`](crate::m12::constellation) and
+/// [`save`](crate::m12::save)), and for `@@Wo`, none: its length is a
 /// CNS Clock II's ([`WO_UNDOCUMENTED`]).  `@@Bb`, `@@Hr` and `@@Wo` are
 /// here for their lengths alone, so that a [`Deframer`] steps over them
 /// whole; none is decoded.
@@ -153,6 +157,8 @@ pub const MESSAGES: &[Message] = &[
     Message::new(HN_TIME_RAIM, Some(8), Some(78)),
     // pp. 169 and 172.
     Message::new(HR_INVERSE_DIFFERENTIAL, Some(14), Some(170)),
+    // CNS Clock II manual, p. 74.
+    Message::new(SC_SET_CONSTELLATION, Some(8), Some(8)),
     // CNS Clock II manual, p. 76.
     Message::new(SM_SAVE_CONFIGURATION, Some(8), Some(8)),
     // Measured on a CNS Clock II.

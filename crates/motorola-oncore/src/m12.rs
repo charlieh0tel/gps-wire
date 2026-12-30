@@ -40,10 +40,11 @@
 //!   of its text by label.
 //! - **Defaults.**  [`defaults`] has `@@Cf`, which sets every parameter
 //!   to its default.
-//! - **Saving.**  [`save`] has `@@Sm`, which saves the receiver's
-//!   settings: no M12+ message but a Synergy SSR-M8 series receiver's,
-//!   from the CNS Clock II manual, the one message decoded here not in
-//!   the guide.
+//! - **Synergy SSR-M8.**  [`constellation`] has `@@Sc`, a
+//!   [`Setting`](setting::Setting) of the constellations the receiver
+//!   uses, and [`save`] `@@Sm`, which saves the receiver's settings: no
+//!   M12+ messages but a Synergy SSR-M8 series receiver's, from the CNS
+//!   Clock II manual, the only messages decoded here not in the guide.
 //! - **Byte order.**  The guide does not give the order of a field's
 //!   bytes.  This module takes them most significant first, as the HP
 //!   `SmartClock` receivers' firmware, written for Motorola's Oncores,
@@ -63,6 +64,7 @@ use thiserror::Error;
 use crate::framing::Frame;
 use crate::framing::MessageId;
 
+pub mod constellation;
 pub mod defaults;
 mod fields;
 pub mod message;

@@ -76,10 +76,12 @@ A page without a manual's name is the M12+ guide's.
 | `@@Ha` | 12 Channel Position/Status/Data Message | encode (request) | decode | pp. 157-160 | SSR-M8F+; an M12+'s position lock bit in position hold |
 | `@@Hn` | 12 Channel Time RAIM Status Message | encode (request) | decode | p. 167 | SSR-M8F+ |
 | `@@Hr` | Inverse Differential with Pseudorange Output | length | length | pp. 168, 169, 172 | length agrees with a CNS Clock II's; **undecoded** |
+| `@@Sc` | Set Constellation Mode | encode (query, set) | decode | CNS Clock II manual p. 74 | SSR-M8F+: answers the query `0x00`, takes a set of GPS alone |
 | `@@Sm` | Save configuration to non-volatile memory | encode | decode | CNS Clock II manual p. 76 | SSR-M8F+ |
 | `@@Wo` | Unknown | - | length | none: **undocumented** | length measured on a CNS Clock II |
 
-`@@Sm` is a Synergy SSR-M8 series command, not an M12+ message.  `@@Wo`
+`@@Sc` and `@@Sm` are Synergy SSR-M8 series commands, not M12+
+messages.  `@@Wo`
 is in no manual and its meaning is not known.
 
 ### SmartClock message table (`motorola_oncore::message`)
@@ -267,7 +269,8 @@ In `motorola/`:
 In `cns/`, `u-blox/` and `gps.gov/`:
 
 - `cns-clock-ii-manual-2024.pdf`: the CNS Clock II manual, CNS Systems,
-  2024, "Extended Motorola Format Commands" (p. 76): `@@Sm` alone.
+  2024, "Extended Motorola Format Commands" (pp. 74 and 76): `@@Sc` and
+  `@@Sm` alone.
 - `u-blox8-M8_ReceiverDescrProtSpec_UBX-13003221.pdf`: *u-blox 8 /
   u-blox M8 Receiver description including protocol specification*,
   revision R28.
