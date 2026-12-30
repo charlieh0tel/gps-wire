@@ -30,6 +30,7 @@ use crate::nav::NavPosEcef;
 use crate::nav::NavPvt;
 use crate::nav::NavSat;
 use crate::nav::NavSatHeader;
+use crate::nav::NavSvin;
 use crate::nav::NavTimeGps;
 use crate::nav::NavTimeLs;
 use crate::nav::NavVelEcef;
@@ -44,6 +45,7 @@ use crate::rxm::RxmSfrbx;
 use crate::rxm::SFRBX_COUNT;
 use crate::rxm::SFRBX_HEADER;
 use crate::rxm::SFRBX_WORD;
+use crate::tim::TimSvin;
 use crate::tim::TimTp;
 use crate::val::CfgValGet;
 use crate::val::VAL_HEADER;
@@ -176,6 +178,9 @@ pub const NAV_CLOCK: MessageId = MessageId::new(CLASS_NAV, 0x22);
 pub const NAV_TIMELS: MessageId = MessageId::new(CLASS_NAV, 0x26);
 /// `UBX-NAV-SAT`, the satellites (section 32.17.20, p. 381).
 pub const NAV_SAT: MessageId = MessageId::new(CLASS_NAV, 0x35);
+/// `UBX-NAV-SVIN`, the survey-in's progress, of the M8's high precision
+/// products (section 32.17.26, p. 392).
+pub const NAV_SVIN: MessageId = MessageId::new(CLASS_NAV, 0x3b);
 /// `UBX-NAV-EOE`, the end of an epoch (section 32.17.8, p. 363).
 pub const NAV_EOE: MessageId = MessageId::new(CLASS_NAV, 0x61);
 /// `UBX-RXM-SFRBX`, a subframe of a satellite's navigation data
@@ -235,6 +240,9 @@ pub const MON_HW: MessageId = MessageId::new(CLASS_MON, 0x09);
 pub const MON_RF: MessageId = MessageId::new(CLASS_MON, 0x38);
 /// `UBX-TIM-TP`, the next time pulse (section 32.20.8, p. 432).
 pub const TIM_TP: MessageId = MessageId::new(CLASS_TIM, 0x01);
+/// `UBX-TIM-SVIN`, the survey-in's progress (section 32.20.5, p. 428;
+/// TIM 2.25 section 3.18.1, p. 166).
+pub const TIM_SVIN: MessageId = MessageId::new(CLASS_TIM, 0x04);
 
 /// The most blocks a message of a header and blocks has: its count,
 /// `numSvs`, `numMeas` or `numWords`, is a `U1` (sections 32.17.20,
@@ -313,7 +321,7 @@ impl PayloadLength {
 
 /// The messages this crate decodes, each with its payload's length as
 /// its section's "Message Structure" gives it.
-pub const MESSAGES: [(MessageId, PayloadLength); 20] = [
+pub const MESSAGES: [(MessageId, PayloadLength); 22] = [
     (NAV_POSECEF, PayloadLength::Fixed(20)),
     (NAV_DOP, PayloadLength::Fixed(18)),
     (NAV_PVT, PayloadLength::Fixed(92)),
@@ -329,6 +337,7 @@ pub const MESSAGES: [(MessageId, PayloadLength); 20] = [
             count: NAV_SAT_COUNT,
         },
     ),
+    (NAV_SVIN, PayloadLength::Fixed(40)),
     (NAV_EOE, PayloadLength::Fixed(4)),
     (
         RXM_SFRBX,
@@ -366,6 +375,7 @@ pub const MESSAGES: [(MessageId, PayloadLength); 20] = [
         },
     ),
     (TIM_TP, PayloadLength::Fixed(16)),
+    (TIM_SVIN, PayloadLength::Fixed(28)),
     (
         CFG_TMODE2,
         PayloadLength::Polled {
@@ -521,6 +531,8 @@ pub enum Message<'a> {
     NavTimeLs(NavTimeLs),
     /// `UBX-NAV-SAT`.
     NavSat(NavSat<'a>),
+    /// `UBX-NAV-SVIN`.
+    NavSvin(NavSvin),
     /// `UBX-NAV-EOE`.
     NavEoe(NavEoe),
     /// `UBX-RXM-SFRBX`.
@@ -539,6 +551,8 @@ pub enum Message<'a> {
     MonRf(MonRf<'a>),
     /// `UBX-TIM-TP`.
     TimTp(TimTp),
+    /// `UBX-TIM-SVIN`.
+    TimSvin(TimSvin),
     /// `UBX-CFG-TMODE2`, the answer to its poll.
     CfgTmode2(CfgTmode2),
     /// `UBX-CFG-TP5`, the answer to its poll.
@@ -551,9 +565,9 @@ impl<'a> Message<'a> {
     /// What a frame says.  `None` for a message not in [`MESSAGES`] or
     /// not of a length it may have, or a poll request; for a `NAV-SAT`,
     /// `RXM-RAWX`, `RXM-SFRBX` or `MON-RF` whose count of blocks is not
-    /// the one its length gives; for a `NAV-SAT`, `NAV-TIMELS` or
-    /// `MON-RF` of a version other than the document's; for a `CFG-TP5` of a version other
-    /// than 1; and for a `CFG-VALGET` that is a poll or whose items are
+    /// the one its length gives; for a `NAV-SAT`, `NAV-TIMELS`,
+    /// `NAV-SVIN` or `MON-RF` of a version other than the document's;
+    /// for a `CFG-TP5` of a version other than 1; and for a `CFG-VALGET` that is a poll or whose items are
     /// not whole.
     #[must_use]
     pub fn parse(frame: Frame<'a>) -> Option<Self> {
@@ -578,6 +592,7 @@ impl<'a> Message<'a> {
             NAV_CLOCK => Self::NavClock(NavClock::parse(fields)),
             NAV_TIMELS => Self::NavTimeLs(NavTimeLs::parse(fields)?),
             NAV_SAT => Self::NavSat(NavSat::parse(payload)?),
+            NAV_SVIN => Self::NavSvin(NavSvin::parse(fields)?),
             NAV_EOE => Self::NavEoe(NavEoe {
                 time_of_week: fields.time_of_week(),
             }),
@@ -589,6 +604,7 @@ impl<'a> Message<'a> {
             MON_VER => Self::MonVer(MonVer::parse(payload)?),
             MON_RF => Self::MonRf(MonRf::parse(payload)?),
             TIM_TP => Self::TimTp(TimTp::parse(fields)),
+            TIM_SVIN => Self::TimSvin(TimSvin::parse(fields)),
             CFG_TMODE2 => Self::CfgTmode2(CfgTmode2::parse(fields)),
             CFG_TP5 => Self::CfgTp5(CfgTp5::parse(fields)?),
             CFG_VALGET => Self::CfgValGet(CfgValGet::parse(payload)?),
@@ -609,6 +625,7 @@ impl<'a> Message<'a> {
             Self::NavClock(message) => Some(message.time_of_week),
             Self::NavTimeLs(message) => Some(message.time_of_week),
             Self::NavSat(message) => Some(message.header.time_of_week),
+            Self::NavSvin(message) => Some(message.time_of_week),
             Self::NavEoe(message) => Some(message.time_of_week),
             Self::RxmSfrbx(_)
             | Self::RxmRawx(_)
@@ -618,6 +635,7 @@ impl<'a> Message<'a> {
             | Self::MonVer(_)
             | Self::MonRf(_)
             | Self::TimTp(_)
+            | Self::TimSvin(_)
             | Self::CfgTmode2(_)
             | Self::CfgTp5(_)
             | Self::CfgValGet(_) => None,

@@ -15,6 +15,7 @@ use crate::units::MillimetersPerSecond;
 use crate::units::NanosecondsPerSecond;
 use crate::units::PicosecondsPerSecond;
 use crate::units::TenMicrodegrees;
+use crate::units::TenthMillimeters;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Decimeters;
 use gps_types::units::Degrees;
@@ -581,6 +582,61 @@ impl NavClock {
 pub struct NavEoe {
     /// `iTOW`: the epoch.
     pub time_of_week: Milliseconds<u32>,
+}
+
+/// `NAV-SVIN`'s version this crate knows (p. 392).
+const SVIN_VERSION: u8 = 0;
+
+/// `UBX-NAV-SVIN` (section 32.17.26, pp. 392-393), every field: the
+/// survey-in's progress, of the M8's high precision products alone
+/// (p. 392).  TIM 2.25's and TIM 2.20's interface descriptions do not
+/// give it; an F9 TIM's is `UBX-TIM-SVIN`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NavSvin {
+    /// `iTOW`: the epoch.
+    pub time_of_week: Milliseconds<u32>,
+    /// `dur`: the observation time so far.
+    pub duration: Seconds<u32>,
+    /// `meanX`: the mean position's ECEF X so far.
+    pub x: Centimeters<i32>,
+    /// `meanY`.
+    pub y: Centimeters<i32>,
+    /// `meanZ`.
+    pub z: Centimeters<i32>,
+    /// `meanXHP`: what to add to `meanX`, -99 to 99.
+    pub x_high_precision: TenthMillimeters<i8>,
+    /// `meanYHP`: what to add to `meanY`, -99 to 99.
+    pub y_high_precision: TenthMillimeters<i8>,
+    /// `meanZHP`: what to add to `meanZ`, -99 to 99.
+    pub z_high_precision: TenthMillimeters<i8>,
+    /// `meanAcc`: the mean position's accuracy.
+    pub accuracy: TenthMillimeters<u32>,
+    /// `obs`: the position observations used.
+    pub observations: u32,
+    /// `valid`: 1 the position is valid, otherwise 0.
+    pub valid: u8,
+    /// `active`: 1 the survey-in is in progress, otherwise 0.
+    pub active: u8,
+}
+
+impl NavSvin {
+    /// `None` for a version other than 0.
+    pub(crate) fn parse(fields: Fields<'_>) -> Option<Self> {
+        (fields.u8(0) == SVIN_VERSION).then(|| Self {
+            time_of_week: Milliseconds(fields.u32(4)),
+            duration: Seconds(fields.u32(8)),
+            x: Centimeters(fields.i32(12)),
+            y: Centimeters(fields.i32(16)),
+            z: Centimeters(fields.i32(20)),
+            x_high_precision: TenthMillimeters(fields.i8(24)),
+            y_high_precision: TenthMillimeters(fields.i8(25)),
+            z_high_precision: TenthMillimeters(fields.i8(26)),
+            accuracy: TenthMillimeters(fields.u32(28)),
+            observations: fields.u32(32),
+            valid: fields.u8(36),
+            active: fields.u8(37),
+        })
+    }
 }
 
 /// `NAV-SAT`'s version this crate knows (p. 381).

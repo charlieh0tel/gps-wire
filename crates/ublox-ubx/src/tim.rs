@@ -2,9 +2,12 @@
 
 use crate::fields::Fields;
 use crate::fields::bit_field;
+use crate::units::Centimeters;
 use crate::units::Picoseconds;
+use crate::units::SquareMillimeters;
 use crate::units::SubMilliseconds;
 use gps_types::units::Milliseconds;
+use gps_types::units::Seconds;
 
 /// `TIM-TP`'s `flags` bits (p. 433), and the values of its `raim`,
 /// in bits 2 and 3: 0 is no information.
@@ -76,6 +79,45 @@ impl TimTp {
             },
             time_reference: bit_field(reference, TP_REFERENCE_SHIFT, TP_REFERENCE_WIDTH),
             utc_standard: bit_field(reference, TP_STANDARD_SHIFT, TP_REFERENCE_WIDTH),
+        }
+    }
+}
+
+/// `UBX-TIM-SVIN` (section 32.20.5, pp. 428-429; TIM 2.25 section
+/// 3.18.1, p. 166), every field: the survey-in's progress.  The two
+/// documents give the same layout; M8's names its last field
+/// `reserved1`, TIM 2.25's `reserved0`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimSvin {
+    /// `dur`: the observation time so far.
+    pub duration: Seconds<u32>,
+    /// `meanX`: the mean position's ECEF X so far.
+    pub x: Centimeters<i32>,
+    /// `meanY`.
+    pub y: Centimeters<i32>,
+    /// `meanZ`.
+    pub z: Centimeters<i32>,
+    /// `meanV`: the mean position's 3D variance.
+    pub variance: SquareMillimeters,
+    /// `obs`: the position observations used.
+    pub observations: u32,
+    /// `valid`: 1 the position is valid, otherwise 0.
+    pub valid: u8,
+    /// `active`: 1 the survey-in is in progress, otherwise 0.
+    pub active: u8,
+}
+
+impl TimSvin {
+    pub(crate) fn parse(fields: Fields<'_>) -> Self {
+        Self {
+            duration: Seconds(fields.u32(0)),
+            x: Centimeters(fields.i32(4)),
+            y: Centimeters(fields.i32(8)),
+            z: Centimeters(fields.i32(12)),
+            variance: SquareMillimeters(fields.u32(16)),
+            observations: fields.u32(20),
+            valid: fields.u8(24),
+            active: fields.u8(25),
         }
     }
 }
