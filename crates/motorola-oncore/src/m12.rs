@@ -36,6 +36,9 @@
 //!   range, a status word with a method for each of its bits, and a
 //!   code the guide gives no meaning as itself ([`Coded`]).  A receiver
 //!   fills some fields otherwise than the guide says.
+//! - **UTC.**  [`utc`] asks for `@@Bj`, the leap second status,
+//!   `@@Bo`, the UTC offset, and `@@Gj`, the leap second pending
+//!   message, and decodes each as a status message is.
 //! - **Identity.**  [`receiver_id`] asks for `@@Cj` and gives each line
 //!   of its text by label.
 //! - **Defaults.**  [`defaults`] has `@@Cf`, which sets every parameter
@@ -73,6 +76,7 @@ pub mod save;
 pub mod setting;
 pub mod status;
 pub mod time_raim;
+pub mod utc;
 
 #[cfg(test)]
 mod tests;

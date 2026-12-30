@@ -66,6 +66,8 @@ A page without a manual's name is the M12+ guide's.
 | `@@Ay` | 1PPS time offset | encode (query, set) | decode | pp. 100-101 | **no** |
 | `@@Az` | 1PPS cable delay correction | encode (query, set) | decode | pp. 102-103 | **no** |
 | `@@Bb` | Visible Satellite Status Message | length | length | p. 105 | **no**: sent unasked by a CNS Clock II, its length not checked |
+| `@@Bj` | Leap Second Status Message | encode (query) | decode | pp. 114-115 | **no** |
+| `@@Bo` | UTC Offset Output Message | encode (request) | decode | pp. 116-117 | SSR-M8F+ answers a request |
 | `@@Cf` | Set-to-Defaults | encode | decode | pp. 124-125 | an M12+: after it, `@@Gf` reads out of range |
 | `@@Cj` | Receiver ID | encode (query) | decode | pp. 128-129 | **no** |
 | `@@Gb` | Combined Time Message | encode (query, set) | decode | pp. 140-142 | **no** |
@@ -73,6 +75,7 @@ A page without a manual's name is the M12+ guide's.
 | `@@Gd` | Position Control Message | encode (query, set) | decode | pp. 146-147 | SSR-M8F+ |
 | `@@Ge` | Time RAIM Select Message | encode (query, set) | decode | pp. 148-149 | **no** |
 | `@@Gf` | Time RAIM Alarm Message | encode (query, set) | decode | pp. 150-151 | an M12+ answers 29685, out of range, after `@@Cf` |
+| `@@Gj` | Leap Second Pending Message | encode (query) | decode | pp. 152-153 | SSR-M8F+ answers the query |
 | `@@Ha` | 12 Channel Position/Status/Data Message | encode (request) | decode | pp. 157-160 | SSR-M8F+; an M12+'s position lock bit in position hold |
 | `@@Hn` | 12 Channel Time RAIM Status Message | encode (request) | decode | p. 167 | SSR-M8F+ |
 | `@@Hr` | Inverse Differential with Pseudorange Output | length | length | pp. 168, 169, 172 | length agrees with a CNS Clock II's; **undecoded** |
