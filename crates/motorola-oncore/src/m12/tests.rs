@@ -58,11 +58,20 @@ use crate::m12::status::TimeModeStatus;
 use crate::m12::time_raim;
 use crate::m12::time_raim::PulseStatus;
 use crate::m12::time_raim::TimeRaimStatus;
+use crate::m12::utc;
+use crate::m12::utc::LeapSecondChange;
+use crate::m12::utc::LeapSecondPending;
+use crate::m12::utc::LeapSecondStatus;
+use crate::m12::utc::UtcOffset;
+use crate::m12::utc::UtcOffsetOutput;
 use crate::message::AS_HOLD_POSITION;
 use crate::message::AY_PULSE_OFFSET;
 use crate::message::BB_VISIBLE_SATELLITES;
+use crate::message::BJ_LEAP_SECOND_PENDING;
+use crate::message::BO_UTC_OFFSET;
 use crate::message::CF_SET_TO_DEFAULTS;
 use crate::message::CJ_RECEIVER_ID;
+use crate::message::GJ_LEAP_SECOND_PENDING;
 use crate::units::HalfDegreesCelsius;
 use crate::units::OffsetHertz;
 use crate::values::AtmosphericCorrection;
@@ -1238,5 +1247,155 @@ fn a_combined_time_out_of_range_is_an_error() {
             field: "GMT offset sign",
             value: 1,
         })
+    );
+}
+
+/// GPS less UTC before and after the leap second of 2016-12-31, made-up
+/// values for `@@Gj` and `@@Bo`.
+const BEFORE: i8 = 17;
+const AFTER: i8 = 18;
+
+/// A fraction of the UTC offset, made up, below zero.
+const FRACTION: i32 = -3;
+
+/// The application time of 2016-12-31's leap second.
+fn leap_second_time() -> DateTime {
+    date_time(2016, 12, 31, 23, 59, 60)
+}
+
+/// An `@@Gj`'s data, field by field (p. 153).
+fn leap_second_pending_data() -> Vec<u8> {
+    let time = leap_second_time();
+    Data::default()
+        .put(&BEFORE.to_be_bytes())
+        .put(&AFTER.to_be_bytes())
+        .put(&time.year.to_be_bytes())
+        .put(&[time.month, time.day])
+        .put(&BEFORE.to_be_bytes())
+        .put(&FRACTION.to_be_bytes())
+        .put(&[time.hour, time.minute, time.second])
+        .0
+}
+
+/// The decoded messages a stream of frames gives, through a deframer of
+/// this module's response lengths.
+fn deframe_with<T>(
+    stream: &[u8],
+    decode: impl Fn(Frame<'_>) -> Result<T, DecodeError>,
+) -> Vec<Result<T, DecodeError>> {
+    let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
+    stream
+        .iter()
+        .filter_map(|&byte| deframer.push(byte).map(|event| decode(event.unwrap())))
+        .collect()
+}
+
+/// `@@Bj`'s and `@@Gj`'s queries are the guide's complete hex strings
+/// (pp. 115 and 153); `@@Bo`'s request is mode `0` or `1` (p. 117).
+#[test]
+fn the_utc_queries_are_the_guides() {
+    let mut out = [0; M12_MAX_COMMAND];
+    let length = utc::encode_leap_second_status_query(&mut out).unwrap();
+    assert_eq!(
+        out[..length],
+        [0x40, 0x40, 0x42, 0x6A, 0x00, 0x28, 0x0D, 0x0A]
+    );
+    let length = utc::encode_leap_second_pending_query(&mut out).unwrap();
+    assert_eq!(out[..length], [0x40, 0x40, 0x47, 0x6A, 0x2D, 0x0D, 0x0A]);
+    let length = utc::encode_utc_offset_request(UtcOffsetOutput::Once, &mut out).unwrap();
+    assert_eq!(
+        out[..length],
+        [0x40, 0x40, 0x42, 0x6F, 0x00, 0x2D, 0x0D, 0x0A]
+    );
+    let length = utc::encode_utc_offset_request(UtcOffsetOutput::OnUpdate, &mut out).unwrap();
+    assert_eq!(out[..length], frame(BO_UTC_OFFSET, &[1]));
+}
+
+/// Each of `@@Bj`'s codes (p. 115), and one the guide gives no meaning,
+/// kept.
+#[test]
+fn a_leap_second_status_gives_its_code() {
+    let cases = [
+        (0, Coded::Known(LeapSecondChange::None)),
+        (1, Coded::Known(LeapSecondChange::Addition)),
+        (2, Coded::Known(LeapSecondChange::Subtraction)),
+        (3, Coded::Unknown(3)),
+    ];
+    for (code, change) in cases {
+        let bj = frame(BJ_LEAP_SECOND_PENDING, &[code]);
+        assert_eq!(
+            deframe_with(&bj, LeapSecondStatus::decode),
+            [Ok(LeapSecondStatus { change })]
+        );
+    }
+}
+
+/// `@@Bo`'s offset is signed (p. 117: -128 to +127).
+#[test]
+fn a_utc_offset_is_signed() {
+    let bo = frame(BO_UTC_OFFSET, &AFTER.to_be_bytes());
+    assert_eq!(
+        deframe_with(&bo, UtcOffset::decode),
+        [Ok(UtcOffset {
+            offset: Seconds(AFTER)
+        })]
+    );
+    assert_eq!(
+        UtcOffset::decode_data(&(-AFTER).to_be_bytes()),
+        Ok(UtcOffset {
+            offset: Seconds(-AFTER)
+        })
+    );
+}
+
+/// `@@Gj` deframes and decodes field by field (p. 153), its 60th second
+/// and a fraction below zero included.
+#[test]
+fn a_leap_second_pending_decodes_field_by_field() {
+    let gj = frame(GJ_LEAP_SECOND_PENDING, &leap_second_pending_data());
+    assert_eq!(gj.len(), 21);
+    assert_eq!(
+        deframe_with(&gj, LeapSecondPending::decode),
+        [Ok(LeapSecondPending {
+            present: Seconds(BEFORE),
+            future: Seconds(AFTER),
+            application: leap_second_time(),
+            utc_offset: Seconds(BEFORE),
+            utc_offset_fraction: Nanoseconds(FRACTION),
+        })]
+    );
+}
+
+/// The UTC decoders fail on another message or length, and on nothing
+/// else: a time outside the guide's ranges is given as sent.
+#[test]
+fn a_utc_message_of_another_id_or_length_is_an_error() {
+    let mut data = leap_second_pending_data();
+    data[12] = u8::MAX;
+    let pending = LeapSecondPending::decode_data(&data).unwrap();
+    assert_eq!(pending.application.minute, u8::MAX);
+    assert_eq!(
+        LeapSecondPending::decode_data(&data[1..]),
+        Err(DecodeError::WrongLength {
+            id: GJ_LEAP_SECOND_PENDING,
+            expected: 14,
+            found: 13,
+        })
+    );
+    assert!(matches!(
+        LeapSecondStatus::decode_data(&[]),
+        Err(DecodeError::WrongLength { .. })
+    ));
+    assert!(matches!(
+        UtcOffset::decode_data(&[0, 0]),
+        Err(DecodeError::WrongLength { .. })
+    ));
+    let bj = frame(BJ_LEAP_SECOND_PENDING, &[0]);
+    assert_eq!(
+        deframe_with(&bj, UtcOffset::decode),
+        [Err(DecodeError::WrongId {
+            expected: BO_UTC_OFFSET,
+            found: BJ_LEAP_SECOND_PENDING,
+        })]
     );
 }
