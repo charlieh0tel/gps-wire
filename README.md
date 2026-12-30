@@ -313,6 +313,10 @@ Git LFS.
 `tools/ubx-crosscheck` compares `ublox-ubx`'s decoders with pyubx2's on
 random frames, run by hand; its README says how.
 
+`crates/ublox-ubx/fixtures` holds a ZED-F9T's and a LEA-M8T's recordings,
+scrubbed of what locates the antenna, which the tests replay; its README
+says what was scrubbed.
+
 ## License
 
 GPL-3.0-only; see [`LICENSE`](LICENSE).
