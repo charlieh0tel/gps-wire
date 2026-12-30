@@ -242,7 +242,7 @@ pub enum HeightType {
 }
 
 /// `@@As`'s height type for [`HeightType::Gps`] (p. 95).
-const GPS_HEIGHT: u8 = 0;
+pub(crate) const GPS_HEIGHT: u8 = 0;
 
 /// Each coordinate of `@@As`'s query, out of every one's range (M12
 /// Oncore supplement p. 25).
@@ -488,18 +488,18 @@ impl Setting for CableDelay {
 }
 
 /// `@@Gb`'s date and time, each field's least and greatest (p. 141).
-const MONTH_LEAST: u8 = 1;
-const MONTH_MOST: u8 = 12;
-const DAY_LEAST: u8 = 1;
-const DAY_MOST: u8 = 31;
-const YEAR_LEAST: u16 = 1982;
-const YEAR_MOST: u16 = 2100;
-const HOUR_MOST: u8 = 23;
-const MINUTE_MOST: u8 = 59;
-const SECOND_MOST: u8 = 59;
+pub(crate) const MONTH_LEAST: u8 = 1;
+pub(crate) const MONTH_MOST: u8 = 12;
+pub(crate) const DAY_LEAST: u8 = 1;
+pub(crate) const DAY_MOST: u8 = 31;
+pub(crate) const YEAR_LEAST: u16 = 1982;
+pub(crate) const YEAR_MOST: u16 = 2100;
+pub(crate) const HOUR_MOST: u8 = 23;
+pub(crate) const MINUTE_MOST: u8 = 59;
+pub(crate) const SECOND_MOST: u8 = 59;
 /// `@@Gb`'s GMT offset, its hours' and minutes' greatest (p. 141).
-const GMT_HOURS_MOST: u8 = 23;
-const GMT_MINUTES_MOST: u8 = 59;
+pub(crate) const GMT_HOURS_MOST: u8 = 23;
+pub(crate) const GMT_MINUTES_MOST: u8 = 59;
 
 /// `@@Gb`, the combined time: the receiver's estimate of the date, the
 /// time and the GMT offset (pp. 140 to 142).  The guide says a receiver
