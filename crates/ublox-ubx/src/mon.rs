@@ -65,7 +65,9 @@ pub enum AntennaPower {
     Unknown,
 }
 
-/// `UBX-MON-HW` (section 32.16.4, pp. 342-343), every field.
+/// `UBX-MON-HW` (section 32.16.4, pp. 342-343; TIM 2.25 section 3.13.3,
+/// pp. 98-99), every field.  TIM 2.25 gives it as deprecated, for
+/// `UBX-MON-HW3` and [`MonRf`] (p. 98).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MonHw {
     /// `pinSel`: the pins selected.
@@ -91,7 +93,8 @@ pub struct MonHw {
     /// `flags` bit 1, `safeBoot`: in safe boot mode.
     pub safe_boot: bool,
     /// `flags` bits 2 and 3, `jammingState`: 0 unknown or disabled, 1
-    /// no jamming, 2 a warning, 3 critical.
+    /// no jamming, 2 a warning, 3 critical.  Always 0 in a protocol
+    /// version with `UBX-SEC-SIG` version 2 (TIM 2.25 p. 99).
     pub jamming_state: u8,
     /// `flags` bit 4, `xtalAbsent`: the RTC crystal is absent.
     pub crystal_absent: bool,
@@ -100,7 +103,9 @@ pub struct MonHw {
     /// `VP`: each virtual pin's physical pin.
     pub virtual_pins: [u8; VIRTUAL_PINS],
     /// `cwSuppression`: the CW interference suppression level, 0 no
-    /// CW jamming to 255 strong.
+    /// CW jamming to 255 strong.  TIM 2.20's interface description
+    /// (section 3.14.3, p. 126) names it `jamInd`, a CW jamming
+    /// indicator, of the same range.
     pub cw_suppression: u8,
     /// `pinIrq`: the pins with an interrupt.
     pub pin_irq: u32,
@@ -168,11 +173,12 @@ fn string(field: &[u8]) -> &[u8] {
         .map_or(field, |end| &field[..end])
 }
 
-/// `UBX-MON-VER` (section 32.16.13.2, pp. 354-356): the receiver's
-/// software and hardware versions and its extension strings, each a
-/// NUL-terminated string of `CH`, given as sent and without its NUL.
-/// It is the answer to a poll of no payload, which
-/// [`poll`](crate::frame::poll) encodes (section 32.16.13.1, p. 354).
+/// `UBX-MON-VER` (section 32.16.13.2, pp. 354-356; TIM 2.25 section
+/// 3.13.15.2, p. 107): the receiver's software and hardware versions
+/// and its extension strings, each a NUL-terminated string of `CH`,
+/// given as sent and without its NUL.  It is the answer to a poll of
+/// no payload, which [`poll`](crate::frame::poll) encodes (section
+/// 32.16.13.1, p. 354; TIM 2.25 section 3.13.15.1, p. 107).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MonVer<'a> {
     /// `swVersion`.

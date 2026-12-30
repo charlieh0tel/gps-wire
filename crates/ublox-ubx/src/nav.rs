@@ -129,7 +129,11 @@ pub struct PvtDate {
     pub time_confirmed: bool,
 }
 
-/// `UBX-NAV-PVT` (section 32.17.17, pp. 375-378), every field.
+/// `UBX-NAV-PVT` (section 32.17.17, pp. 375-378; TIM 2.25 section
+/// 3.14.9, pp. 114-117), every field the M8 document gives.  TIM 2.25
+/// adds `flags3` bit 13, `authTime`, and bit 14, `nmaFixStatus` (p.
+/// 116), which neither the M8 document nor TIM 2.20's (section 3.15.11,
+/// p. 143) gives, and which are not decoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavPvt {
     /// `iTOW`: the epoch.
@@ -147,7 +151,8 @@ pub struct NavPvt {
     /// `flags` bit 5, `headVehValid`.
     pub vehicle_heading_valid: bool,
     /// `flags` bits 2 to 4, `psmState`: the power save mode's state,
-    /// which the graphic gives and the table does not describe.
+    /// which the M8 document's graphic gives and its table does not
+    /// describe.  TIM 2.25's table gives it, 0 to 5 (p. 115).
     pub power_save: u8,
     /// `flags` bits 6 and 7, `carrSoln`: 0 none, 1 carrier phase
     /// with floating ambiguities, 2 with fixed ones.
@@ -261,7 +266,8 @@ const TIMEGPS_TIME_OF_WEEK_VALID: u32 = 0;
 const TIMEGPS_WEEK_VALID: u32 = 1;
 const TIMEGPS_LEAP_VALID: u32 = 2;
 
-/// `UBX-NAV-TIMEGPS` (section 32.17.30, pp. 397-398), every field.
+/// `UBX-NAV-TIMEGPS` (section 32.17.30, pp. 397-398; TIM 2.25 section
+/// 3.14.16, pp. 124-125), every field.
 ///
 /// Bench observation of a NEO-M8T at one epoch a second: `fTOW` lay
 /// between -464 and +294 us, negative in about three epochs of five.
@@ -345,8 +351,10 @@ pub struct LeapNotice {
     /// come.
     pub until: Seconds<i32>,
     /// `dateOfLsGpsWn`: the week of the day it ends.  Whether this is
-    /// the week in full or the eight bits a satellite sends, the
-    /// document does not say.
+    /// the week in full or the eight bits a satellite sends, the M8
+    /// document does not say.  TIM 2.25 (p. 125) says an upcoming
+    /// event's week is resolved, and a past one's may be wrong once
+    /// more than 256 weeks have passed.
     pub week: u16,
     /// `dateOfLsGpsDn`: that day, 1 for Sunday to 7 for Saturday.
     pub day: u16,
@@ -360,7 +368,8 @@ impl LeapNotice {
     }
 }
 
-/// `UBX-NAV-TIMELS` (section 32.17.31, pp. 398-400), every field.
+/// `UBX-NAV-TIMELS` (section 32.17.31, pp. 398-400; TIM 2.25 section
+/// 3.14.17, pp. 125-126), every field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavTimeLs {
     /// `iTOW`: the epoch.
@@ -439,7 +448,8 @@ impl NavTimeLs {
     }
 }
 
-/// `UBX-NAV-DOP` (section 32.17.6, pp. 361-362), every field.
+/// `UBX-NAV-DOP` (section 32.17.6, pp. 361-362; TIM 2.25 section 3.14.3,
+/// p. 109), every field.
 ///
 /// Bench observation of a NEO-M8T of timing firmware 1.10: while it
 /// holds a fixed position it sends `pDOP`, `hDOP` and `vDOP` as 9999,
@@ -480,7 +490,8 @@ impl NavDop {
     }
 }
 
-/// `UBX-NAV-POSECEF` (section 32.17.15, p. 374), every field.
+/// `UBX-NAV-POSECEF` (section 32.17.15, p. 374; TIM 2.25 section
+/// 3.14.7, p. 113), every field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavPosEcef {
     /// `iTOW`: the epoch.
@@ -507,8 +518,9 @@ impl NavPosEcef {
     }
 }
 
-/// `UBX-NAV-VELECEF` (section 32.17.33, p. 401), every field: the velocity in
-/// Earth-centered coordinates.
+/// `UBX-NAV-VELECEF` (section 32.17.33, p. 401; TIM 2.25 section
+/// 3.14.22, p. 130), every field: the velocity in Earth-centered
+/// coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavVelEcef {
     /// `iTOW`: the epoch.
@@ -535,8 +547,8 @@ impl NavVelEcef {
     }
 }
 
-/// `UBX-NAV-CLOCK` (section 32.17.3, p. 359), every field: the receiver's
-/// clock solution.
+/// `UBX-NAV-CLOCK` (section 32.17.3, p. 359; TIM 2.25 section 3.14.1,
+/// p. 108), every field: the receiver's clock solution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavClock {
     /// `iTOW`: the epoch.
@@ -563,8 +575,8 @@ impl NavClock {
     }
 }
 
-/// `UBX-NAV-EOE` (section 32.17.8, p. 363): the epoch's navigation
-/// messages have all been sent.
+/// `UBX-NAV-EOE` (section 32.17.8, p. 363; TIM 2.25 section 3.14.4, pp.
+/// 109-110): the epoch's navigation messages have all been sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavEoe {
     /// `iTOW`: the epoch.
@@ -642,7 +654,8 @@ impl OrbitSource {
     }
 }
 
-/// `UBX-NAV-SAT`'s header (pp. 381-382), before its satellites.
+/// `UBX-NAV-SAT`'s header (pp. 381-382; TIM 2.25 p. 117), before its
+/// satellites.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavSatHeader {
     /// `iTOW`: the epoch.
@@ -664,7 +677,8 @@ impl NavSatHeader {
     }
 }
 
-/// One satellite's block of `UBX-NAV-SAT` (pp. 381-383), every field.
+/// One satellite's block of `UBX-NAV-SAT` (pp. 381-383; TIM 2.25 pp.
+/// 117-118), every field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SatelliteInfo {
     /// `gnssId`: which system's it is,
@@ -756,7 +770,8 @@ impl SatelliteInfo {
     }
 }
 
-/// `UBX-NAV-SAT` (section 32.17.20, pp. 381-383), whole.
+/// `UBX-NAV-SAT` (section 32.17.20, pp. 381-383; TIM 2.25 section
+/// 3.14.10, pp. 117-118), whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NavSat<'a> {
     /// Its header.

@@ -4,8 +4,9 @@
 use crate::fields::Fields;
 use crate::frame::MessageId;
 
-/// `UBX-ACK-ACK` (section 32.8.1, p. 179) or `UBX-ACK-NAK` (section
-/// 32.8.2, p. 179): the message acknowledged or refused.
+/// `UBX-ACK-ACK` (section 32.8.1, p. 179; TIM 2.25 section 3.9.1,
+/// pp. 59-60) or `UBX-ACK-NAK` (section 32.8.2, p. 179; TIM 2.25
+/// section 3.9.2, p. 60): the message acknowledged or refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ack {
     /// `clsID` and `msgID`.

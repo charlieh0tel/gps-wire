@@ -15,10 +15,12 @@ pub const INI_POS_LLH_LENGTH: usize = 20;
 const INI_POS_LLH_TYPE: u8 = 0x01;
 const INI_POS_LLH_VERSION: u8 = 0x00;
 
-/// `UBX-MGA-INI-POS_LLH` (section 32.15.9.2, p. 329): an initial
-/// position, in WGS84 coordinates.  The receiver acknowledges it only
-/// as `CFG-NAVX5`'s `ackAiding` says, and then with `UBX-MGA-ACK`
-/// (section 32.15.1, p. 307), not `UBX-ACK-ACK`.
+/// `UBX-MGA-INI-POS_LLH` (section 32.15.9.2, p. 329; TIM 2.25 section
+/// 3.12.6.2, pp. 90-91): an initial position, in WGS84 coordinates.
+/// The receiver acknowledges it only as `CFG-NAVX5`'s `ackAiding` says,
+/// an F9 as the item `CFG-NAVSPG-ACKAIDING` does (TIM 2.25 section
+/// 3.12.1, p. 77), and then with `UBX-MGA-ACK` (section 32.15.1, p.
+/// 307), not `UBX-ACK-ACK`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MgaIniPosLlh {
     /// `lat`.

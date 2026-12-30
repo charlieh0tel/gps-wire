@@ -23,8 +23,8 @@ and UBX messages are encoded and decoded from the host's side only.
 ## Receivers
 
 The Motorola Oncore family, the u-blox 8 and M8 receivers, and the
-u-blox F9 TIM receivers' configuration interface, as far as the messages
-below go.  Each part was checked against:
+u-blox F9 TIM receivers, as far as the messages below go.  Each part
+was checked against:
 
 - **Framing**: the M12+ guide's frame and checksum (pp. 30-34).  Where
   the guide says only that a bad frame is discarded, the deframer picks
@@ -36,11 +36,11 @@ below go.  Each part was checked against:
   Synergy SSR-M8F+ in a CNS Clock II and of a Motorola M12+ timing
   receiver where its documentation says so.
 - **UBX**: the u-blox 8 / M8 protocol specification, the F9 TIM 2.25
-  and 2.20 interface descriptions for `CFG-VALSET` and `CFG-VALGET`,
-  and bench observations of a NEO-M8T and a ZED-F9T-20B where its
-  documentation says so.  The
-  specification says only what a frame is; where the deframer picks the
-  stream up again is this crate's own, given in its documentation.
+  interface description for every message it gives, the TIM 2.20 one
+  where it differs, and bench observations of a NEO-M8T and a
+  ZED-F9T-20B where its documentation says so.  The specification says
+  only what a frame is; where the deframer picks the stream up again is
+  this crate's own, given in its documentation.
 - **The GPS subframes**: IS-GPS-200N.
 
 Each protocol covers only the messages listed here.
@@ -145,47 +145,51 @@ a direction no SmartClock image uses.
 
 ### UBX (`ublox_ubx::message`)
 
-Sections and pages are UBX-13003221's, but those marked TIM 2.25: the
-F9 TIM 2.25 interface description's, the same in TIM 2.20's.  `frame::poll` encodes an empty
-poll of any message; "poll" below is one with a parameter.  The answers
+Sections and pages are UBX-13003221's, but those marked TIM 2.25 or
+TIM 2.20: the F9 interface descriptions'.  A message TIM 2.25 gives is
+the same in TIM 2.20 but where its type's documentation says otherwise.
+For a configuration message TIM 2.25 does not give, it has
+`CFG-VALSET`'s items, and maps to them the fields of each but `CFG-RXM`
+and `CFG-TMODE2` (section 5.10, pp. 242-246).  `frame::poll` encodes an
+empty poll of any message; "poll" below is one with a parameter.  The answers
 to the polls of `CFG-TMODE2` and `CFG-TP5` are decoded, and no other
 configuration message's.  A message not listed is framed, if it fits the
 deframer's buffer, and not decoded.
 
 | Message | What it holds | Command | Response | Manual | On a receiver |
 | --- | --- | --- | --- | --- | --- |
-| `ACK-ACK` | Message acknowledged | - | decode | 32.8.1, p. 179 | **no** |
-| `ACK-NAK` | Message not acknowledged | - | decode | 32.8.2, p. 179 | **no** |
-| `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192 | **no** |
-| `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195 | **no** |
-| `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195 | **no** |
-| `CFG-GNSS` | GNSS system configuration | encode | - | 32.10.13, pp. 207-209 | **no** |
-| `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216 | **no** |
-| `CFG-NAV5` | Navigation engine settings | encode | - | 32.10.19, pp. 216-219 | **no** |
-| `CFG-NAVX5` | Navigation engine expert settings, version 2 | encode | - | 32.10.20.2, pp. 221-223 | **no** |
-| `CFG-PRT` | Port configuration, for a UART | encode (poll, set) | - | 32.10.25, pp. 243-246 | **no** |
-| `CFG-RATE` | Navigation and measurement rates | encode | - | 32.10.27, pp. 254-255 | **no** |
-| `CFG-RXM` | Receiver manager power mode | encode | - | 32.10.30.2, p. 258 | **no** |
-| `CFG-TMODE2` | Time mode settings | encode | decode | 32.10.36, pp. 266-267 | **no** |
-| `CFG-TP5` | Time pulse parameters, version 1 | encode (poll, set) | decode | 32.10.38, pp. 270-274 | **no** |
+| `ACK-ACK` | Message acknowledged | - | decode | 32.8.1, p. 179; TIM 2.25 3.9.1, pp. 59-60 | **no** |
+| `ACK-NAK` | Message not acknowledged | - | decode | 32.8.2, p. 179; TIM 2.25 3.9.2, p. 60 | **no** |
+| `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192; TIM 2.20 3.10.1, p. 62; not in TIM 2.25 | **no** |
+| `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195; TIM 2.25 3.10.1, pp. 60-61 | **no** |
+| `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25 | **no** |
+| `CFG-GNSS` | GNSS system configuration | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
+| `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216; TIM 2.25 3.10.2, pp. 61-62 | **no** |
+| `CFG-NAV5` | Navigation engine settings | encode | - | 32.10.19, pp. 216-219; TIM 2.20 3.10.10, pp. 71-73; not in TIM 2.25 | **no** |
+| `CFG-NAVX5` | Navigation engine expert settings, version 2 | encode | - | 32.10.20.2, pp. 221-223; TIM 2.20 3.10.11, pp. 73-74; not in TIM 2.25 | **no** |
+| `CFG-PRT` | Port configuration, for a UART | encode (poll, set) | - | 32.10.25, pp. 243-246; TIM 2.25 3.10.4, pp. 63-65 | **no** |
+| `CFG-RATE` | Navigation and measurement rates | encode | - | 32.10.27, pp. 254-255; TIM 2.20 3.10.16, pp. 83-84; not in TIM 2.25 | **no** |
+| `CFG-RXM` | Receiver manager power mode | encode | - | 32.10.30.2, p. 258; in neither TIM 2.25 nor TIM 2.20 | **no** |
+| `CFG-TMODE2` | Time mode settings | encode | decode | 32.10.36, pp. 266-267; TIM 2.20 3.10.20, pp. 87-88; not in TIM 2.25 | **no** |
+| `CFG-TP5` | Time pulse parameters, version 1 | encode (poll, set) | decode | 32.10.38, pp. 270-274; TIM 2.20 3.10.21, pp. 88-89, no poll; not in TIM 2.25 | **no** |
 | `CFG-VALGET` | Configuration items, read (F9) | encode (poll) | decode | TIM 2.25 3.10.7, pp. 72-73 | ZED-F9T-20B: its answer before its ACK |
 | `CFG-VALSET` | Configuration items, set (F9), both versions; keys of signals, message rates, rates and outputs named | encode | - | TIM 2.25 3.10.8, pp. 73-75 | ZED-F9T-20B: acknowledged, RAM layer, no transaction |
-| `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329 | **no** |
-| `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343 | **no** |
+| `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329; TIM 2.25 3.12.6.2, pp. 90-91 | **no** |
+| `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343; TIM 2.25 3.13.3, pp. 98-99 | **no** |
 | `MON-RF` | RF information, each band's block (F9) | - | decode | TIM 2.25 3.13.9, pp. 103-104 | **no** |
-| `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356 | **no** |
-| `NAV-CLOCK` | Clock solution | - | decode | 32.17.3, p. 359 | **no** |
-| `NAV-DOP` | Dilution of precision | - | decode | 32.17.6, pp. 361-362 | NEO-M8T: its values in position hold |
-| `NAV-EOE` | End of epoch | - | decode | 32.17.8, p. 363 | **no** |
-| `NAV-POSECEF` | Position solution in ECEF | - | decode | 32.17.15, p. 374 | **no** |
-| `NAV-PVT` | Position, velocity and time solution | - | decode | 32.17.17, pp. 375-378 | **no** |
-| `NAV-SAT` | Satellite information | - | decode, whole or streamed | 32.17.20, pp. 381-383 | **no** |
-| `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398 | NEO-M8T: the range of `fTOW` |
-| `NAV-TIMELS` | Leap second event information | - | decode | 32.17.31, pp. 398-400 | **no** |
-| `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401 | **no** |
+| `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356; TIM 2.25 3.13.15, p. 107 | **no** |
+| `NAV-CLOCK` | Clock solution | - | decode | 32.17.3, p. 359; TIM 2.25 3.14.1, p. 108 | **no** |
+| `NAV-DOP` | Dilution of precision | - | decode | 32.17.6, pp. 361-362; TIM 2.25 3.14.3, p. 109 | NEO-M8T: its values in position hold |
+| `NAV-EOE` | End of epoch | - | decode | 32.17.8, p. 363; TIM 2.25 3.14.4, pp. 109-110 | **no** |
+| `NAV-POSECEF` | Position solution in ECEF | - | decode | 32.17.15, p. 374; TIM 2.25 3.14.7, p. 113 | **no** |
+| `NAV-PVT` | Position, velocity and time solution | - | decode | 32.17.17, pp. 375-378; TIM 2.25 3.14.9, pp. 114-117, two `flags3` bits more, not decoded | **no** |
+| `NAV-SAT` | Satellite information | - | decode, whole or streamed | 32.17.20, pp. 381-383; TIM 2.25 3.14.10, pp. 117-118 | **no** |
+| `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398; TIM 2.25 3.14.16, pp. 124-125 | NEO-M8T: the range of `fTOW` |
+| `NAV-TIMELS` | Leap second event information | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
+| `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401; TIM 2.25 3.14.22, p. 130 | **no** |
 | `RXM-RAWX` | Multi-GNSS raw measurements, both versions | - | decode, whole or streamed | 32.18.4, pp. 409-414 | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
-| `RXM-SFRBX` | Broadcast navigation data subframe | - | decode | 32.18.7, pp. 419-420 | **no** |
-| `TIM-TP` | Time pulse time data | - | decode | 32.20.8, pp. 432-433 | **no** |
+| `RXM-SFRBX` | Broadcast navigation data subframe | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |
+| `TIM-TP` | Time pulse time data | - | decode | 32.20.8, pp. 432-433; TIM 2.25 3.18.3, pp. 167-169 | **no** |
 
 ### GPS subframes (`ublox_ubx::subframe`)
 
@@ -276,11 +280,12 @@ In `cns/`, `u-blox/` and `gps.gov/`:
   revision R28.
 - `u-blox-F9-TIM-2.25_InterfaceDescription_UBXDOC-963802114-13231.pdf`:
   *u-blox F9 TIM 2.25 Interface description*, revision R01 (TIM 2.25):
-  the signal identifiers, `CFG-VALSET`, `CFG-VALGET` and the
-  configuration items.
+  the signal identifiers, the configuration items, and every UBX
+  message it gives.
 - `u-blox-F9-TIM-2.20_InterfaceDescription_UBX-21048598.pdf`: *u-blox F9
   TIM 2.20 Interface Description*, revision R01 (TIM 2.20): the same
-  messages, checked against it.
+  messages, checked against it, and the configuration messages TIM
+  2.25 does not give.
 - `IS-GPS-200N.pdf`: the GPS interface specification: the subframes
   alone.
 

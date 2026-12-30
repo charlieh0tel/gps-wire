@@ -119,6 +119,10 @@
 //!
 //! - UBX-13003221: u-blox 8 / u-blox M8 receiver description including
 //!   protocol specification, revision R28.
+//! - TIM 2.25: u-blox F9 TIM 2.25 interface description,
+//!   UBXDOC-963802114-13231, revision R01.
+//! - TIM 2.20: u-blox F9 TIM 2.20 interface description, UBX-21048598,
+//!   revision R01, cited where it differs from TIM 2.25.
 //! - IS-GPS-200N: the GPS interface specification.
 
 #![no_std]
