@@ -85,8 +85,11 @@ impl ConfigKey {
 
 /// The configuration keys named here, from the TIM 2.25 interface
 /// description's configuration reference (section 5.9), each with its
-/// type; the same IDs are in TIM 2.20's.  Any other key is a
-/// [`ConfigKey`] of its ID.
+/// type; the same IDs and types are in TIM 2.20's, but for
+/// [`TP_MSG_ALWAYS`](Self::TP_MSG_ALWAYS), which it does not give.  TIM
+/// 2.20 gives `CFG-TMODE` in section 5.9.26 (pp. 249-250) and `CFG-TP`
+/// in 5.9.27 (pp. 250-252).  Any other key is a [`ConfigKey`] of its
+/// ID.
 impl ConfigKey {
     /// `CFG-SIGNAL-GPS_ENA`, `L` (p. 232): GPS enabled.
     pub const SIGNAL_GPS_ENA: Self = Self(0x1031_001f);
@@ -159,6 +162,144 @@ impl ConfigKey {
     pub const USBOUTPROT_UBX: Self = Self(0x1078_0001);
     /// `CFG-USBOUTPROT-NMEA`, `L` (p. 242): NMEA output on USB.
     pub const USBOUTPROT_NMEA: Self = Self(0x1078_0002);
+    /// `CFG-TMODE-MODE`, `E1` (p. 233): the receiver mode: 0 disabled, 1
+    /// survey-in, 2 fixed.
+    pub const TMODE_MODE: Self = Self(0x2003_0001);
+    /// `CFG-TMODE-POS_TYPE`, `E1` (p. 233): whether the fixed position is
+    /// given as ECEF, 0, or latitude, longitude and height, 1.
+    pub const TMODE_POS_TYPE: Self = Self(0x2003_0002);
+    /// `CFG-TMODE-ECEF_X`, `I4` (p. 233): the fixed position's ECEF X, in cm.
+    pub const TMODE_ECEF_X: Self = Self(0x4003_0003);
+    /// `CFG-TMODE-ECEF_Y`, `I4` (p. 233): the fixed position's ECEF Y, in cm.
+    pub const TMODE_ECEF_Y: Self = Self(0x4003_0004);
+    /// `CFG-TMODE-ECEF_Z`, `I4` (p. 234): the fixed position's ECEF Z, in cm.
+    pub const TMODE_ECEF_Z: Self = Self(0x4003_0005);
+    /// `CFG-TMODE-ECEF_X_HP`, `I1` (p. 234): what to add to the ECEF X, in 0.1
+    /// mm, -99 to 99.
+    pub const TMODE_ECEF_X_HP: Self = Self(0x2003_0006);
+    /// `CFG-TMODE-ECEF_Y_HP`, `I1` (p. 234): what to add to the ECEF Y, in 0.1
+    /// mm, -99 to 99.
+    pub const TMODE_ECEF_Y_HP: Self = Self(0x2003_0007);
+    /// `CFG-TMODE-ECEF_Z_HP`, `I1` (p. 234): what to add to the ECEF Z, in 0.1
+    /// mm, -99 to 99.
+    pub const TMODE_ECEF_Z_HP: Self = Self(0x2003_0008);
+    /// `CFG-TMODE-LAT`, `I4` (p. 234): the fixed position's latitude, in 1e-7
+    /// degree.
+    pub const TMODE_LAT: Self = Self(0x4003_0009);
+    /// `CFG-TMODE-LON`, `I4` (p. 234): the fixed position's longitude, in 1e-7
+    /// degree.
+    pub const TMODE_LON: Self = Self(0x4003_000a);
+    /// `CFG-TMODE-HEIGHT`, `I4` (p. 234): the fixed position's height, in cm.
+    pub const TMODE_HEIGHT: Self = Self(0x4003_000b);
+    /// `CFG-TMODE-LAT_HP`, `I1` (p. 234): what to add to the latitude, in 1e-9
+    /// degree, -99 to 99.
+    pub const TMODE_LAT_HP: Self = Self(0x2003_000c);
+    /// `CFG-TMODE-LON_HP`, `I1` (p. 234): what to add to the longitude, in
+    /// 1e-9 degree, -99 to 99.
+    pub const TMODE_LON_HP: Self = Self(0x2003_000d);
+    /// `CFG-TMODE-HEIGHT_HP`, `I1` (p. 234): what to add to the height, in 0.1
+    /// mm, -99 to 99.
+    pub const TMODE_HEIGHT_HP: Self = Self(0x2003_000e);
+    /// `CFG-TMODE-FIXED_POS_ACC`, `U4` (p. 234): the fixed position's 3D
+    /// accuracy, in 0.1 mm.
+    pub const TMODE_FIXED_POS_ACC: Self = Self(0x4003_000f);
+    /// `CFG-TMODE-SVIN_MIN_DUR`, `U4` (p. 234): the survey-in's shortest
+    /// duration, in s.
+    pub const TMODE_SVIN_MIN_DUR: Self = Self(0x4003_0010);
+    /// `CFG-TMODE-SVIN_ACC_LIMIT`, `U4` (p. 234): the survey-in's position
+    /// accuracy limit, in 0.1 mm.
+    pub const TMODE_SVIN_ACC_LIMIT: Self = Self(0x4003_0011);
+    /// `CFG-TP-PULSE_DEF`, `E1` (p. 235): whether a pulse's period keys are
+    /// its period, 0, or its frequency, 1.
+    pub const TP_PULSE_DEF: Self = Self(0x2005_0023);
+    /// `CFG-TP-PULSE_LENGTH_DEF`, `E1` (p. 235): whether a pulse's length keys
+    /// are its duty cycle, 0, or its length, 1.
+    pub const TP_PULSE_LENGTH_DEF: Self = Self(0x2005_0030);
+    /// `CFG-TP-ANT_CABLEDELAY`, `I2` (p. 235): the antenna cable delay, in ns.
+    pub const TP_ANT_CABLEDELAY: Self = Self(0x3005_0001);
+    /// `CFG-TP-PERIOD_TP1`, `U4` (p. 235): TP1's period, in us.
+    pub const TP_PERIOD_TP1: Self = Self(0x4005_0002);
+    /// `CFG-TP-PERIOD_LOCK_TP1`, `U4` (p. 235): TP1's period when locked to
+    /// GNSS time, in us.
+    pub const TP_PERIOD_LOCK_TP1: Self = Self(0x4005_0003);
+    /// `CFG-TP-FREQ_TP1`, `U4` (p. 235): TP1's frequency, in Hz.
+    pub const TP_FREQ_TP1: Self = Self(0x4005_0024);
+    /// `CFG-TP-FREQ_LOCK_TP1`, `U4` (p. 235): TP1's frequency when locked to
+    /// GNSS time, in Hz.
+    pub const TP_FREQ_LOCK_TP1: Self = Self(0x4005_0025);
+    /// `CFG-TP-LEN_TP1`, `U4` (p. 235): TP1's length, in us.
+    pub const TP_LEN_TP1: Self = Self(0x4005_0004);
+    /// `CFG-TP-LEN_LOCK_TP1`, `U4` (p. 235): TP1's length when locked to GNSS
+    /// time, in us.
+    pub const TP_LEN_LOCK_TP1: Self = Self(0x4005_0005);
+    /// `CFG-TP-DUTY_TP1`, `R8` (p. 235): TP1's duty cycle, in %.
+    pub const TP_DUTY_TP1: Self = Self(0x5005_002a);
+    /// `CFG-TP-DUTY_LOCK_TP1`, `R8` (p. 235): TP1's duty cycle when locked to
+    /// GNSS time, in %.
+    pub const TP_DUTY_LOCK_TP1: Self = Self(0x5005_002b);
+    /// `CFG-TP-USER_DELAY_TP1`, `I4` (p. 235): TP1's user delay, in ns.
+    pub const TP_USER_DELAY_TP1: Self = Self(0x4005_0006);
+    /// `CFG-TP-TP1_ENA`, `L` (p. 235): TP1 enabled.
+    pub const TP_TP1_ENA: Self = Self(0x1005_0007);
+    /// `CFG-TP-SYNC_GNSS_TP1`, `L` (p. 235): TP1 synchronized to GNSS time,
+    /// not the local clock.
+    pub const TP_SYNC_GNSS_TP1: Self = Self(0x1005_0008);
+    /// `CFG-TP-USE_LOCKED_TP1`, `L` (p. 235): TP1's locked settings used once
+    /// GNSS time is valid.
+    pub const TP_USE_LOCKED_TP1: Self = Self(0x1005_0009);
+    /// `CFG-TP-ALIGN_TO_TOW_TP1`, `L` (p. 235): TP1 aligned to the top of a
+    /// second.
+    pub const TP_ALIGN_TO_TOW_TP1: Self = Self(0x1005_000a);
+    /// `CFG-TP-POL_TP1`, `L` (p. 236): TP1's polarity: 0 a falling edge at the
+    /// top of a second, 1 a rising one.
+    pub const TP_POL_TP1: Self = Self(0x1005_000b);
+    /// `CFG-TP-TIMEGRID_TP1`, `E1` (p. 236): TP1's time grid.
+    pub const TP_TIMEGRID_TP1: Self = Self(0x2005_000c);
+    /// `CFG-TP-PERIOD_TP2`, `U4` (p. 236): TP2's period, in us.
+    pub const TP_PERIOD_TP2: Self = Self(0x4005_000d);
+    /// `CFG-TP-PERIOD_LOCK_TP2`, `U4` (p. 236): TP2's period when locked to
+    /// GNSS time, in us.
+    pub const TP_PERIOD_LOCK_TP2: Self = Self(0x4005_000e);
+    /// `CFG-TP-FREQ_TP2`, `U4` (p. 236): TP2's frequency, in Hz.
+    pub const TP_FREQ_TP2: Self = Self(0x4005_0026);
+    /// `CFG-TP-FREQ_LOCK_TP2`, `U4` (p. 236): TP2's frequency when locked to
+    /// GNSS time, in Hz.
+    pub const TP_FREQ_LOCK_TP2: Self = Self(0x4005_0027);
+    /// `CFG-TP-LEN_TP2`, `U4` (p. 236): TP2's length, in us.
+    pub const TP_LEN_TP2: Self = Self(0x4005_000f);
+    /// `CFG-TP-LEN_LOCK_TP2`, `U4` (p. 236): TP2's length when locked to GNSS
+    /// time, in us.
+    pub const TP_LEN_LOCK_TP2: Self = Self(0x4005_0010);
+    /// `CFG-TP-DUTY_TP2`, `R8` (p. 236): TP2's duty cycle, in %.
+    pub const TP_DUTY_TP2: Self = Self(0x5005_002c);
+    /// `CFG-TP-DUTY_LOCK_TP2`, `R8` (p. 236): TP2's duty cycle when locked to
+    /// GNSS time, in %.
+    pub const TP_DUTY_LOCK_TP2: Self = Self(0x5005_002d);
+    /// `CFG-TP-USER_DELAY_TP2`, `I4` (p. 236): TP2's user delay, in ns.
+    pub const TP_USER_DELAY_TP2: Self = Self(0x4005_0011);
+    /// `CFG-TP-TP2_ENA`, `L` (p. 236): TP2 enabled.
+    pub const TP_TP2_ENA: Self = Self(0x1005_0012);
+    /// `CFG-TP-SYNC_GNSS_TP2`, `L` (p. 236): TP2 synchronized to GNSS time,
+    /// not the local clock.
+    pub const TP_SYNC_GNSS_TP2: Self = Self(0x1005_0013);
+    /// `CFG-TP-USE_LOCKED_TP2`, `L` (p. 236): TP2's locked settings used once
+    /// GNSS time is valid.
+    pub const TP_USE_LOCKED_TP2: Self = Self(0x1005_0014);
+    /// `CFG-TP-ALIGN_TO_TOW_TP2`, `L` (p. 236): TP2 aligned to the top of a
+    /// second.
+    pub const TP_ALIGN_TO_TOW_TP2: Self = Self(0x1005_0015);
+    /// `CFG-TP-POL_TP2`, `L` (p. 236): TP2's polarity: 0 a falling edge at the
+    /// top of a second, 1 a rising one.
+    pub const TP_POL_TP2: Self = Self(0x1005_0016);
+    /// `CFG-TP-TIMEGRID_TP2`, `E1` (p. 237): TP2's time grid.
+    pub const TP_TIMEGRID_TP2: Self = Self(0x2005_0017);
+    /// `CFG-TP-DRSTR_TP1`, `E1` (p. 237): TP1's drive strength.
+    pub const TP_DRSTR_TP1: Self = Self(0x2005_0035);
+    /// `CFG-TP-DRSTR_TP2`, `E1` (p. 237): TP2's drive strength.
+    pub const TP_DRSTR_TP2: Self = Self(0x2005_0036);
+    /// `CFG-TP-MSG_ALWAYS`, `L` (p. 237): `UBX-TIM-TP` sent for every pulse,
+    /// not only one locked to GNSS; TIM 2.20 does not give it.
+    pub const TP_MSG_ALWAYS: Self = Self(0x1005_0037);
 }
 
 /// A configuration item (sections 5.2 and 5.5, pp. 181-183): a key and
