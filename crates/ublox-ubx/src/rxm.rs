@@ -64,7 +64,9 @@ pub const fn rxm_rawx_length(measurements: usize) -> usize {
 /// `UBX-RXM-RAWX`'s header (section 32.18.4), before its measurements.
 /// The document gives two versions: the first (32.18.4.1, pp. 409-411)
 /// with bytes 13 to 15 reserved, the second (32.18.4.2, pp. 412-414)
-/// with byte 13 its version, 1.  Either is taken.
+/// with byte 13 its version, 1.  Either is taken.  TIM 2.25 (section
+/// 3.16.4.1, pp. 154-155) gives the second alone, the same field for
+/// field.
 ///
 /// Bench observation of a ZED-F9T-20B of timing firmware 2.25, in two
 /// runs: after a `CFG-SIGNAL` change set by `CFG-VALSET`, it sent 9 to
@@ -188,7 +190,8 @@ impl Measurement {
     }
 }
 
-/// `UBX-RXM-RAWX` (section 32.18.4, pp. 409-414), whole.
+/// `UBX-RXM-RAWX` (section 32.18.4, pp. 409-414; TIM 2.25 section
+/// 3.16.4.1, pp. 154-155), whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RxmRawx<'a> {
     /// Its header.
