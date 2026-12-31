@@ -22,9 +22,9 @@ and UBX messages are encoded and decoded from the host's side only.
 
 ## Receivers
 
-The Motorola Oncore family, the u-blox 8 and M8 receivers, and the
-u-blox F9 TIM receivers, as far as the messages below go.  Each part
-was checked against:
+The Motorola Oncore family, the u-blox 8 and M8 receivers, the u-blox
+F9 TIM receivers, and the NEO-F10T where the code cites its manuals, as
+far as the messages below go.  Each part was checked against:
 
 - **Framing**: the M12+ guide's frame and checksum (pp. 30-34).  Where
   the guide says only that a bad frame is discarded, the deframer picks
@@ -37,11 +37,14 @@ was checked against:
   receiver where its documentation says so.
 - **UBX**: the u-blox 8 / M8 protocol specification, the F9 TIM 2.25
   interface description for every message it gives, the TIM 2.20 one
-  where it differs, and bench observations of a NEO-M8T and a
-  ZED-F9T-20B where its documentation says so.  The specification says
-  only what a frame is; where the deframer picks the stream up again is
-  this crate's own, given in its documentation.
-- **The GPS subframes, and `gps-types`' weeks and days of the week**: IS-GPS-200N.
+  where it differs, the F10 TIM 3.02 and X20 HPG 2.12 ones and the
+  ZED-F9T and NEO-F10T integration manuals where the code cites them,
+  and bench observations of a NEO-M8T and a ZED-F9T-20B where its
+  documentation says so.  The specification says only what a frame
+  is; where the deframer picks the stream up again is this crate's
+  own, given in its documentation.
+- **The GPS subframes, and `gps-types`' weeks and days of the week**:
+  IS-GPS-200N.
 
 Each protocol covers only the messages listed here.
 
@@ -149,15 +152,16 @@ a direction no SmartClock image uses.
 ### UBX (`ublox_ubx::message`)
 
 Sections and pages are UBX-13003221's, but those marked TIM 2.25 or
-TIM 2.20: the F9 interface descriptions'.  A message TIM 2.25 gives is
-the same in TIM 2.20 but where its type's documentation says otherwise.
-For a configuration message TIM 2.25 does not give, it has
-`CFG-VALSET`'s items, and maps to them the fields of each but `CFG-RXM`
-and `CFG-TMODE2` (section 5.10, pp. 242-246).  `frame::poll` encodes an
-empty poll of any message; "poll" below is one with a parameter.  The answers
-to the polls of `CFG-TMODE2` and `CFG-TP5` are decoded, and no other
-configuration message's.  A message not listed is framed, if it fits the
-deframer's buffer, and not decoded.
+TIM 2.20, the F9 interface descriptions', TIM 3.02, the F10's, X20 HPG
+2.12, or an integration manual.  A message TIM 2.25 gives is the same
+in TIM 2.20 but where its type's documentation says otherwise.  For a
+configuration message TIM 2.25 does not give, it has `CFG-VALSET`'s
+items, and maps to them the fields of each but `CFG-RXM` and
+`CFG-TMODE2` (section 5.10, pp. 242-246).  `frame::poll` encodes an
+empty poll of any message; "poll" below is one with a parameter.  The
+answers to the polls of `CFG-TMODE2`, `CFG-TP5` and `CFG-VALGET` are
+decoded, and no other configuration message's.  A message not listed
+is framed, if it fits the deframer's buffer, and not decoded.
 
 | Message | What it holds | Command | Response | Manual | On a receiver |
 | --- | --- | --- | --- | --- | --- |
@@ -165,12 +169,12 @@ deframer's buffer, and not decoded.
 | `ACK-NAK` | Message not acknowledged | - | decode | 32.8.2, p. 179; TIM 2.25 3.9.2, p. 60 | **no** |
 | `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192; TIM 2.20 3.10.1, p. 62; not in TIM 2.25 | **no** |
 | `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195; TIM 2.25 3.10.1, pp. 60-61 | **no** |
-| `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25 | **no** |
+| `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25; the rotations' unit, TIM 3.02 pp. 208 and 194 and X20 HPG 2.12 p. 235 | **no** |
 | `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System`; `numTrkChUse` all or a count; `maxTrkCh` more than 0 | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
 | `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216; TIM 2.25 3.10.2, pp. 61-62 | **no** |
 | `CFG-NAV5` | Navigation engine settings; `dynModel`, `fixMode` and `utcStandard` of the manual's values | encode | - | 32.10.19, pp. 216-219; TIM 2.20 3.10.10, pp. 71-73; not in TIM 2.25 | **no** |
 | `CFG-NAVX5` | Navigation engine expert settings, version 2; `wknRollover`, `sigAttenCompMode` and `aopOrbMaxErr` a code or a value in range, `wknRollover`'s at most 4096 | encode | - | 32.10.20.2, pp. 221-223; TIM 2.20 3.10.11, pp. 73-74, and `CFG-NAVSPG-WKNROLLOVER`, p. 239; not in TIM 2.25 | **no** |
-| `CFG-PRT` | Port configuration, for a UART; the port of the manual's numbers | encode (poll, set) | - | 32.10.25, pp. 243-246; TIM 2.25 3.10.4, pp. 63-65; ZED-F9T integration manual Table 14, p. 26 | **no** |
+| `CFG-PRT` | Port configuration, for a UART; the port of the manual's numbers | encode (poll, set) | - | 32.10.25, pp. 243-246; TIM 2.25 3.10.4, pp. 63-65; ZED-F9T integration manual Table 14, p. 26; NEO-F10T integration manual 3.2.1, p. 19 | **no** |
 | `CFG-RATE` | Navigation and measurement rates; `measRate` at least 25 ms, `navRate` 1 to 127, `timeRef` of the manual's values | encode | - | 32.10.27, pp. 254-255; TIM 2.20 3.10.16, pp. 83-84, and `CFG-RATE-NAV`, p. 244; not in TIM 2.25 | **no** |
 | `CFG-RXM` | Receiver manager power mode, of the manual's values | encode | - | 32.10.30.2, p. 258; in neither TIM 2.25 nor TIM 2.20 | **no** |
 | `CFG-TMODE2` | Time mode settings; `timeMode` as `Coded`, sent as held, an unknown code too; the position ECEF or latitude, longitude and altitude, as `lla` gives | encode | decode | 32.10.36, pp. 266-267; TIM 2.20 3.10.20, pp. 87-88; not in TIM 2.25 | **no** |
