@@ -535,6 +535,7 @@ impl<const N: usize, L: MessageLengths> Deframer<N, L> {
 
 #[cfg(test)]
 mod tests {
+    use core::iter::repeat_n;
     use std::hint::black_box;
     use std::string::ToString;
     use std::sync::Mutex;
@@ -548,8 +549,10 @@ mod tests {
     use super::MessageId;
     use super::MessageLengths;
     use super::OVERHEAD;
+    use super::START;
     use super::checksum;
     use super::encode;
+    use crate::m12::message::HA_POSITION_STATUS;
     use crate::message::AA_TIME_OF_DAY;
     use crate::message::AG_MASK_ANGLE;
     use crate::message::AO_DATUM_SELECT;
@@ -572,6 +575,7 @@ mod tests {
     use crate::message::MAX_RESPONSE;
     use crate::message::MESSAGES;
     use crate::message::command_length;
+    use crate::message::data_length;
     use crate::message::response_length;
     use gps_types::codec::Direction;
     use gps_types::codec::NoRoom;
@@ -588,6 +592,42 @@ mod tests {
 
     /// An ID in no table.
     const UNLISTED: MessageId = MessageId::new(*b"Zz");
+
+    /// An ID in no table, as of a message a receiver sends unasked.
+    const UNASKED: MessageId = MessageId::new(*b"Wo");
+
+    /// The length of the unasked message's data.
+    const UNASKED_DATA: usize = 40;
+
+    /// The checksums of a `@@Bj` frame of data `1` with its data
+    /// spoiled to `!1`: the one it carries and the one its bytes give.
+    const SPOILED_BJ_EXPECTED: u8 = 0xd6;
+    const SPOILED_BJ_FOUND: u8 = 0x29;
+
+    /// The length of the data after a start in the unasked message's.
+    const AFTER_START: usize = 8;
+
+    /// A byte of data that is not `@`.
+    const NOT_AT: u8 = 0x55;
+
+    /// `@`, the byte a frame starts with.
+    const AT: u8 = START[0];
+
+    /// `@@Aa`'s data, 23:59:59 (VP p. 6).
+    const TIME_OF_DAY: [u8; 3] = [23, 59, 59];
+
+    /// `@@Cf`'s checksum, as M12+ User's Guide p. 125 prints it.
+    const CF_CHECKSUM: u8 = 0x25;
+
+    /// The length of the data of a message a receiver sends.
+    fn response_data(id: MessageId) -> usize {
+        data_length(id, Direction::FromReceiver).expect("a response")
+    }
+
+    /// `length` bytes of `byte`.
+    fn filled(byte: u8, length: usize) -> Vec<u8> {
+        repeat_n(byte, length).collect()
+    }
 
     /// A frame of `data`.
     fn framed(id: MessageId, data: &[u8]) -> Vec<u8> {
@@ -628,7 +668,9 @@ mod tests {
     /// M12+ User's Guide p. 34: `@@Ha` with data 0x01 has checksum 0x28.
     #[test]
     fn checksum_is_the_guides_worked_example() {
-        assert_eq!(checksum(MessageId::new(*b"Ha"), &[0x01]), 0x28);
+        const DATA: u8 = 0x01;
+        const CHECKSUM: u8 = 0x28;
+        assert_eq!(checksum(HA_POSITION_STATUS, &[DATA]), CHECKSUM);
     }
 
     /// The commands the M12+ User's Guide prints in hexadecimal, by its
@@ -636,7 +678,7 @@ mod tests {
     /// deframes back.
     #[test]
     fn encodes_the_guides_examples() {
-        let examples: [(MessageId, &[u8], &[u8]); 12] = [
+        let examples: &[(MessageId, &[u8], &[u8])] = &[
             // p. 75.
             (
                 AG_MASK_ANGLE,
@@ -717,7 +759,7 @@ mod tests {
                 &[0x40, 0x40, 0x47, 0x6a, 0x2d, 0x0d, 0x0a],
             ),
         ];
-        for (id, data, bytes) in examples {
+        for &(id, data, bytes) in examples {
             assert_eq!(framed(id, data), bytes, "{id}");
             assert_eq!(command_length(id), Some(bytes.len()), "{id}");
             assert_eq!(
@@ -732,9 +774,9 @@ mod tests {
     fn encode_reports_a_short_buffer() {
         let mut out = [0; OVERHEAD];
         assert_eq!(
-            encode(AA_TIME_OF_DAY, &[1, 2, 3], &mut out),
+            encode(AA_TIME_OF_DAY, &TIME_OF_DAY, &mut out),
             Err(NoRoom {
-                needed: 10,
+                needed: OVERHEAD + TIME_OF_DAY.len(),
                 room: OVERHEAD
             })
         );
@@ -785,42 +827,42 @@ mod tests {
     fn any_split_gives_the_same_events() {
         let spoiled = {
             let mut bytes = framed(BJ_LEAP_SECOND_PENDING, &[1]);
-            bytes[HEADER] ^= 0xff;
+            bytes[HEADER] = !bytes[HEADER];
             bytes
         };
         let stream = [
             b"\r\n@noise@".to_vec(),
-            framed(EN_TIME_RAIM, &awkward(62)),
+            framed(EN_TIME_RAIM, &awkward(response_data(EN_TIME_RAIM))),
             framed(CF_SET_TO_DEFAULTS, &[]),
             b"@@@".to_vec(),
-            framed(AA_TIME_OF_DAY, &[23, 59, 59]),
+            framed(AA_TIME_OF_DAY, &TIME_OF_DAY),
             spoiled,
             b"@@Zz@@1".to_vec(),
-            framed(CJ_RECEIVER_ID, &awkward(287)),
+            framed(CJ_RECEIVER_ID, &awkward(response_data(CJ_RECEIVER_ID))),
             b"@@Cf%\r".to_vec(),
-            framed(AP_USER_DATUM, &[0x40; 18]),
+            framed(AP_USER_DATUM, &filled(AT, response_data(AP_USER_DATUM))),
         ]
         .concat();
         let whole = responses(&stream);
         assert_eq!(
             whole,
             [
-                frame(EN_TIME_RAIM, &awkward(62)),
+                frame(EN_TIME_RAIM, &awkward(response_data(EN_TIME_RAIM))),
                 frame(CF_SET_TO_DEFAULTS, &[]),
-                frame(AA_TIME_OF_DAY, &[23, 59, 59]),
+                frame(AA_TIME_OF_DAY, &TIME_OF_DAY),
                 Err(FrameError::BadChecksum {
                     id: BJ_LEAP_SECOND_PENDING,
-                    expected: 0xd6,
-                    found: 0x29
+                    expected: SPOILED_BJ_EXPECTED,
+                    found: SPOILED_BJ_FOUND
                 }),
                 Err(FrameError::UnknownId(UNLISTED)),
                 Err(FrameError::BadId(b'1')),
-                frame(CJ_RECEIVER_ID, &awkward(287)),
+                frame(CJ_RECEIVER_ID, &awkward(response_data(CJ_RECEIVER_ID))),
                 Err(FrameError::BadTerminator {
                     id: CF_SET_TO_DEFAULTS,
-                    found: b'@'
+                    found: AT
                 }),
-                frame(AP_USER_DATUM, &[0x40; 18]),
+                frame(AP_USER_DATUM, &filled(AT, response_data(AP_USER_DATUM))),
             ]
         );
         for cut in 0..=stream.len() {
@@ -856,7 +898,11 @@ mod tests {
     #[test]
     fn a_frame_inside_data_is_data() {
         let inner = framed(CF_SET_TO_DEFAULTS, &[]);
-        let data = [inner.as_slice(), &[0; 52 - 7]].concat();
+        let data = [
+            inner.as_slice(),
+            &filled(0, response_data(BN_TIME_RAIM) - inner.len()),
+        ]
+        .concat();
         let stream = framed(BN_TIME_RAIM, &data);
         assert_eq!(responses(&stream), [frame(BN_TIME_RAIM, &data)]);
     }
@@ -879,7 +925,7 @@ mod tests {
         let after_second = [b"@@C".as_slice(), &good].concat();
         assert_eq!(
             responses(&after_second),
-            [Err(FrameError::BadId(b'@')), frame(CF_SET_TO_DEFAULTS, &[])]
+            [Err(FrameError::BadId(AT)), frame(CF_SET_TO_DEFAULTS, &[])]
         );
     }
 
@@ -888,19 +934,18 @@ mod tests {
     /// data, with no `@` in it, is passed over as noise.
     #[test]
     fn an_unknown_message_is_passed_over() {
-        let unasked = MessageId::new(*b"Wo");
         let stream = [
             framed(CF_SET_TO_DEFAULTS, &[]),
-            framed(unasked, &[0x55; 40]),
-            framed(AA_TIME_OF_DAY, &[23, 59, 59]),
+            framed(UNASKED, &filled(NOT_AT, UNASKED_DATA)),
+            framed(AA_TIME_OF_DAY, &TIME_OF_DAY),
         ]
         .concat();
         assert_eq!(
             responses(&stream),
             [
                 frame(CF_SET_TO_DEFAULTS, &[]),
-                Err(FrameError::UnknownId(unasked)),
-                frame(AA_TIME_OF_DAY, &[23, 59, 59]),
+                Err(FrameError::UnknownId(UNASKED)),
+                frame(AA_TIME_OF_DAY, &TIME_OF_DAY),
             ]
         );
     }
@@ -911,29 +956,34 @@ mod tests {
     /// them, which are lost.
     #[test]
     fn an_unknown_messages_data_can_hold_a_start() {
-        let unasked = MessageId::new(*b"Wo");
         let inner = framed(CF_SET_TO_DEFAULTS, &[]);
         let holding_a_frame = [
-            framed(unasked, &[inner.as_slice(), &[0x55; 8]].concat()),
-            framed(AA_TIME_OF_DAY, &[23, 59, 59]),
+            framed(
+                UNASKED,
+                &[inner.as_slice(), &filled(NOT_AT, AFTER_START)].concat(),
+            ),
+            framed(AA_TIME_OF_DAY, &TIME_OF_DAY),
         ]
         .concat();
         assert_eq!(
             responses(&holding_a_frame),
             [
-                Err(FrameError::UnknownId(unasked)),
+                Err(FrameError::UnknownId(UNASKED)),
                 frame(CF_SET_TO_DEFAULTS, &[]),
-                frame(AA_TIME_OF_DAY, &[23, 59, 59]),
+                frame(AA_TIME_OF_DAY, &TIME_OF_DAY),
             ]
         );
         let holding_a_start = [
-            framed(unasked, &[b"@@Cj".as_slice(), &[0x55; 8]].concat()),
-            framed(AA_TIME_OF_DAY, &[23, 59, 59]),
+            framed(
+                UNASKED,
+                &[b"@@Cj".as_slice(), &filled(NOT_AT, AFTER_START)].concat(),
+            ),
+            framed(AA_TIME_OF_DAY, &TIME_OF_DAY),
         ]
         .concat();
         assert_eq!(
             responses(&holding_a_start),
-            [Err(FrameError::UnknownId(unasked))]
+            [Err(FrameError::UnknownId(UNASKED))]
         );
     }
 
@@ -973,7 +1023,7 @@ mod tests {
             [
                 Err(FrameError::BadChecksum {
                     id: CF_SET_TO_DEFAULTS,
-                    expected: 0x25,
+                    expected: CF_CHECKSUM,
                     found: 0
                 }),
                 frame(CF_SET_TO_DEFAULTS, &[])
@@ -993,7 +1043,7 @@ mod tests {
                 [
                     Err(FrameError::BadTerminator {
                         id: CF_SET_TO_DEFAULTS,
-                        found: b'@'
+                        found: AT
                     }),
                     frame(CF_SET_TO_DEFAULTS, &[])
                 ]
@@ -1014,8 +1064,8 @@ mod tests {
     fn a_message_longer_than_the_buffer_overflows() {
         const ROOM: usize = 10;
         let stream = [
-            framed(CJ_RECEIVER_ID, &[0; 287]),
-            framed(AA_TIME_OF_DAY, &[1, 2, 3]),
+            framed(CJ_RECEIVER_ID, &filled(0, response_data(CJ_RECEIVER_ID))),
+            framed(AA_TIME_OF_DAY, &TIME_OF_DAY),
             framed(CF_SET_TO_DEFAULTS, &[]),
         ]
         .concat();
@@ -1024,10 +1074,10 @@ mod tests {
             [
                 Err(FrameError::Overflow {
                     id: CJ_RECEIVER_ID,
-                    length: 294,
+                    length: response_length(CJ_RECEIVER_ID).expect("a response"),
                     capacity: ROOM
                 }),
-                frame(AA_TIME_OF_DAY, &[1, 2, 3]),
+                frame(AA_TIME_OF_DAY, &TIME_OF_DAY),
                 frame(CF_SET_TO_DEFAULTS, &[])
             ]
         );
@@ -1037,7 +1087,7 @@ mod tests {
     fn reset_forgets_a_frame_in_progress() {
         let mut deframer = Deframer::<MAX_RESPONSE>::new(response_length);
         let good = framed(CF_SET_TO_DEFAULTS, &[]);
-        assert_eq!(deframer.feed(b"@@Cj"), (4, None));
+        assert_eq!(deframer.feed(b"@@Cj"), (HEADER, None));
         deframer.reset();
         let (taken, event) = deframer.feed(&good);
         assert_eq!(taken, good.len());
@@ -1050,11 +1100,13 @@ mod tests {
     #[test]
     fn errors_and_ids_display() {
         assert_eq!(AA_TIME_OF_DAY.to_string(), "@@Aa");
-        assert_eq!(MessageId::new([b'A', 0]).to_string(), "@@A\\x00");
+        /// An ID with a byte that does not print.
+        const UNPRINTABLE: MessageId = MessageId::new([b'A', 0]);
+        assert_eq!(UNPRINTABLE.to_string(), "@@A\\x00");
         assert_eq!(
             FrameError::BadChecksum {
                 id: CF_SET_TO_DEFAULTS,
-                expected: 0x25,
+                expected: CF_CHECKSUM,
                 found: 0
             }
             .to_string(),
@@ -1062,8 +1114,8 @@ mod tests {
         );
         assert_eq!(
             NoRoom {
-                needed: 10,
-                room: 7
+                needed: OVERHEAD + TIME_OF_DAY.len(),
+                room: OVERHEAD
             }
             .to_string(),
             "a frame of 10 bytes does not fit in 7"
@@ -1111,7 +1163,10 @@ mod tests {
     /// frame in progress keeps its own.
     #[test]
     fn lengths_can_be_set_at_run_time() {
-        let bytes = framed(EA_POSITION_STATUS, &awkward(69));
+        let bytes = framed(
+            EA_POSITION_STATUS,
+            &awkward(response_data(EA_POSITION_STATUS)),
+        );
         let (head, tail) = bytes.split_at(HEADER + 1);
         let id = |event: Option<Result<Frame<'_>, FrameError>>| {
             event.map(|event| event.map(|frame| frame.id()))
@@ -1146,7 +1201,7 @@ mod tests {
         let short = |id| response_length(id).filter(|&length| length <= longest);
         let mut deframer = Deframer::<MAX_RESPONSE, _>::with_lengths(short);
         let stream = [
-            framed(CJ_RECEIVER_ID, &[0; 287]),
+            framed(CJ_RECEIVER_ID, &filled(0, response_data(CJ_RECEIVER_ID))),
             framed(CF_SET_TO_DEFAULTS, &[]),
         ]
         .concat();
