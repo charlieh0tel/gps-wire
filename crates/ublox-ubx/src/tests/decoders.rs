@@ -637,6 +637,13 @@ fn rxm_rawx_every_field() {
         ..rawx.header
     };
     assert_eq!(first_version.signal_kind(&first, SIGNAL_PROTOCOL), None);
+    // Nor has a version the documents do not give.
+    const NOT_GIVEN: u8 = 2;
+    let not_given = RxmRawxHeader {
+        version: NOT_GIVEN,
+        ..rawx.header
+    };
+    assert_eq!(not_given.signal_kind(&first, SIGNAL_PROTOCOL), None);
     assert_eq!(second.id, SatelliteId(6));
     assert!(!second.pseudorange_valid);
     assert!(second.carrier_phase_valid && second.half_cycle_valid && second.half_cycle_subtracted);

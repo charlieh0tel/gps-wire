@@ -42,10 +42,11 @@ pub(crate) const SFRBX_COUNT: usize = 4;
 /// TIM 3.02 p. 146).
 const SFRBX_UNSIGNALED: u8 = 1;
 const SFRBX_SIGNALED: u8 = 2;
-/// The first version of `RXM-RAWX` whose blocks' byte 22 is `sigId`
-/// (section 32.18.4.2, pp. 413-414); before it the byte is reserved.
-/// The first version's byte 13 is reserved (p. 410), and the document
-/// does not say it is 0.
+/// The version of `RXM-RAWX` whose blocks' byte 22 is `sigId`, the
+/// second (section 32.18.4.2, pp. 413-414), the only one the documents
+/// number; in the first the byte is reserved.  The first version's
+/// byte 13 is reserved (p. 410), and the document does not say it
+/// is 0.
 const RAWX_SIGNALED: u8 = 1;
 /// The first protocol version whose `RXM-RAWX` gives `sigId`: before
 /// it "not supported" (M8 p. 414; TIM 2.25 p. 155; TIM 3.02 p. 145).
@@ -156,10 +157,11 @@ impl RxmRawxHeader {
     /// The signal of `measurement`, one of this message's, from a
     /// receiver of `protocol`, such as [`MonVer::protocol`]'s: its
     /// [`signal_id`](Measurement::signal_id) with its
-    /// [`system`](Measurement::system).  `None` for a message of the
-    /// first version, whose `sigId` is reserved, a protocol version
-    /// before 27.00, which gives no `sigId`, or a pair TIM 2.25's
-    /// Table 4 does not give.  The message does not carry its protocol
+    /// [`system`](Measurement::system).  `None` for a message of other
+    /// than the second version, version 1: the first's `sigId` is
+    /// reserved, and the documents give no other.  `None` too for a
+    /// protocol version before 27.00, which gives no `sigId`, or a pair
+    /// TIM 2.25's Table 4 does not give.  The message does not carry its protocol
     /// version.
     ///
     /// [`MonVer::protocol`]: crate::mon::MonVer::protocol
@@ -169,7 +171,7 @@ impl RxmRawxHeader {
         measurement: &Measurement,
         protocol: ProtocolVersion,
     ) -> Option<Signal> {
-        if self.version < RAWX_SIGNALED || protocol < RAWX_SIGNAL_PROTOCOL {
+        if self.version != RAWX_SIGNALED || protocol < RAWX_SIGNAL_PROTOCOL {
             return None;
         }
         signal_kind(measurement.system, measurement.signal_id)
