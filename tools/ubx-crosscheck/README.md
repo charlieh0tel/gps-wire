@@ -42,7 +42,7 @@ script exits 1 if any field disagrees.
   through a `Streamer` and `Part`, which must give the same fields;
 - writes one line a frame: its hex, the message's name, and each field
   as `name=value` in the field's raw units, `R4` and `R8` as their
-  bits, strings as hex, enums as their `Debug`, a block's fields with
+  bits, strings as hex, codes as sent, a block's fields with
   `_NN`, the block's number from 1.
 
 `crosscheck.py` decodes each frame with `UBXReader.parse`, maps

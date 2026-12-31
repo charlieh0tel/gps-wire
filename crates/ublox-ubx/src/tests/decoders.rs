@@ -36,9 +36,14 @@ use crate::message::TIM_SVIN;
 use crate::message::TIM_TP;
 use crate::mon::AntennaPower;
 use crate::mon::AntennaStatus;
+use crate::mon::JammingState;
 use crate::mon::MonHw;
 use crate::mon::RfBlock;
+use crate::nav::CarrierSolution;
+use crate::nav::CorrectionAge;
 use crate::nav::FixType;
+use crate::nav::LeapChangeSource;
+use crate::nav::LeapCountSource;
 use crate::nav::NavClock;
 use crate::nav::NavDop;
 use crate::nav::NavPvt;
@@ -47,8 +52,10 @@ use crate::nav::NavTimeGps;
 use crate::nav::NavTimeLs;
 use crate::nav::NavVelEcef;
 use crate::nav::OrbitSource;
+use crate::nav::PowerSaveState;
 use crate::nav::SatelliteHealth;
 use crate::nav::SatelliteInfo;
+use crate::nav::SignalQuality;
 use crate::rxm::CarrierPhaseDeviation;
 use crate::rxm::DopplerDeviation;
 use crate::rxm::Measurement;
@@ -61,6 +68,8 @@ use crate::subframe::Subframe;
 use crate::subframe::tests::Bits;
 use crate::tim::TimSvin;
 use crate::tim::TimTp;
+use crate::tim::TimeReferenceSystem;
+use crate::tim::UtcStandardId;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
 use crate::units::F32Bits;
@@ -80,6 +89,7 @@ use crate::units::SubMilliseconds;
 use crate::units::TenMicrodegrees;
 use crate::units::TenthMillimeters;
 use crate::units::unit;
+use gps_types::codec::Code;
 use gps_types::codec::Coded;
 use gps_types::units::DayOfWeek;
 use gps_types::units::DecibelHertz;
@@ -209,9 +219,15 @@ fn nav_pvt_every_field() {
     assert!(date.date_valid && !date.time_valid && date.fully_resolved);
     assert!(date.confirmation_available && !date.date_confirmed && date.time_confirmed);
     assert_eq!(time_accuracy, Nanoseconds(17));
-    assert_eq!(fix_type, FixType::WithDeadReckoning);
+    assert_eq!(fix_type, Coded::Known(FixType::WithDeadReckoning));
     assert!(fix_ok && differential && vehicle_heading_valid);
-    assert_eq!((power_save, carrier_solution), (5, 2));
+    assert_eq!(
+        (power_save, carrier_solution),
+        (
+            Coded::Known(PowerSaveState::Inactive),
+            Coded::Known(CarrierSolution::Fixed)
+        )
+    );
     assert_eq!(satellites, 9);
     assert_eq!(longitude, HundredNanodegrees(-205_000_000));
     assert_eq!(latitude, HundredNanodegrees(105_000_000));
@@ -228,7 +244,7 @@ fn nav_pvt_every_field() {
     assert_eq!(heading_accuracy, TenMicrodegrees(48));
     assert_eq!(position_dop, Hundredths(149));
     assert!(position_invalid);
-    assert_eq!(correction_age, 11);
+    assert_eq!(correction_age, CorrectionAge::NinetyToHundredTwenty);
     assert!(time_authenticated);
     assert!(!nma_fix_verified);
     assert_eq!(vehicle_heading, TenMicrodegrees(-49));
@@ -237,12 +253,12 @@ fn nav_pvt_every_field() {
     assert!(magnetic_valid);
     // Every fixType, the ones the document does not give kept.
     for (value, kind) in [
-        (0, FixType::None),
-        (1, FixType::DeadReckoning),
-        (2, FixType::TwoD),
-        (3, FixType::ThreeD),
-        (5, FixType::TimeOnly),
-        (6, FixType::Other(6)),
+        (0, Coded::Known(FixType::None)),
+        (1, Coded::Known(FixType::DeadReckoning)),
+        (2, Coded::Known(FixType::TwoD)),
+        (3, Coded::Known(FixType::ThreeD)),
+        (5, Coded::Known(FixType::TimeOnly)),
+        (6, Coded::Unknown(6)),
     ] {
         let mut bytes = bytes;
         bytes[20] = value;
@@ -250,6 +266,27 @@ fn nav_pvt_every_field() {
             panic!();
         };
         assert_eq!(pvt.fix_type, kind);
+    }
+    // psmState and carrSoln of a code neither document gives, the most
+    // each field holds, kept; flags' other bits clear.
+    let mut bytes = bytes;
+    bytes[21] = 0b1101_1100;
+    let Some(Message::NavPvt(pvt)) = decode(NAV_PVT, &bytes) else {
+        panic!();
+    };
+    assert_eq!(
+        (pvt.power_save, pvt.carrier_solution),
+        (Coded::Unknown(7), Coded::Unknown(3))
+    );
+    // lastCorrectionAge 12 and 15, its most: 120 s or more, as sent.
+    for (age, flags3) in [(12, 0b1_1000_u16), (15, 0b1_1110)] {
+        let mut bytes = bytes;
+        bytes[78..80].copy_from_slice(&flags3.to_le_bytes());
+        let Some(Message::NavPvt(pvt)) = decode(NAV_PVT, &bytes) else {
+            panic!();
+        };
+        assert_eq!(pvt.correction_age, CorrectionAge::HundredTwentyOrMore(age));
+        assert_eq!(pvt.correction_age.code(), age);
     }
 }
 
@@ -307,9 +344,9 @@ fn nav_timels_raw_fields() {
         leap,
         NavTimeLs {
             time_of_week: Milliseconds(6),
-            count_source: 255,
+            count_source: Coded::Known(LeapCountSource::Unknown),
             current: Seconds(18),
-            change_source: 7,
+            change_source: Coded::Known(LeapChangeSource::NavIc),
             change: -1,
             until: Seconds(-86_400),
             event_week: Week(2_400),
@@ -434,7 +471,8 @@ fn nav_sat_every_flag() {
     );
     assert_eq!(none.residual, Decimeters(-123));
     assert_eq!(none.orbit_source, OrbitSource::None);
-    assert_eq!(none.health, SatelliteHealth::Unknown);
+    assert_eq!(none.quality, SignalQuality::NoSignal);
+    assert_eq!(none.health, Coded::Known(SatelliteHealth::Unknown));
     type Read = fn(&SatelliteInfo) -> bool;
     let bits: [(u32, Read); 18] = [
         (3, |info| info.used),
@@ -452,8 +490,10 @@ fn nav_sat_every_flag() {
         (21, |info| info.carrier_corrections),
         (22, |info| info.doppler_corrections),
         (23, |info| info.clas_corrections),
-        (0, |info| info.quality == 1),
-        (4, |info| info.health == SatelliteHealth::Healthy),
+        (0, |info| info.quality == SignalQuality::Searching),
+        (4, |info| {
+            info.health == Coded::Known(SatelliteHealth::Healthy)
+        }),
         (8, |info| info.orbit_source == OrbitSource::Ephemeris),
     ];
     for (bit, read) in bits {
@@ -464,8 +504,20 @@ fn nav_sat_every_flag() {
             }
         }
     }
-    assert_eq!(satellite(0b111).quality, 7);
-    assert_eq!(satellite(2 << 4).health, SatelliteHealth::Unhealthy);
+    for (value, quality) in [
+        (4, SignalQuality::CodeLocked),
+        (5, SignalQuality::CodeAndCarrierLocked(5)),
+        (7, SignalQuality::CodeAndCarrierLocked(7)),
+    ] {
+        assert_eq!(satellite(value).quality, quality);
+        assert_eq!(u32::from(quality.code()), value);
+    }
+    assert_eq!(
+        satellite(2 << 4).health,
+        Coded::Known(SatelliteHealth::Unhealthy)
+    );
+    // health 3, which the document does not give.
+    assert_eq!(satellite(3 << 4).health, Coded::Unknown(3));
     for (value, source) in [
         (2, OrbitSource::Almanac),
         (3, OrbitSource::AssistNowOffline),
@@ -798,9 +850,9 @@ fn mon_rf_every_field() {
         blocks[0],
         RfBlock {
             id: 0,
-            jamming_state: 2,
-            antenna: AntennaStatus::Short,
-            antenna_power: AntennaPower::On,
+            jamming_state: JammingState::Warning,
+            antenna: Coded::Known(AntennaStatus::Short),
+            antenna_power: Coded::Known(AntennaPower::On),
             post_status: 0x0102_0304,
             noise: 5,
             agc_count: 6,
@@ -856,11 +908,11 @@ fn mon_hw_every_field() {
             pin_value: 4,
             noise: 5,
             agc_count: 6,
-            antenna: AntennaStatus::Short,
-            antenna_power: AntennaPower::On,
+            antenna: Coded::Known(AntennaStatus::Short),
+            antenna_power: Coded::Known(AntennaPower::On),
             rtc_calibrated: true,
             safe_boot: false,
-            jamming_state: 2,
+            jamming_state: JammingState::Warning,
             crystal_absent: true,
             used_mask: 7,
             virtual_pins: pins,
@@ -870,19 +922,47 @@ fn mon_hw_every_field() {
             pull_low: 11,
         }
     );
-    for (power, decoded) in [
-        (0, AntennaPower::Off),
-        (2, AntennaPower::Unknown),
-        (9, AntennaPower::Unknown),
+    for (status, power, decoded) in [
+        (0, 0, (AntennaStatus::Init, AntennaPower::Off)),
+        (1, 2, (AntennaStatus::DontKnow, AntennaPower::DontKnow)),
+        (4, 1, (AntennaStatus::Open, AntennaPower::On)),
     ] {
         let mut bytes = bytes;
-        bytes[21] = power;
+        bytes[20..22].copy_from_slice(&[status, power]);
         bytes[22] = 0b10;
         let Some(Message::MonHw(hardware)) = decode(MON_HW, &bytes) else {
             panic!();
         };
-        assert_eq!(hardware.antenna_power, decoded);
+        assert_eq!(
+            (hardware.antenna, hardware.antenna_power),
+            (Coded::Known(decoded.0), Coded::Known(decoded.1))
+        );
+        assert_eq!(hardware.jamming_state, JammingState::Unknown);
         assert!(hardware.safe_boot && !hardware.rtc_calibrated);
+    }
+    // aStatus and aPower of codes the document does not give.
+    let mut bytes = bytes;
+    bytes[20..22].copy_from_slice(&[5, 9]);
+    let Some(Message::MonHw(hardware)) = decode(MON_HW, &bytes) else {
+        panic!();
+    };
+    assert_eq!(
+        (hardware.antenna, hardware.antenna_power),
+        (Coded::Unknown(5), Coded::Unknown(9))
+    ); // Every jammingState, bits 2 and 3.
+    for (code, state) in [
+        (0, JammingState::Unknown),
+        (1, JammingState::Ok),
+        (2, JammingState::Warning),
+        (3, JammingState::Critical),
+    ] {
+        let mut bytes = bytes;
+        bytes[22] = code << 2;
+        let Some(Message::MonHw(hardware)) = decode(MON_HW, &bytes) else {
+            panic!();
+        };
+        assert_eq!(hardware.jamming_state, state);
+        assert_eq!(state.code(), code);
     }
 }
 
@@ -910,9 +990,19 @@ fn tim_tp_every_field() {
             utc_available: true,
             locked: true,
             raim: None,
-            time_reference: 15,
-            utc_standard: 3,
+            time_reference: Coded::Known(TimeReferenceSystem::Unknown),
+            utc_standard: Coded::Known(UtcStandardId::Usno),
         }
+    );
+    // timeRefGnss 5 and utcStandard 9, which the documents do not give.
+    let mut bytes = bytes;
+    bytes[15] = 0x95;
+    let Some(Message::TimTp(pulse)) = decode(TIM_TP, &bytes) else {
+        panic!();
+    };
+    assert_eq!(
+        (pulse.time_reference, pulse.utc_standard),
+        (Coded::Unknown(5), Coded::Unknown(9))
     );
 }
 
@@ -940,11 +1030,17 @@ fn tim_svin_every_field() {
             z: Centimeters(-4),
             variance: SquareMillimeters(5),
             observations: 6,
-            valid: 1,
-            active: 7,
+            valid: true,
+            active: true,
         })
     );
     assert_eq!(survey.epoch(), None);
+    let mut bytes = bytes;
+    bytes[24..26].copy_from_slice(&[0, 0]);
+    let Some(Message::TimSvin(survey)) = decode(TIM_SVIN, &bytes) else {
+        panic!();
+    };
+    assert!(!survey.valid && !survey.active);
 }
 
 /// `NAV-SVIN` (pp. 392-393), every field; it is an epoch's, and of
@@ -978,11 +1074,17 @@ fn nav_svin_every_field() {
             z_high_precision: TenthMillimeters(100),
             accuracy: TenthMillimeters(6),
             observations: 7,
-            valid: 8,
-            active: 1,
+            valid: true,
+            active: true,
         })
     );
     assert_eq!(survey.epoch(), Some(Milliseconds(1)));
+    let mut zero = bytes;
+    zero[36..38].copy_from_slice(&[0, 0]);
+    let Some(Message::NavSvin(survey)) = decode(NAV_SVIN, &zero) else {
+        panic!();
+    };
+    assert!(!survey.valid && !survey.active);
     let mut wrong = bytes;
     wrong[0] = 1;
     assert_eq!(decode(NAV_SVIN, &wrong), None);
@@ -1022,7 +1124,7 @@ fn a_glonass_frequency_slot_is_its_freq_id_less_7() {
             ..measured
         };
         assert_eq!(measurement.glonass_slot(), slot, "{system:?} {frequency}");
-        let mut bytes = std::vec![system.value(), 1, 0, frequency, 10, 0, 2, 0];
+        let mut bytes = std::vec![system.code(), 1, 0, frequency, 10, 0, 2, 0];
         bytes.extend(words);
         let Some(Message::RxmSfrbx(subframe)) = decode(RXM_SFRBX, &bytes) else {
             panic!();

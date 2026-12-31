@@ -47,6 +47,7 @@ use crate::units::Meters;
 use crate::units::Millimeters;
 use crate::units::SquareCentimeters;
 use crate::units::unit;
+use gps_types::codec::Code;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Degrees;
 use gps_types::units::Hertz;
@@ -522,7 +523,7 @@ impl Encode for CfgGnss<'_> {
                 // A block starts where a payload of the blocks before it
                 // ends.
                 let at = cfg_gnss_length(index);
-                payload.u8(at, block.system.value());
+                payload.u8(at, block.system.code());
                 payload.u8(at + 1, block.reserved_tracking_channels);
                 payload.u8(at + 2, block.maximum_tracking_channels);
                 payload.u32(at + 4, block.flags.0);

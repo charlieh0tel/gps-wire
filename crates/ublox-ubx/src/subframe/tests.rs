@@ -10,6 +10,7 @@ use super::Body;
 use super::Configurations;
 use super::Handover;
 use super::IonosphereUtc;
+use super::L2Code;
 use super::Multiple;
 use super::PREAMBLE;
 use super::Scaled;
@@ -21,6 +22,7 @@ use super::Telemetry;
 use super::WORDS;
 use super::Words;
 use super::unit;
+use gps_types::codec::Coded;
 use gps_types::units::DayOfWeek;
 use gps_types::units::Seconds;
 use gps_types::units::WeekModulo256;
@@ -122,7 +124,7 @@ fn subframe_1_clock_and_health() {
         body(&bits, 1),
         Body::Subframe1(Subframe1 {
             week: WeekModulo1024(905),
-            l2_codes: 1,
+            l2_codes: Coded::Known(L2Code::P),
             ura: 3,
             health: 42,
             iodc: Iodc(0x2a5),
@@ -135,6 +137,18 @@ fn subframe_1_clock_and_health() {
         })
     );
     assert_eq!(bits.decode().unwrap().data_id, 0);
+    // The C/A code, and the two codes the section gives as invalid.
+    for (code, decoded) in [
+        (0b10, Coded::Known(L2Code::CourseAcquisition)),
+        (0b00, Coded::Unknown(0b00)),
+        (0b11, Coded::Unknown(0b11)),
+    ] {
+        bits.set(71, 2, code);
+        let Body::Subframe1(first) = body(&bits, 1) else {
+            panic!();
+        };
+        assert_eq!(first.l2_codes, decoded);
+    }
 }
 
 #[test]

@@ -43,37 +43,88 @@ pub const fn nav_sat_length(satellites: usize) -> usize {
     NAV_SAT_HEADER + NAV_SAT_BLOCK * satellites
 }
 
-/// `NAV-PVT`'s `fixType` (p. 375).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum FixType {
-    /// 0: no fix.
-    None,
-    /// 1: dead reckoning only.
-    DeadReckoning,
-    /// 2: a 2D fix.
-    TwoD,
-    /// 3: a 3D fix.
-    ThreeD,
-    /// 4: satellites combined with dead reckoning.
-    WithDeadReckoning,
-    /// 5: time only.
-    TimeOnly,
-    /// A value the document does not give.
-    Other(u8),
+coded_type! {
+    /// `NAV-PVT`'s `fixType` (p. 375; TIM 2.25 p. 115).
+    FixType {
+        /// 0: no fix.
+        None = 0,
+        /// 1: dead reckoning only.
+        DeadReckoning = 1,
+        /// 2: a 2D fix.
+        TwoD = 2,
+        /// 3: a 3D fix.
+        ThreeD = 3,
+        /// 4: satellites combined with dead reckoning.
+        WithDeadReckoning = 4,
+        /// 5: time only.
+        TimeOnly = 5,
+    }
 }
 
-impl FixType {
-    const fn new(value: u8) -> Self {
-        match value {
-            0 => Self::None,
-            1 => Self::DeadReckoning,
-            2 => Self::TwoD,
-            3 => Self::ThreeD,
-            4 => Self::WithDeadReckoning,
-            5 => Self::TimeOnly,
-            other => Self::Other(other),
-        }
+coded_type! {
+    /// `NAV-PVT`'s `psmState`, the power save mode's state (TIM 2.25
+    /// p. 115).  The M8 document's graphic gives the field (p. 377) and
+    /// its table does not describe it.
+    PowerSaveState {
+        /// 0: power save mode is not active.
+        NotActive = 0,
+        /// 1: enabled, before acquisition.
+        Enabled = 1,
+        /// 2: acquisition.
+        Acquisition = 2,
+        /// 3: tracking.
+        Tracking = 3,
+        /// 4: power optimized tracking.
+        PowerOptimizedTracking = 4,
+        /// 5: inactive.
+        Inactive = 5,
     }
+}
+
+coded_type! {
+    /// `NAV-PVT`'s `carrSoln`, the carrier phase range solution
+    /// (p. 377; TIM 2.25 p. 115).
+    CarrierSolution {
+        /// 0: none.
+        None = 0,
+        /// 1: with floating ambiguities.
+        Float = 1,
+        /// 2: with fixed ambiguities.
+        Fixed = 2,
+    }
+}
+
+total_coded_type! {
+    /// `NAV-PVT`'s `lastCorrectionAge` (p. 378): the age of the last
+    /// differential correction, in the document's bins.
+    CorrectionAge {
+        /// 0: not available.
+        NotAvailable = 0,
+        /// 1: under 1 s.
+        UnderOne = 1,
+        /// 2: 1 s to under 2 s.
+        OneToTwo = 2,
+        /// 3: 2 s to under 5 s.
+        TwoToFive = 3,
+        /// 4: 5 s to under 10 s.
+        FiveToTen = 4,
+        /// 5: 10 s to under 15 s.
+        TenToFifteen = 5,
+        /// 6: 15 s to under 20 s.
+        FifteenToTwenty = 6,
+        /// 7: 20 s to under 30 s.
+        TwentyToThirty = 7,
+        /// 8: 30 s to under 45 s.
+        ThirtyToFortyFive = 8,
+        /// 9: 45 s to under 60 s.
+        FortyFiveToSixty = 9,
+        /// 10: 60 s to under 90 s.
+        SixtyToNinety = 10,
+        /// 11: 90 s to under 120 s.
+        NinetyToHundredTwenty = 11,
+    }
+    /// 12 and more: 120 s or more.
+    HundredTwentyOrMore(u8)
 }
 
 /// `NAV-PVT`'s `valid` bits (the bitfield graphic, p. 376).
@@ -152,20 +203,17 @@ pub struct NavPvt {
     /// `tAcc`: the time's accuracy estimate.
     pub time_accuracy: Nanoseconds<u32>,
     /// `fixType`.
-    pub fix_type: FixType,
+    pub fix_type: Coded<FixType>,
     /// `flags` bit 0, `gnssFixOK`: a valid fix, within the masks.
     pub fix_ok: bool,
     /// `flags` bit 1, `diffSoln`: differential corrections applied.
     pub differential: bool,
     /// `flags` bit 5, `headVehValid`.
     pub vehicle_heading_valid: bool,
-    /// `flags` bits 2 to 4, `psmState`: the power save mode's state,
-    /// which the M8 document's graphic gives and its table does not
-    /// describe.  TIM 2.25's table gives it, 0 to 5 (p. 115).
-    pub power_save: u8,
-    /// `flags` bits 6 and 7, `carrSoln`: 0 none, 1 carrier phase
-    /// with floating ambiguities, 2 with fixed ones.
-    pub carrier_solution: u8,
+    /// `flags` bits 2 to 4, `psmState`.
+    pub power_save: Coded<PowerSaveState>,
+    /// `flags` bits 6 and 7, `carrSoln`.
+    pub carrier_solution: Coded<CarrierSolution>,
     /// `numSV`: the satellites used.
     pub satellites: u8,
     /// `lon`.
@@ -199,10 +247,8 @@ pub struct NavPvt {
     /// `flags3` bit 0, `invalidLlh`: the position and heights are not
     /// valid.
     pub position_invalid: bool,
-    /// `flags3` bits 1 to 4, `lastCorrectionAge`: the age of the last
-    /// differential correction, 0 none, 1 under a second, up to 12 and
-    /// more for two minutes and more.
-    pub correction_age: u8,
+    /// `flags3` bits 1 to 4, `lastCorrectionAge`.
+    pub correction_age: CorrectionAge,
     /// `flags3` bit 13, `authTime` (TIM 2.25 p. 116): the time is
     /// validated against an external trusted time source.
     pub time_authenticated: bool,
@@ -243,12 +289,12 @@ impl NavPvt {
                 time_confirmed: fields.bit(22, PVT_CONFIRMED_TIME),
             },
             time_accuracy: Nanoseconds(fields.u32(12)),
-            fix_type: FixType::new(fields.u8(20)),
+            fix_type: Coded::new(fields.u8(20)),
             fix_ok: fields.bit(21, PVT_FIX_OK),
             differential: fields.bit(21, PVT_DIFFERENTIAL),
             vehicle_heading_valid: fields.bit(21, PVT_HEADING_VALID),
-            power_save: bit_field(flags, PVT_POWER_SHIFT, PVT_POWER_WIDTH),
-            carrier_solution: bit_field(flags, PVT_CARRIER_SHIFT, PVT_CARRIER_WIDTH),
+            power_save: Coded::new(bit_field(flags, PVT_POWER_SHIFT, PVT_POWER_WIDTH)),
+            carrier_solution: Coded::new(bit_field(flags, PVT_CARRIER_SHIFT, PVT_CARRIER_WIDTH)),
             satellites: fields.u8(23),
             longitude: HundredNanodegrees(fields.i32(24)),
             latitude: HundredNanodegrees(fields.i32(28)),
@@ -265,11 +311,11 @@ impl NavPvt {
             heading_accuracy: TenMicrodegrees(fields.u32(72)),
             position_dop: Hundredths(fields.u16(76)),
             position_invalid: flags3 & PVT_INVALID_POSITION != 0,
-            correction_age: bit_field(
+            correction_age: CorrectionAge::new(bit_field(
                 u32::from(flags3),
                 PVT_CORRECTION_AGE_SHIFT,
                 PVT_CORRECTION_AGE_WIDTH,
-            ),
+            )),
             time_authenticated: flags3 & PVT_TIME_AUTHENTICATED != 0,
             nma_fix_verified: flags3 & PVT_NMA_VERIFIED != 0,
             vehicle_heading: TenMicrodegrees(fields.i32(84)),
@@ -337,19 +383,59 @@ impl NavTimeGps {
 
 /// `NAV-TIMELS`'s version this crate knows (p. 398).
 const TIMELS_VERSION: u8 = 0;
-/// `srcOfCurrLs`: the firmware's built-in count, which "can be
-/// outdated", and no source known (p. 398).
-const TIMELS_COUNT_DEFAULT: u8 = 0;
-const TIMELS_COUNT_UNKNOWN: u8 = 255;
-/// `srcOfLsChange`: the systems whose week and day are GPS's, Galileo's
-/// week being GPS's less a multiple of 256 (p. 399).
-const TIMELS_CHANGE_GPS: u8 = 2;
-const TIMELS_CHANGE_GALILEO: u8 = 5;
 /// `NAV-TIMELS`'s `valid` bits (p. 400).
 const TIMELS_COUNT_VALID: u32 = 0;
 const TIMELS_EVENT_VALID: u32 = 1;
 /// `dateOfLsGpsDn` runs from 1, Sunday, to 7, Saturday (p. 399).
 const DAYS: RangeInclusive<DayOfWeek<u16>> = DayOfWeek(1)..=DayOfWeek(7);
+
+coded_type! {
+    /// `NAV-TIMELS`'s `srcOfCurrLs`: where the count of leap seconds
+    /// comes from (p. 398; TIM 2.25 p. 126).
+    LeapCountSource {
+        /// 0: the firmware's built-in count, which "can be outdated".
+        Default = 0,
+        /// 1: the difference of GPS and GLONASS time.
+        GpsGlonassDifference = 1,
+        /// 2: GPS.
+        Gps = 2,
+        /// 3: SBAS.
+        Sbas = 3,
+        /// 4: `BeiDou`.
+        BeiDou = 4,
+        /// 5: Galileo.
+        Galileo = 5,
+        /// 6: aided data.
+        Aided = 6,
+        /// 7: configured.
+        Configured = 7,
+        /// 8: `NavIC`.
+        NavIc = 8,
+        /// 255: unknown.
+        Unknown = 255,
+    }
+}
+
+coded_type! {
+    /// `NAV-TIMELS`'s `srcOfLsChange`: where the leap second's notice
+    /// comes from (p. 399; TIM 2.25 p. 126).  Neither gives 1.
+    LeapChangeSource {
+        /// 0: no source.
+        None = 0,
+        /// 2: GPS.
+        Gps = 2,
+        /// 3: SBAS.
+        Sbas = 3,
+        /// 4: `BeiDou`.
+        BeiDou = 4,
+        /// 5: Galileo.
+        Galileo = 5,
+        /// 6: GLONASS.
+        Glonass = 6,
+        /// 7: `NavIC`.
+        NavIc = 7,
+    }
+}
 
 /// Which way a leap second steps UTC: `NAV-TIMELS`'s `lsChange`
 /// (p. 399).
@@ -394,11 +480,11 @@ pub struct NavTimeLs {
     /// `iTOW`: the epoch.
     pub time_of_week: Milliseconds<u32>,
     /// `srcOfCurrLs`: where `currLs` comes from.
-    pub count_source: u8,
+    pub count_source: Coded<LeapCountSource>,
     /// `currLs`, GPS less UTC.
     pub current: Seconds<i8>,
     /// `srcOfLsChange`: where the leap second's notice comes from.
-    pub change_source: u8,
+    pub change_source: Coded<LeapChangeSource>,
     /// `lsChange`: the leap second's step, -1, 0 or 1.
     pub change: i8,
     /// `timeToLsEvent`.
@@ -418,9 +504,9 @@ impl NavTimeLs {
     pub(crate) fn parse(fields: Fields<'_>) -> Option<Self> {
         (fields.u8(4) == TIMELS_VERSION).then(|| Self {
             time_of_week: fields.time_of_week(),
-            count_source: fields.u8(8),
+            count_source: Coded::new(fields.u8(8)),
             current: Seconds(fields.i8(9)),
-            change_source: fields.u8(10),
+            change_source: Coded::new(fields.u8(10)),
             change: fields.i8(11),
             until: Seconds(fields.i32(12)),
             event_week: Week(fields.u16(16)),
@@ -436,7 +522,7 @@ impl NavTimeLs {
     pub const fn count(&self) -> Option<Seconds<i8>> {
         match self.count_source {
             _ if !self.count_valid => None,
-            TIMELS_COUNT_DEFAULT | TIMELS_COUNT_UNKNOWN => None,
+            Coded::Known(LeapCountSource::Default | LeapCountSource::Unknown) => None,
             _ => Some(self.current),
         }
     }
@@ -444,7 +530,8 @@ impl NavTimeLs {
     /// The leap second announced or last seen; `None` without
     /// `validTimeToLsEvent`, with an `lsChange` that is not one second
     /// either way, with a day outside 1 to 7, and from a source whose
-    /// week and day are not GPS's.
+    /// week and day are not GPS's: a source other than GPS and Galileo,
+    /// whose week is GPS's less a multiple of 256 (p. 399).
     #[must_use]
     pub fn notice(&self) -> Option<LeapNotice> {
         let change = match self.change {
@@ -455,7 +542,7 @@ impl NavTimeLs {
         let dated = self.event_valid
             && matches!(
                 self.change_source,
-                TIMELS_CHANGE_GPS | TIMELS_CHANGE_GALILEO
+                Coded::Known(LeapChangeSource::Gps | LeapChangeSource::Galileo)
             )
             && DAYS.contains(&self.event_day);
         dated.then_some(LeapNotice {
@@ -631,10 +718,12 @@ pub struct NavSvin {
     pub accuracy: TenthMillimeters<u32>,
     /// `obs`: the position observations used.
     pub observations: u32,
-    /// `valid`: 1 the position is valid, otherwise 0.
-    pub valid: u8,
-    /// `active`: 1 the survey-in is in progress, otherwise 0.
-    pub active: u8,
+    /// `valid`: the position is valid.  The document gives 1 valid,
+    /// otherwise 0; a byte other than 0 is taken as 1.
+    pub valid: bool,
+    /// `active`: the survey-in is in progress.  The document gives 1 in
+    /// progress, otherwise 0; a byte other than 0 is taken as 1.
+    pub active: bool,
 }
 
 impl NavSvin {
@@ -651,8 +740,8 @@ impl NavSvin {
             z_high_precision: TenthMillimeters(fields.i8(26)),
             accuracy: TenthMillimeters(fields.u32(28)),
             observations: fields.u32(32),
-            valid: fields.u8(36),
-            active: fields.u8(37),
+            valid: fields.u8(36) != 0,
+            active: fields.u8(37) != 0,
         })
     }
 }
@@ -682,50 +771,55 @@ const SAT_PSEUDORANGE_CORRECTIONS: u32 = 20;
 const SAT_CARRIER_CORRECTIONS: u32 = 21;
 const SAT_DOPPLER_CORRECTIONS: u32 = 22;
 const SAT_CLAS_CORRECTIONS: u32 = 23;
-/// `health` values (p. 382).
-const HEALTH_HEALTHY: u8 = 1;
-const HEALTH_UNHEALTHY: u8 = 2;
-
-/// A satellite's health: `NAV-SAT`'s `health` (p. 382).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SatelliteHealth {
-    /// 1: healthy.
-    Healthy,
-    /// 2: unhealthy.
-    Unhealthy,
-    /// 0, unknown, or a value the document does not give.
-    Unknown,
-}
-
-/// Where a satellite's orbit comes from: `NAV-SAT`'s `orbitSource`
-/// (p. 382).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum OrbitSource {
-    /// 0: no orbit information.
-    None,
-    /// 1: the ephemeris.
-    Ephemeris,
-    /// 2: the almanac.
-    Almanac,
-    /// 3: `AssistNow` Offline.
-    AssistNowOffline,
-    /// 4: `AssistNow` Autonomous.
-    AssistNowAutonomous,
-    /// 5 to 7: other.
-    Other(u8),
-}
-
-impl OrbitSource {
-    const fn new(value: u8) -> Self {
-        match value {
-            0 => Self::None,
-            1 => Self::Ephemeris,
-            2 => Self::Almanac,
-            3 => Self::AssistNowOffline,
-            4 => Self::AssistNowAutonomous,
-            other => Self::Other(other),
-        }
+coded_type! {
+    /// A satellite's health: `NAV-SAT`'s `health` (p. 382; TIM 2.25
+    /// p. 118).
+    SatelliteHealth {
+        /// 0: unknown.
+        Unknown = 0,
+        /// 1: healthy.
+        Healthy = 1,
+        /// 2: unhealthy.
+        Unhealthy = 2,
     }
+}
+
+total_coded_type! {
+    /// A signal's quality: `NAV-SAT`'s `qualityInd` (p. 382; TIM 2.25
+    /// p. 117).
+    SignalQuality {
+        /// 0: no signal.
+        NoSignal = 0,
+        /// 1: searching.
+        Searching = 1,
+        /// 2: acquired.
+        Acquired = 2,
+        /// 3: detected but unusable.
+        Unusable = 3,
+        /// 4: code locked and time synchronized.
+        CodeLocked = 4,
+    }
+    /// 5 to 7: code and carrier locked and time synchronized.
+    CodeAndCarrierLocked(u8)
+}
+
+total_coded_type! {
+    /// Where a satellite's orbit comes from: `NAV-SAT`'s `orbitSource`
+    /// (p. 382; TIM 2.25 p. 118).
+    OrbitSource {
+        /// 0: no orbit information.
+        None = 0,
+        /// 1: the ephemeris.
+        Ephemeris = 1,
+        /// 2: the almanac.
+        Almanac = 2,
+        /// 3: `AssistNow` Offline.
+        AssistNowOffline = 3,
+        /// 4: `AssistNow` Autonomous.
+        AssistNowAutonomous = 4,
+    }
+    /// 5 to 7: other.
+    Other(u8)
 }
 
 /// `UBX-NAV-SAT`'s header (pp. 381-382; TIM 2.25 p. 117), before its
@@ -767,13 +861,12 @@ pub struct SatelliteInfo {
     pub azimuth: Degrees<i16>,
     /// `prRes`: its pseudorange residual.
     pub residual: Decimeters,
-    /// `qualityInd`, 0 to 7: 0 no signal, 1 searching, 2 acquired, 3
-    /// unusable, 4 code locked, 5 to 7 code and carrier locked.
-    pub quality: u8,
+    /// `qualityInd`.
+    pub quality: SignalQuality,
     /// `svUsed`: whether the fix uses it.
     pub used: bool,
     /// `health`.
-    pub health: SatelliteHealth,
+    pub health: Coded<SatelliteHealth>,
     /// `diffCorr`: differential correction data is available.
     pub differential: bool,
     /// `smoothed`: carrier smoothed pseudorange used.
@@ -811,19 +904,15 @@ impl SatelliteInfo {
         let flags = fields.u32(8);
         let bit = |place: u32| flags & (1 << place) != 0;
         Self {
-            system: System::new(fields.u8(0)),
+            system: Coded::new(fields.u8(0)),
             id: SatelliteId(fields.u8(1)),
             signal: DecibelHertz(fields.u8(2)),
             elevation: Degrees(fields.i8(3)),
             azimuth: Degrees(fields.i16(4)),
             residual: Decimeters(fields.i16(6)),
-            quality: bit_field(flags, SAT_QUALITY_SHIFT, SAT_QUALITY_WIDTH),
+            quality: SignalQuality::new(bit_field(flags, SAT_QUALITY_SHIFT, SAT_QUALITY_WIDTH)),
             used: bit(SAT_USED),
-            health: match bit_field(flags, SAT_HEALTH_SHIFT, SAT_HEALTH_WIDTH) {
-                HEALTH_HEALTHY => SatelliteHealth::Healthy,
-                HEALTH_UNHEALTHY => SatelliteHealth::Unhealthy,
-                _ => SatelliteHealth::Unknown,
-            },
+            health: Coded::new(bit_field(flags, SAT_HEALTH_SHIFT, SAT_HEALTH_WIDTH)),
             differential: bit(SAT_DIFFERENTIAL),
             smoothed: bit(SAT_SMOOTHED),
             orbit_source: OrbitSource::new(bit_field(flags, SAT_ORBIT_SHIFT, SAT_ORBIT_WIDTH)),

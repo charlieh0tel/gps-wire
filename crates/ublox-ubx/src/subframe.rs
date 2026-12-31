@@ -37,6 +37,7 @@ use core::marker::PhantomData;
 use core::ops::RangeInclusive;
 
 use crate::units::unit;
+use gps_types::codec::Coded;
 use gps_types::units::DayOfWeek;
 use gps_types::units::Seconds;
 use gps_types::units::WeekModulo256;
@@ -207,14 +208,26 @@ pub struct Handover {
     pub subframe: u8,
 }
 
+coded_type! {
+    /// The code commanded on for L2's in-phase component: subframe 1's
+    /// word 3, bits 11 and 12 (section 20.3.3.3.1.2, p. 93), which gives
+    /// `00` and `11` as invalid.
+    L2Code {
+        /// `01`: the P code.
+        P = 1,
+        /// `10`: the C/A code.
+        CourseAcquisition = 2,
+    }
+}
+
 /// Subframe 1 (section 20.3.3.3, Table 20-I): the satellite's clock and
 /// health.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Subframe1 {
     /// Word 3, bits 1 to 10: the week, modulo 1024.
     pub week: WeekModulo1024,
-    /// Word 3, bits 11 and 12: the codes on L2.
-    pub l2_codes: u8,
+    /// Word 3, bits 11 and 12: the code on L2.
+    pub l2_codes: Coded<L2Code>,
     /// Word 3, bits 13 to 16: the URA index.
     pub ura: u8,
     /// Word 3, bits 17 to 22: the satellite's health.
@@ -239,7 +252,7 @@ impl Subframe1 {
     fn parse(words: &Words) -> Self {
         Self {
             week: WeekModulo1024(narrow(words.unsigned(3, 1, 10))),
-            l2_codes: narrow(words.unsigned(3, 11, 2)),
+            l2_codes: Coded::new(narrow(words.unsigned(3, 11, 2))),
             ura: narrow(words.unsigned(3, 13, 4)),
             health: narrow(words.unsigned(3, 17, 6)),
             iodc: Iodc(narrow(

@@ -42,3 +42,29 @@ impl<T: Copy> Coded<T> {
         }
     }
 }
+
+/// A field's meanings, each the manual's for one code of a byte.
+pub trait Code: Copy {
+    /// The meaning of `code`, `None` for a code the manual gives none.
+    fn from_code(code: u8) -> Option<Self>;
+
+    /// Its code.
+    fn code(self) -> u8;
+}
+
+impl<T: Code> Coded<T> {
+    /// A code as sent.
+    #[must_use]
+    pub fn new(code: u8) -> Self {
+        T::from_code(code).map_or(Self::Unknown(code), Self::Known)
+    }
+
+    /// The code as sent.
+    #[must_use]
+    pub fn code(self) -> u8 {
+        match self {
+            Self::Known(value) => value.code(),
+            Self::Unknown(code) => code,
+        }
+    }
+}

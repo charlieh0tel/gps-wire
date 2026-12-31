@@ -6,6 +6,7 @@ use crate::units::Centimeters;
 use crate::units::Picoseconds;
 use crate::units::SquareMillimeters;
 use crate::units::SubMilliseconds;
+use gps_types::codec::Coded;
 use gps_types::units::Milliseconds;
 use gps_types::units::Seconds;
 use gps_types::units::Week;
@@ -25,6 +26,53 @@ const TP_NOT_LOCKED: u8 = 1 << 5;
 const TP_REFERENCE_SHIFT: u32 = 0;
 const TP_STANDARD_SHIFT: u32 = 4;
 const TP_REFERENCE_WIDTH: u32 = 4;
+
+coded_type! {
+    /// `TIM-TP`'s `timeRefGnss`: the system whose time the pulse is
+    /// in, when the time base is a system's (p. 434; TIM 2.25 p. 168).
+    TimeReferenceSystem {
+        /// 0: GPS.
+        Gps = 0,
+        /// 1: GLONASS.
+        Glonass = 1,
+        /// 2: `BeiDou`.
+        BeiDou = 2,
+        /// 3: Galileo.
+        Galileo = 3,
+        /// 4: `NavIC`.
+        NavIc = 4,
+        /// 15: unknown.
+        Unknown = 15,
+    }
+}
+
+coded_type! {
+    /// `TIM-TP`'s `utcStandard`: the UTC standard, when the time base
+    /// is UTC (p. 434; TIM 2.25 p. 168).  Not `CFG-NAV5`'s
+    /// [`UtcStandard`](crate::cfg::UtcStandard), whose codes differ.
+    UtcStandardId {
+        /// 0: information not available.
+        NotAvailable = 0,
+        /// 1: the Communications Research Laboratory, Tokyo, Japan.
+        Crl = 1,
+        /// 2: the National Institute of Standards and Technology.
+        Nist = 2,
+        /// 3: the U.S. Naval Observatory.
+        Usno = 3,
+        /// 4: the International Bureau of Weights and Measures.
+        Bipm = 4,
+        /// 5: European laboratories.
+        European = 5,
+        /// 6: the former Soviet Union.
+        SovietUnion = 6,
+        /// 7: the National Time Service Center, China.
+        Ntsc = 7,
+        /// 8: the National Physics Laboratory India.
+        Npli = 8,
+        /// 15: unknown.
+        Unknown = 15,
+    }
+}
 
 /// `UBX-TIM-TP` (section 32.20.8, pp. 432-433; TIM 2.25 section 3.18.3,
 /// pp. 167-169), every field: the next time pulse.  The receiver sends
@@ -53,12 +101,10 @@ pub struct TimTp {
     /// `raim`: whether the receiver's (T)RAIM is active; `None` when
     /// it has no information.
     pub raim: Option<bool>,
-    /// `timeRefGnss`: the system whose time the pulse is in, when the
-    /// time base is a system's: 0 GPS, 1 GLONASS, 2 `BeiDou`, 3 Galileo, 4
-    /// `NavIC`, 15 unknown.
-    pub time_reference: u8,
-    /// `utcStandard`: the UTC standard, when the time base is UTC.
-    pub utc_standard: u8,
+    /// `timeRefGnss`.
+    pub time_reference: Coded<TimeReferenceSystem>,
+    /// `utcStandard`.
+    pub utc_standard: Coded<UtcStandardId>,
 }
 
 impl TimTp {
@@ -78,8 +124,12 @@ impl TimTp {
                 TP_RAIM_ACTIVE => Some(true),
                 _ => None,
             },
-            time_reference: bit_field(reference, TP_REFERENCE_SHIFT, TP_REFERENCE_WIDTH),
-            utc_standard: bit_field(reference, TP_STANDARD_SHIFT, TP_REFERENCE_WIDTH),
+            time_reference: Coded::new(bit_field(
+                reference,
+                TP_REFERENCE_SHIFT,
+                TP_REFERENCE_WIDTH,
+            )),
+            utc_standard: Coded::new(bit_field(reference, TP_STANDARD_SHIFT, TP_REFERENCE_WIDTH)),
         }
     }
 }
@@ -102,10 +152,12 @@ pub struct TimSvin {
     pub variance: SquareMillimeters,
     /// `obs`: the position observations used.
     pub observations: u32,
-    /// `valid`: 1 the position is valid, otherwise 0.
-    pub valid: u8,
-    /// `active`: 1 the survey-in is in progress, otherwise 0.
-    pub active: u8,
+    /// `valid`: the position is valid.  The documents give 1 valid,
+    /// otherwise 0; a byte other than 0 is taken as 1.
+    pub valid: bool,
+    /// `active`: the survey-in is in progress.  The documents give 1 in
+    /// progress, otherwise 0; a byte other than 0 is taken as 1.
+    pub active: bool,
 }
 
 impl TimSvin {
@@ -117,8 +169,8 @@ impl TimSvin {
             z: Centimeters(fields.i32(12)),
             variance: SquareMillimeters(fields.u32(16)),
             observations: fields.u32(20),
-            valid: fields.u8(24),
-            active: fields.u8(25),
+            valid: fields.u8(24) != 0,
+            active: fields.u8(25) != 0,
         }
     }
 }

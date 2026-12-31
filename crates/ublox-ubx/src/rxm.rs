@@ -288,7 +288,7 @@ impl Measurement {
             pseudorange: F64Bits::from_bits(fields.u64(0)),
             carrier_phase: F64Bits::from_bits(fields.u64(8)),
             doppler: F32Bits::from_bits(fields.u32(16)),
-            system: System::new(fields.u8(20)),
+            system: Coded::new(fields.u8(20)),
             id: SatelliteId(fields.u8(21)),
             signal_id: fields.u8(22),
             frequency: fields.u8(23),
@@ -372,7 +372,7 @@ impl<'a> RxmSfrbx<'a> {
         let words = payload.get(SFRBX_HEADER..)?;
         let count = fields.u8(SFRBX_COUNT);
         (usize::from(count) * SFRBX_WORD == words.len()).then(|| Self {
-            system: System::new(fields.u8(0)),
+            system: Coded::new(fields.u8(0)),
             id: SatelliteId(fields.u8(1)),
             signal_id: fields.u8(2),
             frequency: fields.u8(3),
