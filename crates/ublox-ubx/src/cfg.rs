@@ -579,6 +579,9 @@ impl GnssFlags {
     pub const BEIDOU_B2I: Self = Self::signals(0x10);
     /// `sigCfgMask` 0x80 of `BeiDou`: B2A.
     pub const BEIDOU_B2A: Self = Self::signals(0x80);
+    /// `sigCfgMask` 0x01 of IMES: L1 (TIM 2.20 p. 67).  The M8
+    /// document's list gives IMES no signal (p. 209).
+    pub const IMES_L1: Self = Self::signals(0x01);
     /// `sigCfgMask` 0x01 of QZSS: L1C/A.
     pub const QZSS_L1CA: Self = Self::signals(0x01);
     /// `sigCfgMask` 0x04 of QZSS: L1S.
