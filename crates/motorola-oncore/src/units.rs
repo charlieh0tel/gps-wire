@@ -13,3 +13,8 @@ pub struct OffsetHertz(pub u32);
 /// +125.0 degrees (M12+ p. 159).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct HalfDegreesCelsius(pub i16);
+
+/// A satellite's signal strength as `@@Ha` sends it, 0 to 255, in no
+/// unit the guide gives (M12+ p. 158).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct SignalStrength(pub u8);

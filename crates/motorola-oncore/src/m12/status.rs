@@ -21,6 +21,7 @@ use crate::m12::message::OutputRate;
 use crate::m12::message::encode_rate;
 use crate::units::HalfDegreesCelsius;
 use crate::units::OffsetHertz;
+use crate::units::SignalStrength;
 use crate::values::Tracking;
 use gps_types::codec::NoRoom;
 use gps_types::units::Centimeters;
@@ -29,10 +30,12 @@ use gps_types::units::Hours;
 use gps_types::units::MilliArcSeconds;
 use gps_types::units::Minutes;
 use gps_types::units::Nanoseconds;
+use gps_types::units::SatelliteId;
 use gps_types::units::Seconds;
 use gps_types::units::TenthDegrees;
 use gps_types::units::Tenths;
 use gps_types::values::DateTime;
+use gps_types::values::Iode;
 use gps_types::values::Position;
 use gps_types::values::TimeBase;
 use gps_types::values::Ura;
@@ -158,13 +161,13 @@ impl ChannelStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Channel {
     /// The satellite's ID, its SVID, which the guide gives as 0 to 37.
-    pub satellite_id: u8,
+    pub satellite_id: SatelliteId,
     /// How far the channel has got with it, 0 to 8.
     pub mode: Coded<Tracking>,
-    /// Its signal strength, 0 to 255, in no unit the guide gives.
-    pub signal: u8,
-    /// The issue of data of its ephemeris, IODE.
-    pub iode: u8,
+    /// Its signal strength.
+    pub signal: SignalStrength,
+    /// The issue of data of its ephemeris, IODE, 0 to 255.
+    pub iode: Iode,
     /// The channel's status.
     pub status: ChannelStatus,
 }
@@ -497,10 +500,10 @@ impl PositionStatus {
         let visible = reader.u8();
         let tracked = reader.u8();
         let channels = core::array::from_fn(|_| Channel {
-            satellite_id: reader.u8(),
+            satellite_id: SatelliteId(reader.u8()),
             mode: tracking(reader.u8()),
-            signal: reader.u8(),
-            iode: reader.u8(),
+            signal: SignalStrength(reader.u8()),
+            iode: Iode(reader.u8()),
             status: ChannelStatus(reader.u16()),
         });
         let receiver_status = ReceiverStatus(reader.u16());

@@ -25,6 +25,8 @@ use gps_types::units::DayOfWeek;
 use gps_types::units::Seconds;
 use gps_types::units::WeekModulo256;
 use gps_types::units::WeekModulo1024;
+use gps_types::values::Iodc;
+use gps_types::values::Iode;
 
 /// A subframe's bits, set by their numbers in the subframe.  The
 /// crate's tests build `RXM-SFRBX` of them too.
@@ -123,7 +125,7 @@ fn subframe_1_clock_and_health() {
             l2_codes: 1,
             ura: 3,
             health: 42,
-            iodc: 0x2a5,
+            iodc: Iodc(0x2a5),
             l2_p_data_off: true,
             group_delay: Scaled::new(-12),
             toc: Scaled::new(22_500),
@@ -159,7 +161,7 @@ fn subframe_2_ephemeris() {
     assert_eq!(
         body(&bits, 2),
         Body::Subframe2(Subframe2 {
-            iode: 0x5a,
+            iode: Iode(0x5a),
             crs: Scaled::new(-1_000),
             mean_motion_difference: Scaled::new(12_345),
             mean_anomaly: Scaled::new(mean_anomaly),
@@ -203,7 +205,7 @@ fn subframe_3_ephemeris() {
             crc: Scaled::new(8_000),
             perigee: Scaled::new(perigee),
             right_ascension_rate: Scaled::new(-8_000),
-            iode: 0x5a,
+            iode: Iode(0x5a),
             inclination_rate: Scaled::new(-100),
         })
     );

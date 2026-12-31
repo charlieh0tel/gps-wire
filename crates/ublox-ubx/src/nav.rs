@@ -22,6 +22,7 @@ use gps_types::units::Decimeters;
 use gps_types::units::Degrees;
 use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
+use gps_types::units::SatelliteId;
 use gps_types::units::Seconds;
 use gps_types::units::Week;
 
@@ -756,7 +757,7 @@ pub struct SatelliteInfo {
     /// [`SYSTEM_GPS`](crate::message::SYSTEM_GPS) for GPS.
     pub system: u8,
     /// `svId`: its number in that system.
-    pub id: u8,
+    pub id: SatelliteId,
     /// `cno`: its signal.
     pub signal: DecibelHertz,
     /// `elev`: its elevation, not known if beyond 90 either way.
@@ -810,7 +811,7 @@ impl SatelliteInfo {
         let bit = |place: u32| flags & (1 << place) != 0;
         Self {
             system: fields.u8(0),
-            id: fields.u8(1),
+            id: SatelliteId(fields.u8(1)),
             signal: DecibelHertz(fields.u8(2)),
             elevation: Degrees(fields.i8(3)),
             azimuth: Degrees(fields.i16(4)),

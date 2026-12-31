@@ -16,6 +16,7 @@ use crate::units::Millimeters;
 use crate::units::unit;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Milliseconds;
+use gps_types::units::SatelliteId;
 use gps_types::units::Seconds;
 use gps_types::units::Week;
 
@@ -214,7 +215,7 @@ pub struct Measurement {
     /// `gnssId`: which system's satellite, [`SYSTEM_GPS`] for GPS.
     pub system: u8,
     /// `svId`: its number in that system.
-    pub id: u8,
+    pub id: SatelliteId,
     /// `sigId`: which of the satellite's signals, as sent, a
     /// `SIGNAL_*` of [`message`](crate::message) with [`Self::system`].
     /// The second version's, from protocol version 27 (p. 413);
@@ -261,7 +262,7 @@ impl Measurement {
             carrier_phase: F64Bits::from_bits(fields.u64(8)),
             doppler: F32Bits::from_bits(fields.u32(16)),
             system: fields.u8(20),
-            id: fields.u8(21),
+            id: SatelliteId(fields.u8(21)),
             signal_id: fields.u8(22),
             frequency: fields.u8(23),
             lock_time: Milliseconds(fields.u16(24)),
@@ -318,7 +319,7 @@ pub struct RxmSfrbx<'a> {
     /// `gnssId`: which system's satellite, [`SYSTEM_GPS`] for GPS.
     pub system: u8,
     /// `svId`: its number in that system.
-    pub id: u8,
+    pub id: SatelliteId,
     /// `freqId`: a GLONASS satellite's frequency slot plus 7.
     pub frequency: u8,
     /// `sigId`: which of the satellite's signals, a `SIGNAL_*` of
@@ -345,7 +346,7 @@ impl<'a> RxmSfrbx<'a> {
         let count = fields.u8(SFRBX_COUNT);
         (usize::from(count) * SFRBX_WORD == words.len()).then(|| Self {
             system: fields.u8(0),
-            id: fields.u8(1),
+            id: SatelliteId(fields.u8(1)),
             signal_id: fields.u8(2),
             frequency: fields.u8(3),
             count,

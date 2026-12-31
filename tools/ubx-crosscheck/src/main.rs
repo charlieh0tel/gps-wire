@@ -328,7 +328,7 @@ fn nav_sat_header(line: &mut Line, header: &NavSatHeader) {
 
 fn satellite(line: &mut Line, index: usize, satellite: &SatelliteInfo) {
     line.indexed("system", index, satellite.system);
-    line.indexed("id", index, satellite.id);
+    line.indexed("id", index, satellite.id.0);
     line.indexed("signal", index, satellite.signal.0);
     line.indexed("elevation", index, satellite.elevation.0);
     line.indexed("azimuth", index, satellite.azimuth.0);
@@ -380,7 +380,7 @@ fn measurement(line: &mut Line, index: usize, measurement: &Measurement) {
     line.indexed("carrier_phase", index, measurement.carrier_phase.bits);
     line.indexed("doppler", index, measurement.doppler.bits);
     line.indexed("system", index, measurement.system);
-    line.indexed("id", index, measurement.id);
+    line.indexed("id", index, measurement.id.0);
     line.indexed("signal_id", index, measurement.signal_id);
     line.indexed("frequency", index, measurement.frequency);
     line.indexed("lock_time", index, measurement.lock_time.0);
@@ -549,7 +549,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
         Message::NavEoe(m) => line.field("time_of_week", m.time_of_week.0),
         Message::RxmSfrbx(m) => {
             line.field("system", m.system);
-            line.field("id", m.id);
+            line.field("id", m.id.0);
             line.field("signal_id", m.signal_id);
             line.field("frequency", m.frequency);
             line.field("count", m.count);

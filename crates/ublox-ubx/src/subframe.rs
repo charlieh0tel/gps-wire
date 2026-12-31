@@ -41,6 +41,8 @@ use gps_types::units::DayOfWeek;
 use gps_types::units::Seconds;
 use gps_types::units::WeekModulo256;
 use gps_types::units::WeekModulo1024;
+use gps_types::values::Iodc;
+use gps_types::values::Iode;
 
 /// A subframe's words.
 pub const WORDS: usize = 10;
@@ -218,7 +220,7 @@ pub struct Subframe1 {
     /// Word 3, bits 17 to 22: the satellite's health.
     pub health: u8,
     /// Word 3, bits 23 and 24, and word 8, bits 1 to 8: IODC.
-    pub iodc: u16,
+    pub iodc: Iodc,
     /// Word 4, bit 1: the L2 P code's data is off.
     pub l2_p_data_off: bool,
     /// Word 7, bits 17 to 24: `TGD`, the group delay.
@@ -240,7 +242,9 @@ impl Subframe1 {
             l2_codes: narrow(words.unsigned(3, 11, 2)),
             ura: narrow(words.unsigned(3, 13, 4)),
             health: narrow(words.unsigned(3, 17, 6)),
-            iodc: narrow((words.unsigned(3, 23, 2) << 8) | words.unsigned(8, 1, 8)),
+            iodc: Iodc(narrow(
+                (words.unsigned(3, 23, 2) << 8) | words.unsigned(8, 1, 8),
+            )),
             l2_p_data_off: words.unsigned(4, 1, 1) != 0,
             group_delay: Scaled::new(narrow(words.signed(7, 17, 8))),
             toc: Scaled::new(narrow(words.unsigned(8, 9, 16))),
@@ -256,7 +260,7 @@ impl Subframe1 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Subframe2 {
     /// Word 3, bits 1 to 8: IODE.
-    pub iode: u8,
+    pub iode: Iode,
     /// Word 3, bits 9 to 24: `Crs`, the orbit radius's sine correction.
     pub crs: Scaled<i16, unit::Meter, -5>,
     /// Word 4, bits 1 to 16: delta n, the mean motion's difference from
@@ -286,7 +290,7 @@ pub struct Subframe2 {
 impl Subframe2 {
     fn parse(words: &Words) -> Self {
         Self {
-            iode: narrow(words.unsigned(3, 1, 8)),
+            iode: Iode(narrow(words.unsigned(3, 1, 8))),
             crs: Scaled::new(narrow(words.signed(3, 9, 16))),
             mean_motion_difference: Scaled::new(narrow(words.signed(4, 1, 16))),
             mean_anomaly: Scaled::new(words.joined(4, 8, 24).cast_signed()),
@@ -323,7 +327,7 @@ pub struct Subframe3 {
     /// Word 9: `OMEGADOT`, the rate of right ascension.
     pub right_ascension_rate: Scaled<i32, unit::SemiCirclePerSecond, -43>,
     /// Word 10, bits 1 to 8: IODE.
-    pub iode: u8,
+    pub iode: Iode,
     /// Word 10, bits 9 to 22: `IDOT`, the rate of inclination.
     pub inclination_rate: Scaled<i16, unit::SemiCirclePerSecond, -43>,
 }
@@ -338,7 +342,7 @@ impl Subframe3 {
             crc: Scaled::new(narrow(words.signed(7, 1, 16))),
             perigee: Scaled::new(words.joined(7, 8, 24).cast_signed()),
             right_ascension_rate: Scaled::new(words.signed(9, 1, 24)),
-            iode: narrow(words.unsigned(10, 1, 8)),
+            iode: Iode(narrow(words.unsigned(10, 1, 8))),
             inclination_rate: Scaled::new(narrow(words.signed(10, 9, 14))),
         }
     }

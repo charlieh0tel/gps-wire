@@ -74,6 +74,7 @@ use crate::message::CJ_RECEIVER_ID;
 use crate::message::GJ_LEAP_SECOND_PENDING;
 use crate::units::HalfDegreesCelsius;
 use crate::units::OffsetHertz;
+use crate::units::SignalStrength;
 use crate::values::AtmosphericCorrection;
 use crate::values::PulseMode;
 use crate::values::RaimAbility;
@@ -88,8 +89,10 @@ use gps_types::units::MilliArcSeconds;
 use gps_types::units::Minutes;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Prn;
+use gps_types::units::SatelliteId;
 use gps_types::units::Seconds;
 use gps_types::values::DateTime;
+use gps_types::values::Iode;
 use gps_types::values::TimeBase;
 
 /// A frame of `id` with `data`.
@@ -775,9 +778,12 @@ fn a_stream_of_status_messages_deframes_and_decodes() {
     assert_eq!(status.unfiltered.ellipsoid, Centimeters(18_100));
     assert_eq!((status.visible, status.tracked), (9, 1));
     let channel = status.channels[0];
-    assert_eq!(channel.satellite_id, 7);
+    assert_eq!(channel.satellite_id, SatelliteId(7));
     assert_eq!(channel.mode, Coded::Known(Tracking::Position));
-    assert_eq!((channel.signal, channel.iode), (200, 33));
+    assert_eq!(
+        (channel.signal, channel.iode),
+        (SignalStrength(200), Iode(33))
+    );
     assert!(channel.status.used_for_time());
     assert!(channel.status.used_for_position());
     assert!(channel.status.unhealthy());
@@ -811,12 +817,12 @@ fn a_stream_of_status_messages_deframes_and_decodes() {
     assert_eq!(time_raim.removed.len(), 2);
     assert_eq!(time_raim.sigma, Nanoseconds(21));
     assert_eq!(time_raim.sawtooth, Nanoseconds(-5));
-    assert_eq!(time_raim.channels[0].satellite_id, 7);
+    assert_eq!(time_raim.channels[0].satellite_id, SatelliteId(7));
     assert_eq!(
         time_raim.channels[0].time_estimate,
         Nanoseconds(999_999_999)
     );
-    assert_eq!(time_raim.channels[11].satellite_id, 0);
+    assert_eq!(time_raim.channels[11].satellite_id, SatelliteId(0));
 }
 
 /// The data of a frame of `id` of the length the M12+ table gives it.

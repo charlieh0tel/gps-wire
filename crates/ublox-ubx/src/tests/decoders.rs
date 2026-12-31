@@ -85,6 +85,7 @@ use gps_types::units::Decimeters;
 use gps_types::units::Degrees;
 use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
+use gps_types::units::SatelliteId;
 use gps_types::units::Seconds;
 use gps_types::units::Week;
 use gps_types::units::WeekModulo1024;
@@ -421,7 +422,13 @@ fn nav_sat_every_flag() {
             none.elevation,
             none.azimuth
         ),
-        (0, 7, DecibelHertz(45), Degrees(-5), Degrees(-17))
+        (
+            0,
+            SatelliteId(7),
+            DecibelHertz(45),
+            Degrees(-5),
+            Degrees(-17)
+        )
     );
     assert_eq!(none.residual, Decimeters(-123));
     assert_eq!(none.orbit_source, OrbitSource::None);
@@ -541,7 +548,7 @@ fn rxm_rawx_every_field() {
             carrier_phase: CARRIER_PHASE,
             doppler: DOPPLER,
             system: 0,
-            id: 5,
+            id: SatelliteId(5),
             signal_id: 3,
             frequency: 9,
             lock_time: Milliseconds(64_500),
@@ -555,7 +562,7 @@ fn rxm_rawx_every_field() {
             half_cycle_subtracted: false,
         }
     );
-    assert_eq!(second.id, 6);
+    assert_eq!(second.id, SatelliteId(6));
     assert!(!second.pseudorange_valid);
     assert!(second.carrier_phase_valid && second.half_cycle_valid && second.half_cycle_subtracted);
     assert_eq!(Message::RxmRawx(rawx).epoch(), None);
@@ -618,7 +625,7 @@ fn rxm_sfrbx_every_field() {
             subframe.channel,
             subframe.version
         ),
-        (0, 17, 5, 3, 10, 6, 2)
+        (0, SatelliteId(17), 5, 3, 10, 6, 2)
     );
     assert_eq!(subframe.words().collect::<Vec<_>>(), words);
     assert_eq!(Message::RxmSfrbx(subframe).epoch(), None);
