@@ -18,6 +18,9 @@ use std::io::BufWriter;
 use std::io::Write as _;
 use std::process::ExitCode;
 
+use ublox_ubx::cfg::FrequencyPeriod;
+use ublox_ubx::cfg::PulseLengthRatio;
+use ublox_ubx::cfg::TimeModePosition;
 use ublox_ubx::frame::Deframer;
 use ublox_ubx::frame::Event;
 use ublox_ubx::frame::MessageId;
@@ -44,6 +47,14 @@ use ublox_ubx::rxm::RxmRawx;
 use ublox_ubx::rxm::RxmRawxHeader;
 use ublox_ubx::val::ConfigKey;
 use ublox_ubx::val::ITEMS_MOST;
+
+/// `CFG-TMODE2`'s `flags`' `lla` (p. 267), which ublox-ubx gives as the
+/// position's variant, out of `flags`.
+const LLA: u16 = 1 << 0;
+/// `CFG-TP5`'s `flags`' `isFreq` and `isLength` (p. 273), which
+/// ublox-ubx gives as the fields' variants, out of `flags`.
+const IS_FREQUENCY: u32 = 1 << 3;
+const IS_LENGTH: u32 = 1 << 4;
 
 /// The seed when none is given.
 const SEED_DEFAULT: u64 = 1;
@@ -627,11 +638,19 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("active", m.active);
         }
         Message::CfgTmode2(m) => {
+            let (lla, first, second, third) = match m.position {
+                TimeModePosition::Ecef { x, y, z } => (0, x.0, y.0, z.0),
+                TimeModePosition::Lla {
+                    latitude,
+                    longitude,
+                    altitude,
+                } => (LLA, latitude.0, longitude.0, altitude.0),
+            };
             line.field("time_mode", m.time_mode.value());
-            line.field("flags", m.flags.0);
-            line.field("ecef_x_or_latitude", m.ecef_x_or_latitude);
-            line.field("ecef_y_or_longitude", m.ecef_y_or_longitude);
-            line.field("ecef_z_or_altitude", m.ecef_z_or_altitude.0);
+            line.field("flags", m.flags.0 | lla);
+            line.field("ecef_x_or_latitude", first);
+            line.field("ecef_y_or_longitude", second);
+            line.field("ecef_z_or_altitude", third);
             line.field("fixed_position_accuracy", m.fixed_position_accuracy.0);
             line.field("survey_in_minimum_duration", m.survey_in_minimum_duration.0);
             line.field("survey_in_accuracy_limit", m.survey_in_accuracy_limit.0);
@@ -640,12 +659,22 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("time_pulse", m.time_pulse.value());
             line.field("antenna_cable_delay", m.antenna_cable_delay.0);
             line.field("rf_group_delay", m.rf_group_delay.0);
-            line.field("frequency_period", m.frequency_period);
-            line.field("frequency_period_locked", m.frequency_period_locked);
-            line.field("pulse_length_ratio", m.pulse_length_ratio);
-            line.field("pulse_length_ratio_locked", m.pulse_length_ratio_locked);
+            let (is_frequency, period, period_locked) = match m.frequency_period {
+                FrequencyPeriod::Period { period, locked } => (0, period.0, locked.0),
+                FrequencyPeriod::Frequency { frequency, locked } => {
+                    (IS_FREQUENCY, frequency.0, locked.0)
+                }
+            };
+            let (is_length, length, length_locked) = match m.pulse_length_ratio {
+                PulseLengthRatio::Length { length, locked } => (IS_LENGTH, length.0, locked.0),
+                PulseLengthRatio::DutyCycle { ratio, locked } => (0, ratio.0, locked.0),
+            };
+            line.field("frequency_period", period);
+            line.field("frequency_period_locked", period_locked);
+            line.field("pulse_length_ratio", length);
+            line.field("pulse_length_ratio_locked", length_locked);
             line.field("user_config_delay", m.user_config_delay.0);
-            line.field("flags", m.flags.0);
+            line.field("flags", m.flags.0 | is_frequency | is_length);
         }
         Message::CfgValGet(m) => {
             line.field("layer", m.layer.value());

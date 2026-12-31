@@ -156,6 +156,11 @@ pub struct Deciseconds(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Milliseconds<T>(pub T);
 
+/// A count of microseconds: a time pulse's period or length (UBX's
+/// `CFG-TP5`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Microseconds<T>(pub T);
+
 /// A count of nanoseconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Nanoseconds<T>(pub T);
@@ -207,9 +212,10 @@ pub struct CentimetersPerSecond(pub u16);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct MillimetersPerSecond(pub i16);
 
-/// A frequency in hertz: a satellite's Doppler (p. 75).
+/// A frequency in hertz: signed, a satellite's Doppler (p. 75);
+/// unsigned, a time pulse's frequency (UBX's `CFG-TP5`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Hertz(pub i16);
+pub struct Hertz<T>(pub T);
 
 /// A carrier-to-noise density in dB-Hz: a satellite's signal (`@@Ea`,
 /// UT p. 6.20).

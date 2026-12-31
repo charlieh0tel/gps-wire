@@ -3,7 +3,8 @@
 
 /// A frequency offset in hertz, unsigned: `@@Ha`'s oscillator offset,
 /// which the guide gives as 0 to 250000 Hz (M12+ p. 159).  Unlike
-/// [`Hertz`](gps_types::units::Hertz), a Doppler of two signed bytes, it has four bytes.
+/// [`Hertz`](gps_types::units::Hertz)`<i16>`, a Doppler of two signed
+/// bytes, it has four bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct OffsetHertz(pub u32);
 

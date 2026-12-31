@@ -93,6 +93,11 @@ pub struct BitsPerSecond(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct EightBytes(pub u16);
 
+/// A dimensionless figure in units of 2^-32: a time pulse's duty
+/// cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct BinaryFraction(pub u32);
+
 /// The units a [`Scaled`](crate::subframe::Scaled), an [`F32Bits`] or
 /// an [`F64Bits`] is in.  Each is a type with no values, there to tell
 /// one unit from another.
