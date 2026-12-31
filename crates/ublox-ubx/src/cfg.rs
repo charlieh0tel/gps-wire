@@ -116,9 +116,11 @@ bit_field_type! {
 
 /// `txReady`'s `pin` and `thres` fields: bits 2 to 6 and 7 to 15.
 const TX_READY_PIN_SHIFT: u32 = 2;
-const TX_READY_PIN_MASK: u16 = 0x1f;
 const TX_READY_THRESHOLD_SHIFT: u32 = 7;
-const TX_READY_THRESHOLD_MASK: u16 = 0x1ff;
+
+/// The highest PIO a five-bit pin field takes: `txReady`'s `pin` and
+/// `CFG-ANT`'s `pins` fields.
+const MOST_PIO: u8 = 0x1f;
 
 impl TxReady {
     /// `en`: the feature enabled for the port.
@@ -126,17 +128,29 @@ impl TxReady {
     /// `pol` set: low-active.  Clear is high-active.
     pub const LOW_ACTIVE: Self = Self(1 << 1);
 
-    /// `pin`: the PIO to use, its low five bits.
+    /// The highest PIO `pin` takes.
+    pub const MOST_PIN: u8 = MOST_PIO;
+    /// The most `thres` takes, its nine bits all set: 4088 bytes.
+    pub const MOST_THRESHOLD: EightBytes = EightBytes(0x1ff);
+
+    /// `pin`: the PIO to use.  `None` above [`Self::MOST_PIN`].
     #[must_use]
-    pub const fn pin(pin: u8) -> Self {
-        Self((pin as u16 & TX_READY_PIN_MASK) << TX_READY_PIN_SHIFT)
+    pub const fn pin(pin: u8) -> Option<Self> {
+        if pin > Self::MOST_PIN {
+            return None;
+        }
+        Some(Self((pin as u16) << TX_READY_PIN_SHIFT))
     }
 
-    /// `thres`: the pin goes active at this many bytes pending, its low
-    /// nine bits.
+    /// `thres`: the pin goes active at this many units of 8 bytes
+    /// pending; 0 is no threshold (p. 244).  `None` above
+    /// [`Self::MOST_THRESHOLD`].
     #[must_use]
-    pub const fn threshold(pending: EightBytes) -> Self {
-        Self((pending.0 & TX_READY_THRESHOLD_MASK) << TX_READY_THRESHOLD_SHIFT)
+    pub const fn threshold(pending: EightBytes) -> Option<Self> {
+        if pending.0 > Self::MOST_THRESHOLD.0 {
+            return None;
+        }
+        Some(Self(pending.0 << TX_READY_THRESHOLD_SHIFT))
     }
 }
 
@@ -358,7 +372,6 @@ bit_field_type! {
 
 /// `pins`' fields: `pinSwitch` bits 0 to 4, `pinSCD` 5 to 9, `pinOCD`
 /// 10 to 14.
-const PIN_MASK: u16 = 0x1f;
 const PIN_SWITCH_SHIFT: u32 = 0;
 const PIN_SHORT_SHIFT: u32 = 5;
 const PIN_OPEN_SHIFT: u32 = 10;
@@ -367,16 +380,25 @@ impl AntennaPins {
     /// `reconfig`: the receiver takes the pins given.
     pub const RECONFIGURE: Self = Self(1 << 15);
 
+    /// The highest PIO each pin field takes.
+    pub const MOST_PIN: u8 = MOST_PIO;
+
     /// `pinSwitch`, `pinSCD` and `pinOCD`: the PIOs switching the
-    /// supply, detecting a short and detecting an open antenna, each
-    /// its low five bits.
+    /// supply, detecting a short and detecting an open antenna.  `None`
+    /// if any is above [`Self::MOST_PIN`].
     #[must_use]
-    pub const fn new(switch: u8, short_circuit: u8, open_circuit: u8) -> Self {
-        Self(
-            (switch as u16 & PIN_MASK) << PIN_SWITCH_SHIFT
-                | (short_circuit as u16 & PIN_MASK) << PIN_SHORT_SHIFT
-                | (open_circuit as u16 & PIN_MASK) << PIN_OPEN_SHIFT,
-        )
+    pub const fn new(switch: u8, short_circuit: u8, open_circuit: u8) -> Option<Self> {
+        if switch > Self::MOST_PIN
+            || short_circuit > Self::MOST_PIN
+            || open_circuit > Self::MOST_PIN
+        {
+            return None;
+        }
+        Some(Self(
+            (switch as u16) << PIN_SWITCH_SHIFT
+                | (short_circuit as u16) << PIN_SHORT_SHIFT
+                | (open_circuit as u16) << PIN_OPEN_SHIFT,
+        ))
     }
 }
 

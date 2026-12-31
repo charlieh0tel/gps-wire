@@ -138,10 +138,16 @@ use gps_types::units::Week;
 
 /// `CFG-PRT`'s baud rate, in `PRT`.
 const BAUD_RATE: BitsPerSecond = BitsPerSecond(115_200);
-/// `txReady`'s `thres`, its widest value, and that value placed in bits
-/// 7 to 15 (p. 244).
-const WIDEST_THRESHOLD: EightBytes = EightBytes(0x1ff);
+/// `txReady`'s widest `thres` placed in bits 7 to 15, and its highest
+/// `pin` in bits 2 to 6 (p. 244).
 const WIDEST_THRESHOLD_BITS: u16 = 0xff80;
+const HIGHEST_TX_READY_PIN_BITS: u16 = 0x007c;
+/// `CFG-ANT`'s `pins` in `ANT`: `pinSwitch`, `pinSCD`, `pinOCD`.
+const ANT_PIN_SWITCH: u8 = 16;
+const ANT_PIN_SHORT: u8 = 15;
+const ANT_PIN_OPEN: u8 = 14;
+/// `pins` with each field its highest PIO, bits 0 to 14 (p. 192).
+const HIGHEST_ANTENNA_PINS_BITS: u16 = 0x7fff;
 
 /// The frames, as hex.
 const PRT: &str =
@@ -378,7 +384,9 @@ fn the_set_up_frames_are_reproduced() {
                     .union(AntennaFlags::SHORT_CIRCUIT_DETECTION)
                     .union(AntennaFlags::POWER_DOWN_ON_SHORT_CIRCUIT)
                     .union(AntennaFlags::RECOVERY),
-                pins: AntennaPins::new(16, 15, 14).union(AntennaPins::RECONFIGURE),
+                pins: AntennaPins::new(ANT_PIN_SWITCH, ANT_PIN_SHORT, ANT_PIN_OPEN)
+                    .unwrap()
+                    .union(AntennaPins::RECONFIGURE),
             }
             .encode(out)
         },
@@ -543,15 +551,36 @@ fn the_set_up_frames_are_reproduced() {
 }
 
 #[test]
-fn a_tx_ready_threshold_is_its_nine_bits() {
+fn a_tx_ready_threshold_is_its_nine_bits_or_none() {
     assert_eq!(
-        TxReady::threshold(WIDEST_THRESHOLD).0,
-        WIDEST_THRESHOLD_BITS
+        TxReady::threshold(TxReady::MOST_THRESHOLD).map(|bits| bits.0),
+        Some(WIDEST_THRESHOLD_BITS)
     );
     assert_eq!(
-        TxReady::threshold(EightBytes(WIDEST_THRESHOLD.0 + 1)),
-        TxReady::NONE
+        TxReady::threshold(EightBytes(TxReady::MOST_THRESHOLD.0 + 1)),
+        None
     );
+}
+
+#[test]
+fn a_tx_ready_pin_is_its_five_bits_or_none() {
+    assert_eq!(
+        TxReady::pin(TxReady::MOST_PIN).map(|bits| bits.0),
+        Some(HIGHEST_TX_READY_PIN_BITS)
+    );
+    assert_eq!(TxReady::pin(TxReady::MOST_PIN + 1), None);
+}
+
+#[test]
+fn antenna_pins_are_five_bits_each_or_none() {
+    let most = AntennaPins::MOST_PIN;
+    assert_eq!(
+        AntennaPins::new(most, most, most).map(|bits| bits.0),
+        Some(HIGHEST_ANTENNA_PINS_BITS)
+    );
+    assert_eq!(AntennaPins::new(most + 1, most, most), None);
+    assert_eq!(AntennaPins::new(most, most + 1, most), None);
+    assert_eq!(AntennaPins::new(most, most, most + 1), None);
 }
 
 #[test]
