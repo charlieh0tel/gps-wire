@@ -20,6 +20,7 @@ use crate::val::ITEMS_MOST;
 use crate::val::Layer;
 use crate::val::Layers;
 use crate::val::Transaction;
+use crate::val::VAL_HEADER;
 use gps_types::codec::Coded;
 
 /// `CFG-TP-TP1_ENA`, `L` (p. 235).
@@ -34,6 +35,25 @@ const RATE_ALL: ConfigKey = ConfigKey(0x3021_ffff);
 const MEASUREMENT_MS: u64 = 1_000;
 const BAUD: u64 = 115_200;
 const MASK: u64 = 0x0123_4567_89ab_cdef;
+/// The value bytes of `CFG-RATE-MEAS`, `U2` (p. 228), and of
+/// `CFG-UART1-BAUDRATE`, `U4` (p. 238).
+const MEASUREMENT_BYTES: usize = 2;
+const BAUD_BYTES: usize = 4;
+/// The longest item: a key ID, `U4`, and eight bytes (p. 181).
+const LONGEST_ITEM: usize = size_of::<u32>() + size_of::<u64>();
+/// A `CFG-VALGET` layer the document does not give (pp. 72-73).
+const UNDOCUMENTED_LAYER: u8 = 5;
+/// `CFG-VALSET`'s layers bits, RAM and BBR, and its actions start and
+/// apply (p. 75).
+const RAM: u8 = 1 << 0;
+const BBR: u8 = 1 << 1;
+const START: u8 = 1;
+const APPLY: u8 = 3;
+/// `CFG-VALGET`'s layers flash and default (pp. 72-73).
+const LAYER_FLASH: u8 = 2;
+const LAYER_DEFAULT: u8 = 7;
+/// One past the most an `L` item holds, 1 (p. 182).
+const BIT_PAST: u64 = 2;
 
 /// The items, one of each storage size.
 const ITEMS: [ConfigItem; 4] = [
@@ -60,11 +80,11 @@ const ITEMS: [ConfigItem; 4] = [
 fn items_data() -> Vec<u8> {
     let mut data = Vec::new();
     data.extend(ConfigKey::RATE_MEAS.0.to_le_bytes());
-    data.extend(&MEASUREMENT_MS.to_le_bytes()[..2]);
+    data.extend(&MEASUREMENT_MS.to_le_bytes()[..MEASUREMENT_BYTES]);
     data.extend(TP1_ENA.0.to_le_bytes());
     data.push(1);
     data.extend(ConfigKey::UART1_BAUDRATE.0.to_le_bytes());
-    data.extend(&BAUD.to_le_bytes()[..4]);
+    data.extend(&BAUD.to_le_bytes()[..BAUD_BYTES]);
     data.extend(SV_MASK_GPS.0.to_le_bytes());
     data.extend(MASK.to_le_bytes());
     data
@@ -73,7 +93,7 @@ fn items_data() -> Vec<u8> {
 /// What `message` encodes to, in a buffer that holds 64 of the longest
 /// items.
 fn encoded(message: &dyn Encode) -> Result<Vec<u8>, EncodeError> {
-    let mut out = [0; OVERHEAD + 4 + 12 * ITEMS_MOST];
+    let mut out = [0; OVERHEAD + VAL_HEADER + LONGEST_ITEM * ITEMS_MOST];
     message
         .encode(&mut out)
         .map(|length| out[..length].to_vec())
@@ -83,7 +103,7 @@ fn encoded(message: &dyn Encode) -> Result<Vec<u8>, EncodeError> {
 /// reserved bytes, the items (p. 74).
 #[test]
 fn valset_without_a_transaction_is_version_0() {
-    let mut payload = std::vec![0, 0b001, 0, 0];
+    let mut payload = std::vec![0, RAM, 0, 0];
     payload.extend(items_data());
     let set = CfgValSet {
         layers: Layers::RAM,
@@ -96,21 +116,25 @@ fn valset_without_a_transaction_is_version_0() {
 /// The second version: version 1, the layers, the action (p. 75).
 #[test]
 fn valset_with_a_transaction_is_version_1() {
-    let mut payload = std::vec![1, 0b011, 1, 0];
+    let layers = Layers::RAM.union(Layers::BBR);
+    let mut payload = std::vec![1, RAM | BBR, START, 0];
     payload.extend(items_data());
     let set = CfgValSet {
-        layers: Layers::RAM.union(Layers::BBR),
+        layers,
         transaction: Some(Transaction::Start),
         items: &ITEMS,
     };
     assert_eq!(encoded(&set), Ok(frame(CFG_VALSET, &payload)));
     // Applying may carry no items (p. 75).
     let apply = CfgValSet {
-        layers: Layers::RAM.union(Layers::BBR),
+        layers,
         transaction: Some(Transaction::Apply),
         items: &[],
     };
-    assert_eq!(encoded(&apply), Ok(frame(CFG_VALSET, &[1, 0b011, 3, 0])));
+    assert_eq!(
+        encoded(&apply),
+        Ok(frame(CFG_VALSET, &[1, RAM | BBR, APPLY, 0]))
+    );
 }
 
 /// `items` set in RAM, without a transaction.
@@ -134,7 +158,7 @@ fn valset_refuses_what_it_cannot_send() {
     );
     for (key, value) in [
         (NO_SIZE, 0),
-        (TP1_ENA, 2),
+        (TP1_ENA, BIT_PAST),
         (ConfigKey::RATE_MEAS, u64::from(u16::MAX) + 1),
         (ConfigKey::UART1_BAUDRATE, u64::from(u32::MAX) + 1),
     ] {
@@ -156,7 +180,7 @@ fn valset_refuses_what_it_cannot_send() {
 #[test]
 fn valget_poll_is_version_0_and_its_keys() {
     const POSITION: u16 = 64;
-    let mut payload = std::vec![0, 7];
+    let mut payload = std::vec![0, LAYER_DEFAULT];
     payload.extend(POSITION.to_le_bytes());
     payload.extend(ConfigKey::RATE_MEAS.0.to_le_bytes());
     payload.extend(RATE_ALL.0.to_le_bytes());
@@ -185,7 +209,7 @@ fn valget_poll_is_version_0_and_its_keys() {
 #[test]
 fn valget_answer_gives_its_items() {
     const POSITION: u16 = 3;
-    let mut payload = std::vec![1, 2];
+    let mut payload = std::vec![1, LAYER_FLASH];
     payload.extend(POSITION.to_le_bytes());
     payload.extend(items_data());
     let Some(Message::CfgValGet(answer)) = decode(CFG_VALGET, &payload) else {
@@ -202,10 +226,10 @@ fn valget_answer_gives_its_items() {
     };
     assert_eq!(empty.items().count(), 0);
     // A layer the document does not give is kept.
-    let Some(Message::CfgValGet(other)) = decode(CFG_VALGET, &[1, 5, 0, 0]) else {
+    let Some(Message::CfgValGet(other)) = decode(CFG_VALGET, &[1, UNDOCUMENTED_LAYER, 0, 0]) else {
         panic!();
     };
-    assert_eq!(other.layer, Coded::Unknown(5));
+    assert_eq!(other.layer, Coded::Unknown(UNDOCUMENTED_LAYER));
     // Items cut short, or of a key of no size, are not decoded.
     let short = &payload[..payload.len() - 1];
     assert_eq!(Message::parse_payload(CFG_VALGET, short), None);
