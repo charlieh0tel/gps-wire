@@ -235,7 +235,7 @@ CHECKS = {
     "NAV-TIMEGPS": same(
         ("time_of_week", "iTOW"),
         ("fraction", "fTOW"),
-        ("week_number", "week"),
+        ("week", "week"),
         ("gps_less_utc", "leapS"),
         ("time_of_week_valid", "towValid"),
         ("week_valid", "weekValid"),

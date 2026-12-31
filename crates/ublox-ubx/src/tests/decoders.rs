@@ -339,14 +339,14 @@ fn nav_timegps_raw_fields() {
             panic!();
         };
         let NavTimeGps {
-            week_number,
+            week,
             gps_less_utc,
             time_of_week_valid,
             week_valid,
             leap_seconds_valid,
             ..
         } = time;
-        assert_eq!((week_number, gps_less_utc), (Week(-3), Seconds(-7)));
+        assert_eq!((week, gps_less_utc), (Week(-3), Seconds(-7)));
         assert_eq!(
             (time_of_week_valid, week_valid, leap_seconds_valid),
             flags,
