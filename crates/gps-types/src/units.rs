@@ -213,7 +213,8 @@ pub struct CentimetersPerSecond(pub u16);
 pub struct MillimetersPerSecond(pub i16);
 
 /// A frequency in hertz: signed, a satellite's Doppler (p. 75);
-/// unsigned, a time pulse's frequency (UBX's `CFG-TP5`).
+/// unsigned, an oscillator's offset (`@@Ha`, M12+ p. 159) or a time
+/// pulse's frequency (UBX's `CFG-TP5`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Hertz<T>(pub T);
 
