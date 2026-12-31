@@ -231,7 +231,8 @@ setting_type! {
     /// for the UARTs' numbers.  This document gives a receiver one or
     /// two UARTs (section 11.3, p. 36), and numbers UART 1 alone
     /// (section 11, p. 35); the ZED-F9T integration manual numbers UART
-    /// 1 and UART 2 (Table 14, p. 26).
+    /// 1 and UART 2 (Table 14, p. 26), and the NEO-F10T's gives it one
+    /// UART (section 3.2.1, p. 19).
     #[non_exhaustive]
     UartPort(u8) {
         /// 1: UART 1.
@@ -1518,7 +1519,8 @@ pub struct CfgDat {
     /// unit as `s` and its accepted range in milli-arc seconds (M8 p.
     /// 195, TIM 2.20 p. 64); TIM 2.20 maps it to
     /// `CFG-NAVSPG-USRDAT_ROTX` (section 5.10, p. 258), whose unit is
-    /// arc seconds (p. 239), as X20 HPG 2.12 gives it too (p. 235).
+    /// arc seconds (p. 239), as X20 HPG 2.12 gives it too (p. 235);
+    /// F10 TIM 3.02 maps it the same (p. 208), in arc seconds (p. 194).
     pub rotation_x: F32Bits<unit::ArcSecond>,
     /// `rotY`.
     pub rotation_y: F32Bits<unit::ArcSecond>,

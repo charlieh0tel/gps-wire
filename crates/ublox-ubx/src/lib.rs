@@ -131,6 +131,9 @@
 //!   revision R01, cited where it differs from TIM 2.25.
 //! - X20 HPG 2.12: u-blox X20 HPG 2.12 interface description, revision
 //!   R01, cited where a timing document leaves a unit unsettled.
+//! - F10 TIM 3.02: u-blox F10 TIM 3.02 interface description, revision
+//!   R01, the NEO-F10T's, cited likewise.
+//! - NEO-F10T integration manual: UBX-22018271 revision R04.
 //! - ZED-F9T integration manual: UBX-21040375 revision R04, for the
 //!   port numbers.
 //! - IS-GPS-200N: the GPS interface specification.

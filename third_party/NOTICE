@@ -142,6 +142,18 @@ In `u-blox/`.
                              and MON-RF fields the timing documents
                              do not give.
                              SHA-256 07c1337892cd814285417d843d57c4920367c62de1ea21f04a1be5ad76715bc7.
+  u-blox-F10-TIM-3.02_InterfaceDescription_UBXDOC-963802114-13212.pdf
+                             "u-blox F10 TIM 3.02 Interface
+                             description", UBXDOC-963802114-13212
+                             R01, 20 March 2025, C1-Public: firmware
+                             TIM 3.02, run by the NEO-F10T.  The
+                             CFG-DAT fields' configuration items.
+                             SHA-256 c389d7be295dccd9f92c932f539cf2902179b7ebc1c79cb44aec323a24c8c864.
+  NEO-F10T_IntegrationManual_UBX-22018271.pdf
+                             "NEO-F10T Integration manual",
+                             UBX-22018271 R04, 12 May 2026,
+                             C1-Public.  Its interfaces.
+                             SHA-256 79c7a4e25396beb876902ad424133ab5811bf6975265ff9f7ebd720f921ff1e6.
   ZED-F9T_IntegrationManual_UBX-21040375.pdf
                              "ZED-F9T Integration manual",
                              UBX-21040375 R04, 15 June 2026,
