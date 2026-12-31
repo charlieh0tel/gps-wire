@@ -166,12 +166,12 @@ deframer's buffer, and not decoded.
 | `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192; TIM 2.20 3.10.1, p. 62; not in TIM 2.25 | **no** |
 | `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195; TIM 2.25 3.10.1, pp. 60-61 | **no** |
 | `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25 | **no** |
-| `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System`; `numTrkChUse` all or a count | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
+| `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System`; `numTrkChUse` all or a count; `maxTrkCh` more than 0 | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
 | `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216; TIM 2.25 3.10.2, pp. 61-62 | **no** |
 | `CFG-NAV5` | Navigation engine settings; `dynModel`, `fixMode` and `utcStandard` of the manual's values | encode | - | 32.10.19, pp. 216-219; TIM 2.20 3.10.10, pp. 71-73; not in TIM 2.25 | **no** |
-| `CFG-NAVX5` | Navigation engine expert settings, version 2; `wknRollover`, `sigAttenCompMode` and `aopOrbMaxErr` a code or a value in range | encode | - | 32.10.20.2, pp. 221-223; TIM 2.20 3.10.11, pp. 73-74; not in TIM 2.25 | **no** |
+| `CFG-NAVX5` | Navigation engine expert settings, version 2; `wknRollover`, `sigAttenCompMode` and `aopOrbMaxErr` a code or a value in range, `wknRollover`'s at most 4096 | encode | - | 32.10.20.2, pp. 221-223; TIM 2.20 3.10.11, pp. 73-74, and `CFG-NAVSPG-WKNROLLOVER`, p. 239; not in TIM 2.25 | **no** |
 | `CFG-PRT` | Port configuration, for a UART; the port of the manual's numbers | encode (poll, set) | - | 32.10.25, pp. 243-246; TIM 2.25 3.10.4, pp. 63-65; ZED-F9T integration manual Table 14, p. 26 | **no** |
-| `CFG-RATE` | Navigation and measurement rates; `timeRef` of the manual's values | encode | - | 32.10.27, pp. 254-255; TIM 2.20 3.10.16, pp. 83-84; not in TIM 2.25 | **no** |
+| `CFG-RATE` | Navigation and measurement rates; `measRate` at least 25 ms, `navRate` 1 to 127, `timeRef` of the manual's values | encode | - | 32.10.27, pp. 254-255; TIM 2.20 3.10.16, pp. 83-84, and `CFG-RATE-NAV`, p. 244; not in TIM 2.25 | **no** |
 | `CFG-RXM` | Receiver manager power mode, of the manual's values | encode | - | 32.10.30.2, p. 258; in neither TIM 2.25 nor TIM 2.20 | **no** |
 | `CFG-TMODE2` | Time mode settings; `timeMode` as `Coded`; the position ECEF or latitude, longitude and altitude, as `lla` gives | encode | decode | 32.10.36, pp. 266-267; TIM 2.20 3.10.20, pp. 87-88; not in TIM 2.25 | **no** |
 | `CFG-TP5` | Time pulse parameters, version 1; `tpIdx` as `Coded`, of the poll the manual's values; periods or frequencies, lengths or duty cycles, as `isFreq` and `isLength` give | encode (poll, set) | decode | 32.10.38, pp. 270-274; TIM 2.20 3.10.21, pp. 88-89, no poll; not in TIM 2.25 | **no** |

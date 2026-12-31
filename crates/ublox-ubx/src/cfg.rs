@@ -417,15 +417,71 @@ setting_type! {
     }
 }
 
+/// A time between measurements `CFG-RATE`'s `measRate` takes: 25 ms or
+/// more (p. 255; TIM 2.20 p. 83, and its `CFG-RATE-MEAS`, p. 244, to
+/// which it maps the field, p. 261).  Both documents give 50 ms or more
+/// below protocol version 24, which is the caller's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MeasurementRate(Milliseconds<u16>);
+
+impl MeasurementRate {
+    /// The least.
+    pub const LEAST: Milliseconds<u16> = Milliseconds(25);
+
+    /// `None` below [`Self::LEAST`].
+    #[must_use]
+    pub const fn new(rate: Milliseconds<u16>) -> Option<Self> {
+        if rate.0 < Self::LEAST.0 {
+            return None;
+        }
+        Some(Self(rate))
+    }
+
+    /// The time.
+    #[must_use]
+    pub const fn get(self) -> Milliseconds<u16> {
+        self.0
+    }
+}
+
+/// A ratio `CFG-RATE`'s `navRate` takes: 1 to 127 measurements a
+/// navigation solution.  Both documents give the most (p. 255; TIM 2.20
+/// p. 83); TIM 2.20 alone the least, of `CFG-RATE-NAV` (p. 244), to
+/// which it maps the field (p. 261).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NavigationRate(u16);
+
+impl NavigationRate {
+    /// The least.
+    pub const LEAST: u16 = 1;
+    /// The most.
+    pub const MOST: u16 = 127;
+
+    /// `None` below [`Self::LEAST`] or above [`Self::MOST`].
+    #[must_use]
+    pub const fn new(ratio: u16) -> Option<Self> {
+        if ratio < Self::LEAST || ratio > Self::MOST {
+            return None;
+        }
+        Some(Self(ratio))
+    }
+
+    /// The ratio.
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+}
+
 /// `UBX-CFG-RATE` (section 32.10.27, pp. 254-255; TIM 2.20 section
 /// 3.10.16, pp. 83-84): the measurement and navigation rates.  Not in
 /// TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgRate {
     /// `measRate`: the time between measurements.
-    pub measurement_rate: Milliseconds<u16>,
+    pub measurement_rate: MeasurementRate,
     /// `navRate`: measurements to a navigation solution.
-    pub navigation_rate: u16,
+    pub navigation_rate: NavigationRate,
     /// `timeRef`.
     pub time_reference: TimeReference,
 }
@@ -433,8 +489,8 @@ pub struct CfgRate {
 impl Encode for CfgRate {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
         encode_with(CFG_RATE, RATE_LENGTH, out, |payload| {
-            payload.u16(0, self.measurement_rate.0);
-            payload.u16(2, self.navigation_rate);
+            payload.u16(0, self.measurement_rate.get().0);
+            payload.u16(2, self.navigation_rate.get());
             payload.u16(4, self.time_reference.code());
         })
     }
@@ -569,16 +625,43 @@ impl TrackingChannels {
     }
 }
 
+/// A count of tracking channels a `CFG-GNSS` block's `maxTrkCh` takes:
+/// more than 0 (p. 208; TIM 2.20 p. 67).  That it is at least
+/// `resTrkCh`, at most `numTrkChUse` and at most the system supports,
+/// and at least 4 for an enabled major system (p. 207), is the
+/// caller's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SystemChannels(u8);
+
+impl SystemChannels {
+    /// `None` for 0.
+    #[must_use]
+    pub const fn new(count: u8) -> Option<Self> {
+        if count == 0 {
+            return None;
+        }
+        Some(Self(count))
+    }
+
+    /// The count.
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+}
+
 /// One system's block of `CFG-GNSS` (p. 208).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GnssBlock {
     /// `gnssId`: the system (appendix A, p. 446; TIM 2.20 section
     /// 1.5.2, p. 18).
     pub system: System,
-    /// `resTrkCh`: the tracking channels reserved for it.
+    /// `resTrkCh`: the tracking channels reserved for it.  That the
+    /// blocks' sum is at most `numTrkChUse` is the caller's (pp.
+    /// 207-208).
     pub reserved_tracking_channels: u8,
     /// `maxTrkCh`: the most it uses.
-    pub maximum_tracking_channels: u8,
+    pub maximum_tracking_channels: SystemChannels,
     /// `flags`.
     pub flags: GnssFlags,
 }
@@ -614,7 +697,7 @@ impl Encode for CfgGnss<'_> {
                 let at = cfg_gnss_length(index);
                 payload.u8(at, block.system.code());
                 payload.u8(at + 1, block.reserved_tracking_channels);
-                payload.u8(at + 2, block.maximum_tracking_channels);
+                payload.u8(at + 2, block.maximum_tracking_channels.get());
                 payload.u32(at + 4, block.flags.0);
             }
         })
@@ -825,15 +908,21 @@ const DEFAULT_ORBIT_ERROR: u16 = 0;
 const ATTENUATION_DISABLED: u8 = 0;
 const ATTENUATION_AUTOMATIC: u8 = 255;
 
-/// A week `CFG-NAVX5`'s `wknRollover` takes: not 0 (p. 222).
+/// A week `CFG-NAVX5`'s `wknRollover` takes: not 0 (p. 222; TIM 2.20
+/// p. 74), and at most 4096, the range TIM 2.20 gives
+/// `CFG-NAVSPG-WKNROLLOVER` (p. 239), to which it maps the field (p.
+/// 259).  This document gives no most.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RolloverWeek(Week<u16>);
 
 impl RolloverWeek {
-    /// `None` for week 0.
+    /// The most.
+    pub const MOST: Week<u16> = Week(4096);
+
+    /// `None` for week 0 or above [`Self::MOST`].
     #[must_use]
     pub const fn new(week: Week<u16>) -> Option<Self> {
-        if week.0 == DEFAULT_WEEK {
+        if week.0 == DEFAULT_WEEK || week.0 > Self::MOST.0 {
             return None;
         }
         Some(Self(week))
