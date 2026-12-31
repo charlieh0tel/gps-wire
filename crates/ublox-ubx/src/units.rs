@@ -73,6 +73,16 @@ pub struct PicosecondsPerSecond(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct SubMilliseconds(pub u32);
 
+/// A rate in bits a second: a UART's baud rate (`CFG-PRT`'s
+/// `baudRate`, p. 244).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct BitsPerSecond(pub u32);
+
+/// A size in units of 8 bytes: `CFG-PRT`'s `txReady` threshold (the
+/// bitfield graphic, p. 244: "multiplied by 8 bytes").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct EightBytes(pub u16);
+
 /// An `R4` field's bits: `f32::from_bits` gives its value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct F32Bits(pub u32);
