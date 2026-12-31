@@ -227,7 +227,8 @@ Every other page of subframes 4 and 5 is given by its SV ID, undecoded.
 - `ublox_ubx::message::Message` is non-exhaustive: a match on it needs
   a wildcard arm, and a message newly decoded is not a breaking change.
 - A UBX field sent as floating point (`R4`, `R8`) is kept as its bits,
-  `F32Bits` and `F64Bits`, for a caller to convert.
+  `F32Bits<U>` and `F64Bits<U>`, its unit `U` one of
+  `ublox_ubx::units::unit`'s, for a caller to convert.
 
 ## Using it
 

@@ -3,10 +3,12 @@
 //! share being `gps_types::units`'.
 //!
 //! A field the document gives as floating point (`R4`, `R8`) is kept
-//! as its bits, [`F32Bits`] and [`F64Bits`]: nothing here does
-//! floating-point arithmetic, which a microcontroller without a
+//! as its bits and its unit, [`F32Bits`] and [`F64Bits`]: nothing here
+//! does floating-point arithmetic, which a microcontroller without a
 //! floating-point unit pays for in code, and a caller that wants the
 //! number has `f32::from_bits` and `f64::from_bits`.
+
+use core::marker::PhantomData;
 
 /// A length in millimeters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -91,10 +93,112 @@ pub struct BitsPerSecond(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct EightBytes(pub u16);
 
-/// An `R4` field's bits: `f32::from_bits` gives its value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct F32Bits(pub u32);
+/// The units a [`Scaled`](crate::subframe::Scaled), an [`F32Bits`] or
+/// an [`F64Bits`] is in.  Each is a type with no values, there to tell
+/// one unit from another.
+pub mod unit {
+    /// Seconds.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum Second {}
+    /// Seconds a second: a clock's drift.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum SecondPerSecond {}
+    /// Seconds a second squared: a clock's drift's rate.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum SecondPerSecondSquared {}
+    /// Meters.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum Meter {}
+    /// The square root of meters: of a semi-major axis.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum RootMeter {}
+    /// Radians.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum Radian {}
+    /// Semicircles: pi radians.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum SemiCircle {}
+    /// Semicircles a second.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum SemiCirclePerSecond {}
+    /// Seconds a semicircle: an ionospheric coefficient.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum SecondPerSemiCircle {}
+    /// Seconds a semicircle squared.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum SecondPerSemiCircleSquared {}
+    /// Seconds a semicircle cubed.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum SecondPerSemiCircleCubed {}
+    /// Cycles of a carrier: a carrier phase.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum Cycle {}
+    /// Hertz: a Doppler shift.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum Hertz {}
+    /// Arc seconds: a datum's rotation.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum ArcSecond {}
+    /// Parts per million: a datum's scale change.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum PartPerMillion {}
+    /// No unit: an eccentricity, a flattening's inverse.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum Ratio {}
+}
 
-/// An `R8` field's bits: `f64::from_bits` gives its value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct F64Bits(pub u64);
+/// An `R4` field's bits, in `U`: `f32::from_bits` of
+/// [`bits`](Self::bits) gives its value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct F32Bits<U> {
+    /// The field's bits.
+    pub bits: u32,
+    unit: PhantomData<U>,
+}
+
+impl<U> F32Bits<U> {
+    /// The value whose bits are `bits`.
+    #[must_use]
+    pub const fn from_bits(bits: u32) -> Self {
+        Self {
+            bits,
+            unit: PhantomData,
+        }
+    }
+}
+
+/// Zero bits: 0.0, which a derive could give only for a `U` with a
+/// default.
+impl<U> Default for F32Bits<U> {
+    fn default() -> Self {
+        Self::from_bits(0)
+    }
+}
+
+/// An `R8` field's bits, in `U`: `f64::from_bits` of
+/// [`bits`](Self::bits) gives its value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct F64Bits<U> {
+    /// The field's bits.
+    pub bits: u64,
+    unit: PhantomData<U>,
+}
+
+impl<U> F64Bits<U> {
+    /// The value whose bits are `bits`.
+    #[must_use]
+    pub const fn from_bits(bits: u64) -> Self {
+        Self {
+            bits,
+            unit: PhantomData,
+        }
+    }
+}
+
+/// Zero bits: 0.0, which a derive could give only for a `U` with a
+/// default.
+impl<U> Default for F64Bits<U> {
+    fn default() -> Self {
+        Self::from_bits(0)
+    }
+}

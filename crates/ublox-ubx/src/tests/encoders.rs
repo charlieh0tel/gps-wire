@@ -471,23 +471,22 @@ fn the_set_up_frames_are_reproduced() {
     check("CFG-TMODE2", |out| TMODE2_DISABLED.encode(out), TMODE2_OFF);
     // WGS84's ellipsoid as `R8` bits: 6378137.0 m and 298.257223563.
     let (axis, flattening) = (
-        F64Bits(0x4158_54a6_4000_0000),
-        F64Bits(0x4072_a41d_9674_6d88),
+        F64Bits::from_bits(0x4158_54a6_4000_0000),
+        F64Bits::from_bits(0x4072_a41d_9674_6d88),
     );
-    let zero = F32Bits(0);
     check(
         "CFG-DAT",
         |out| {
             CfgDat {
                 semi_major_axis: axis,
                 inverse_flattening: flattening,
-                shift_x: zero,
-                shift_y: zero,
-                shift_z: zero,
-                rotation_x: zero,
-                rotation_y: zero,
-                rotation_z: zero,
-                scale: zero,
+                shift_x: F32Bits::default(),
+                shift_y: F32Bits::default(),
+                shift_z: F32Bits::default(),
+                rotation_x: F32Bits::default(),
+                rotation_y: F32Bits::default(),
+                rotation_z: F32Bits::default(),
+                scale: F32Bits::default(),
             }
             .encode(out)
         },

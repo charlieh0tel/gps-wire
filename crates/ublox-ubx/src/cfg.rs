@@ -43,6 +43,7 @@ use crate::units::F64Bits;
 use crate::units::Meters;
 use crate::units::Millimeters;
 use crate::units::SquareCentimeters;
+use crate::units::unit;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Degrees;
 use gps_types::units::Milliseconds;
@@ -1017,39 +1018,42 @@ impl Encode for CfgTp5Poll {
 /// bits.  Not in TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgDat {
-    /// `majA`: the semi-major axis, in meters.
-    pub semi_major_axis: F64Bits,
+    /// `majA`: the semi-major axis.
+    pub semi_major_axis: F64Bits<unit::Meter>,
     /// `flat`: 1 over the flattening.
-    pub inverse_flattening: F64Bits,
-    /// `dX`: the X shift at the origin, in meters.
-    pub shift_x: F32Bits,
+    pub inverse_flattening: F64Bits<unit::Ratio>,
+    /// `dX`: the X shift at the origin.
+    pub shift_x: F32Bits<unit::Meter>,
     /// `dY`.
-    pub shift_y: F32Bits,
+    pub shift_y: F32Bits<unit::Meter>,
     /// `dZ`.
-    pub shift_z: F32Bits,
-    /// `rotX`: the rotation about the X axis; its accepted range is in
-    /// milli-arc seconds.
-    pub rotation_x: F32Bits,
+    pub shift_z: F32Bits<unit::Meter>,
+    /// `rotX`: the rotation about the X axis.  Both documents give its
+    /// unit as `s` and its accepted range in milli-arc seconds (M8 p.
+    /// 195, TIM 2.20 p. 64); TIM 2.20 maps it to
+    /// `CFG-NAVSPG-USRDAT_ROTX` (section 5.10, p. 258), whose unit is
+    /// arc seconds (p. 239).
+    pub rotation_x: F32Bits<unit::ArcSecond>,
     /// `rotY`.
-    pub rotation_y: F32Bits,
+    pub rotation_y: F32Bits<unit::ArcSecond>,
     /// `rotZ`.
-    pub rotation_z: F32Bits,
-    /// `scale`: the scale change, in parts per million.
-    pub scale: F32Bits,
+    pub rotation_z: F32Bits<unit::ArcSecond>,
+    /// `scale`: the scale change.
+    pub scale: F32Bits<unit::PartPerMillion>,
 }
 
 impl Encode for CfgDat {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
         encode_with(CFG_DAT, DAT_LENGTH, out, |payload| {
-            payload.u64(0, self.semi_major_axis.0);
-            payload.u64(8, self.inverse_flattening.0);
-            payload.u32(16, self.shift_x.0);
-            payload.u32(20, self.shift_y.0);
-            payload.u32(24, self.shift_z.0);
-            payload.u32(28, self.rotation_x.0);
-            payload.u32(32, self.rotation_y.0);
-            payload.u32(36, self.rotation_z.0);
-            payload.u32(40, self.scale.0);
+            payload.u64(0, self.semi_major_axis.bits);
+            payload.u64(8, self.inverse_flattening.bits);
+            payload.u32(16, self.shift_x.bits);
+            payload.u32(20, self.shift_y.bits);
+            payload.u32(24, self.shift_z.bits);
+            payload.u32(28, self.rotation_x.bits);
+            payload.u32(32, self.rotation_y.bits);
+            payload.u32(36, self.rotation_z.bits);
+            payload.u32(40, self.scale.bits);
         })
     }
 }

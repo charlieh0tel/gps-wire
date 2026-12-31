@@ -13,6 +13,7 @@ use crate::units::F64Bits;
 use crate::units::Millicycles;
 use crate::units::Millihertz;
 use crate::units::Millimeters;
+use crate::units::unit;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Milliseconds;
 use gps_types::units::Seconds;
@@ -90,7 +91,7 @@ pub const fn rxm_rawx_length(measurements: usize) -> usize {
 pub struct RxmRawxHeader {
     /// `rcvTow`, in seconds: the receiver's time of week of the
     /// measurements.
-    pub receiver_time_of_week: F64Bits,
+    pub receiver_time_of_week: F64Bits<unit::Second>,
     /// `week`: the receiver's GPS week.
     pub week: u16,
     /// `leapS`: GPS less UTC.
@@ -112,7 +113,7 @@ impl RxmRawxHeader {
     pub(crate) fn parse(fields: Fields<'_>, blocks: usize) -> Option<Self> {
         let measurements = fields.u8(RAWX_COUNT);
         (usize::from(measurements) == blocks).then(|| Self {
-            receiver_time_of_week: F64Bits(fields.u64(0)),
+            receiver_time_of_week: F64Bits::from_bits(fields.u64(0)),
             week: fields.u16(8),
             gps_less_utc: Seconds(fields.i8(10)),
             measurements,
@@ -203,12 +204,12 @@ impl DopplerDeviation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Measurement {
     /// `prMes`, in meters: the pseudorange.
-    pub pseudorange: F64Bits,
+    pub pseudorange: F64Bits<unit::Meter>,
     /// `cpMes`, in cycles: the carrier phase.
-    pub carrier_phase: F64Bits,
+    pub carrier_phase: F64Bits<unit::Cycle>,
     /// `doMes`, in hertz: the Doppler, positive for an approaching
     /// satellite.
-    pub doppler: F32Bits,
+    pub doppler: F32Bits<unit::Hertz>,
     /// `gnssId`: which system's satellite, [`SYSTEM_GPS`] for GPS.
     pub system: u8,
     /// `svId`: its number in that system.
@@ -255,9 +256,9 @@ impl Measurement {
     pub(crate) fn parse(fields: Fields<'_>) -> Self {
         let deviation = |offset| bit_field(u32::from(fields.u8(offset)), 0, DEVIATION_WIDTH);
         Self {
-            pseudorange: F64Bits(fields.u64(0)),
-            carrier_phase: F64Bits(fields.u64(8)),
-            doppler: F32Bits(fields.u32(16)),
+            pseudorange: F64Bits::from_bits(fields.u64(0)),
+            carrier_phase: F64Bits::from_bits(fields.u64(8)),
+            doppler: F32Bits::from_bits(fields.u32(16)),
             system: fields.u8(20),
             id: fields.u8(21),
             signal_id: fields.u8(22),
