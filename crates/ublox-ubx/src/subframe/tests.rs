@@ -417,3 +417,12 @@ fn multiples_in_seconds() {
     let age: Multiple<u8, unit::Second, 900> = Multiple::new(LARGEST_AODO);
     assert_eq!(age.seconds(), Seconds(LARGEST_AODO_SECONDS));
 }
+
+/// A multiple's seconds at the bound: the largest raw value and step.
+#[test]
+fn largest_multiple_in_seconds() {
+    const LARGEST_STEP: u16 = u16::MAX;
+    const LARGEST_SECONDS: i64 = 281_470_681_677_825;
+    let largest: Multiple<u32, unit::Second, LARGEST_STEP> = Multiple::new(u32::MAX);
+    assert_eq!(largest.seconds(), Seconds(LARGEST_SECONDS));
+}
