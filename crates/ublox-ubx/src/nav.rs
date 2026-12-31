@@ -447,10 +447,10 @@ coded_type! {
 /// (p. 399).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LeapChange {
-    /// 1: a second inserted.
-    Insert,
-    /// -1: a second removed.
-    Remove,
+    /// +1: a positive leap second, one inserted.
+    Positive,
+    /// -1: a negative leap second, one removed.
+    Negative,
 }
 
 /// A leap second as `UBX-NAV-TIMELS` announces it (p. 399; TIM 2.25
@@ -549,8 +549,8 @@ impl NavTimeLs {
     #[must_use]
     pub fn notice(&self) -> Option<LeapNotice> {
         let change = match self.change {
-            1 => LeapChange::Insert,
-            -1 => LeapChange::Remove,
+            1 => LeapChange::Positive,
+            -1 => LeapChange::Negative,
             _ => return None,
         };
         let day = match self.change_source {
