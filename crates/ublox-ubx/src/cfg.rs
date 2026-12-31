@@ -48,6 +48,7 @@ use crate::units::Millimeters;
 use crate::units::SquareCentimeters;
 use crate::units::unit;
 use gps_types::codec::Code;
+use gps_types::codec::Coded;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Degrees;
 use gps_types::units::Hertz;
@@ -203,13 +204,43 @@ impl PortFlags {
     pub const EXTENDED_TX_TIMEOUT: Self = Self(1 << 1);
 }
 
+setting_type! {
+    /// A port, by its number (section 11, p. 35): `CFG-PRT`'s `PortID`
+    /// of its poll (p. 243).  The document reserves the numbers it does
+    /// not list for future use.
+    #[non_exhaustive]
+    Port(u8) {
+        /// 0: DDC, I2C compatible.
+        Ddc = 0,
+        /// 1: UART 1.
+        Uart1 = 1,
+        /// 3: USB.
+        Usb = 3,
+        /// 4: SPI.
+        Spi = 4,
+    }
+}
+
+setting_type! {
+    /// A UART, by its port number: `CFG-PRT`'s `portID` for a UART (p.
+    /// 243; TIM 2.25 p. 63), which both send to the integration manual
+    /// for the UARTs' numbers.  This document gives a receiver one or
+    /// two UARTs (section 11.3, p. 36), and numbers UART 1 alone
+    /// (section 11, p. 35).
+    #[non_exhaustive]
+    UartPort(u8) {
+        /// 1: UART 1.
+        Uart1 = 1,
+    }
+}
+
 /// `UBX-CFG-PRT` for a UART (section 32.10.25.2, pp. 243-246; TIM 2.25
 /// section 3.10.4.2, pp. 63-65): a port's configuration.  The receiver
 /// may change its baud rate before its acknowledgment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgPrt {
     /// `portID`: which UART.
-    pub port_id: u8,
+    pub port_id: UartPort,
     /// `txReady`.
     pub tx_ready: TxReady,
     /// `mode`.
@@ -227,7 +258,7 @@ pub struct CfgPrt {
 impl Encode for CfgPrt {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
         encode_with(CFG_PRT, PRT_LENGTH, out, |payload| {
-            payload.u8(0, self.port_id);
+            payload.u8(0, self.port_id.code());
             payload.u16(2, self.tx_ready.0);
             payload.u32(4, self.mode.0);
             payload.u32(8, self.baud_rate.0);
@@ -243,13 +274,13 @@ impl Encode for CfgPrt {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgPrtPoll {
     /// `PortID`: the port whose configuration the receiver is to send.
-    pub port_id: u8,
+    pub port_id: Port,
 }
 
 impl Encode for CfgPrtPoll {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
         encode_with(CFG_PRT, PRT_POLL_LENGTH, out, |payload| {
-            payload.u8(0, self.port_id);
+            payload.u8(0, self.port_id.code());
         })
     }
 }
@@ -360,7 +391,7 @@ impl Encode for CfgAnt {
     }
 }
 
-value_type! {
+setting_type! {
     /// `CFG-RATE`'s `timeRef` (p. 255): the time measurements are
     /// aligned to.
     TimeReference(u16) {
@@ -397,18 +428,20 @@ impl Encode for CfgRate {
         encode_with(CFG_RATE, RATE_LENGTH, out, |payload| {
             payload.u16(0, self.measurement_rate.0);
             payload.u16(2, self.navigation_rate);
-            payload.u16(4, self.time_reference.value());
+            payload.u16(4, self.time_reference.code());
         })
     }
 }
 
-value_type! {
-    /// `CFG-RXM`'s `lpMode` (p. 258).  4 is continuous mode too.
+setting_type! {
+    /// `CFG-RXM`'s `lpMode` (p. 258).
     LowPowerMode(u8) {
         /// 0: continuous.
         Continuous = 0,
         /// 1: power save.
         PowerSave = 1,
+        /// 4: continuous, as 0.
+        Continuous4 = 4,
     }
 }
 
@@ -423,7 +456,7 @@ pub struct CfgRxm {
 impl Encode for CfgRxm {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
         encode_with(CFG_RXM, RXM_LENGTH, out, |payload| {
-            payload.u8(1, self.low_power_mode.value());
+            payload.u8(1, self.low_power_mode.code());
         })
     }
 }
@@ -480,6 +513,55 @@ impl GnssFlags {
     }
 }
 
+/// `CFG-GNSS`'s `numTrkChUse` of every channel: 0xFF (p. 208).
+const ALL_CHANNELS: u8 = 0xff;
+
+/// A count of tracking channels `CFG-GNSS`'s `numTrkChUse` takes: more
+/// than 0, and not 0xFF, all (p. 208).  That it is no more than
+/// `numTrkChHw` is the caller's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ChannelCount(u8);
+
+impl ChannelCount {
+    /// The most.
+    pub const MOST: u8 = ALL_CHANNELS - 1;
+
+    /// `None` for 0 or more than [`Self::MOST`].
+    #[must_use]
+    pub const fn new(count: u8) -> Option<Self> {
+        if count == 0 || count > Self::MOST {
+            return None;
+        }
+        Some(Self(count))
+    }
+
+    /// The count.
+    #[must_use]
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+}
+
+/// `CFG-GNSS`'s `numTrkChUse` (p. 208): the tracking channels to use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TrackingChannels {
+    /// 0xFF: `numTrkChHw`'s, every one.
+    All,
+    /// So many.
+    Count(ChannelCount),
+}
+
+impl TrackingChannels {
+    /// Its code.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::All => ALL_CHANNELS,
+            Self::Count(count) => count.get(),
+        }
+    }
+}
+
 /// One system's block of `CFG-GNSS` (p. 208).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GnssBlock {
@@ -504,8 +586,8 @@ pub struct CfgGnss<'a> {
     /// `numTrkChHw`: the tracking channels in hardware, which the
     /// receiver does not take.
     pub hardware_tracking_channels: u8,
-    /// `numTrkChUse`: those to use, 0xFF all.
-    pub tracking_channels: u8,
+    /// `numTrkChUse`: those to use.
+    pub tracking_channels: TrackingChannels,
     /// One block a system, its count `numConfigBlocks`.
     pub blocks: &'a [GnssBlock],
 }
@@ -517,7 +599,7 @@ impl Encode for CfgGnss<'_> {
         encode_with(CFG_GNSS, cfg_gnss_length(count), out, |payload| {
             payload.u8(0, GNSS_VERSION);
             payload.u8(1, self.hardware_tracking_channels);
-            payload.u8(2, self.tracking_channels);
+            payload.u8(2, self.tracking_channels.code());
             payload.u8(3, blocks);
             for (index, block) in self.blocks.iter().enumerate() {
                 // A block starts where a payload of the blocks before it
@@ -561,7 +643,7 @@ impl Nav5Mask {
     pub const UTC: Self = Self(1 << 10);
 }
 
-value_type! {
+setting_type! {
     /// `CFG-NAV5`'s `dynModel` (p. 217): the dynamic platform model.
     DynamicModel(u8) {
         /// 0: portable.
@@ -591,7 +673,7 @@ value_type! {
     }
 }
 
-value_type! {
+setting_type! {
     /// `CFG-NAV5`'s `fixMode` (p. 217): the position fixing mode.
     FixMode(u8) {
         /// 1: 2D only.
@@ -603,7 +685,7 @@ value_type! {
     }
 }
 
-value_type! {
+setting_type! {
     /// `CFG-NAV5`'s `utcStandard` (p. 218): the UTC standard used.
     UtcStandard(u8) {
         /// 0: the receiver's choice, by the systems configured.
@@ -665,8 +747,8 @@ impl Encode for CfgNav5 {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
         encode_with(CFG_NAV5, NAV5_LENGTH, out, |payload| {
             payload.u16(0, self.mask.0);
-            payload.u8(2, self.dynamic_model.value());
-            payload.u8(3, self.fix_mode.value());
+            payload.u8(2, self.dynamic_model.code());
+            payload.u8(3, self.fix_mode.code());
             payload.i32(4, self.fixed_altitude.0);
             payload.u32(8, self.fixed_altitude_variance.0);
             payload.i8(12, self.minimum_elevation.0);
@@ -679,7 +761,7 @@ impl Encode for CfgNav5 {
             payload.u8(24, self.cno_threshold_satellites);
             payload.u8(25, self.cno_threshold.0);
             payload.u16(28, self.static_hold_maximum_distance.0);
-            payload.u8(30, self.utc_standard.value());
+            payload.u8(30, self.utc_standard.code());
         })
     }
 }
@@ -729,6 +811,153 @@ impl AopConfig {
     pub const USE_AOP: Self = Self(1 << 0);
 }
 
+/// `CFG-NAVX5`'s `wknRollover` and `aopOrbMaxErr` of the firmware's
+/// default, and `sigAttenCompMode` disabled and automatic (p. 222).
+const DEFAULT_WEEK: u16 = 0;
+const DEFAULT_ORBIT_ERROR: u16 = 0;
+const ATTENUATION_DISABLED: u8 = 0;
+const ATTENUATION_AUTOMATIC: u8 = 255;
+
+/// A week `CFG-NAVX5`'s `wknRollover` takes: not 0 (p. 222).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RolloverWeek(Week<u16>);
+
+impl RolloverWeek {
+    /// `None` for week 0.
+    #[must_use]
+    pub const fn new(week: Week<u16>) -> Option<Self> {
+        if week.0 == DEFAULT_WEEK {
+            return None;
+        }
+        Some(Self(week))
+    }
+
+    /// The week.
+    #[must_use]
+    pub const fn get(self) -> Week<u16> {
+        self.0
+    }
+}
+
+/// `CFG-NAVX5`'s `wknRollover` (p. 222): the GPS week from which week
+/// numbers are taken, for 1024 weeks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WeekRollover {
+    /// 0: the firmware's default.
+    FirmwareDefault,
+    /// From this week.
+    From(RolloverWeek),
+}
+
+impl WeekRollover {
+    /// Its code.
+    #[must_use]
+    pub const fn code(self) -> u16 {
+        match self {
+            Self::FirmwareDefault => DEFAULT_WEEK,
+            Self::From(week) => week.get().0,
+        }
+    }
+}
+
+/// A signal `CFG-NAVX5`'s `sigAttenCompMode` takes as the strongest
+/// C/N0 expected: 1 to 63 dBHz (p. 222).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ExpectedCno(DecibelHertz);
+
+impl ExpectedCno {
+    /// The weakest.
+    pub const LEAST: DecibelHertz = DecibelHertz(1);
+    /// The strongest.
+    pub const MOST: DecibelHertz = DecibelHertz(63);
+
+    /// `None` below [`Self::LEAST`] or above [`Self::MOST`].
+    #[must_use]
+    pub const fn new(signal: DecibelHertz) -> Option<Self> {
+        if signal.0 < Self::LEAST.0 || signal.0 > Self::MOST.0 {
+            return None;
+        }
+        Some(Self(signal))
+    }
+
+    /// The signal.
+    #[must_use]
+    pub const fn get(self) -> DecibelHertz {
+        self.0
+    }
+}
+
+/// `CFG-NAVX5`'s `sigAttenCompMode` (p. 222): permanently attenuated
+/// signal compensation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AttenuationCompensation {
+    /// 0: disabled.
+    Disabled,
+    /// 255: automatic.
+    Automatic,
+    /// 1 to 63: the strongest C/N0 expected.
+    Expected(ExpectedCno),
+}
+
+impl AttenuationCompensation {
+    /// Its code.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Disabled => ATTENUATION_DISABLED,
+            Self::Automatic => ATTENUATION_AUTOMATIC,
+            Self::Expected(signal) => signal.get().0,
+        }
+    }
+}
+
+/// An error `CFG-NAVX5`'s `aopOrbMaxErr` takes: 5 to 1000 m (p. 222).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct OrbitError(Meters<u16>);
+
+impl OrbitError {
+    /// The least.
+    pub const LEAST: Meters<u16> = Meters(5);
+    /// The most.
+    pub const MOST: Meters<u16> = Meters(1000);
+
+    /// `None` below [`Self::LEAST`] or above [`Self::MOST`].
+    #[must_use]
+    pub const fn new(error: Meters<u16>) -> Option<Self> {
+        if error.0 < Self::LEAST.0 || error.0 > Self::MOST.0 {
+            return None;
+        }
+        Some(Self(error))
+    }
+
+    /// The error.
+    #[must_use]
+    pub const fn get(self) -> Meters<u16> {
+        self.0
+    }
+}
+
+/// `CFG-NAVX5`'s `aopOrbMaxErr` (p. 222): the largest `AssistNow`
+/// Autonomous orbit error taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OrbitErrorLimit {
+    /// 0: the firmware's default.
+    FirmwareDefault,
+    /// This error.
+    Limit(OrbitError),
+}
+
+impl OrbitErrorLimit {
+    /// Its code.
+    #[must_use]
+    pub const fn code(self) -> u16 {
+        match self {
+            Self::FirmwareDefault => DEFAULT_ORBIT_ERROR,
+            Self::Limit(error) => error.get().0,
+        }
+    }
+}
+
 /// `UBX-CFG-NAVX5` version 2 (section 32.10.20.2, pp. 221-223; TIM 2.20
 /// section 3.10.11, pp. 73-74, its only version): the navigation
 /// engine's expert settings, of which the receiver applies those its
@@ -749,19 +978,16 @@ pub struct CfgNavx5 {
     pub initial_fix_3d: bool,
     /// `ackAiding`: assistance messages acknowledged.
     pub ack_aiding: bool,
-    /// `wknRollover`: the GPS week from which week numbers are taken,
-    /// for 1024 weeks; 0 the firmware's own.
-    pub week_rollover: Week<u16>,
-    /// `sigAttenCompMode`: 0 disabled, 255 automatic, 1 to 63 the
-    /// strongest C/N0 expected.
-    pub signal_attenuation_compensation: u8,
+    /// `wknRollover`.
+    pub week_rollover: WeekRollover,
+    /// `sigAttenCompMode`.
+    pub signal_attenuation_compensation: AttenuationCompensation,
     /// `usePPP`: Precise Point Positioning.
     pub use_ppp: bool,
     /// `aopCfg`.
     pub aop_config: AopConfig,
-    /// `aopOrbMaxErr`: the largest `AssistNow` Autonomous orbit error
-    /// taken; 0 the firmware's own.
-    pub aop_orbit_maximum_error: Meters<u16>,
+    /// `aopOrbMaxErr`.
+    pub aop_orbit_maximum_error: OrbitErrorLimit,
     /// `useAdr`: ADR/UDR sensor fusion.
     pub use_adr: bool,
 }
@@ -777,19 +1003,19 @@ impl Encode for CfgNavx5 {
             payload.u8(12, self.minimum_cno.0);
             payload.u8(14, u8::from(self.initial_fix_3d));
             payload.u8(17, u8::from(self.ack_aiding));
-            payload.u16(18, self.week_rollover.0);
-            payload.u8(20, self.signal_attenuation_compensation);
+            payload.u16(18, self.week_rollover.code());
+            payload.u8(20, self.signal_attenuation_compensation.code());
             payload.u8(26, u8::from(self.use_ppp));
             payload.u8(27, self.aop_config.0);
-            payload.u16(30, self.aop_orbit_maximum_error.0);
+            payload.u16(30, self.aop_orbit_maximum_error.code());
             payload.u8(39, u8::from(self.use_adr));
         })
     }
 }
 
-value_type! {
+coded_type! {
     /// `CFG-TMODE2`'s `timeMode` (p. 267).
-    TimeMode(u8) {
+    TimeMode {
         /// 0: disabled.
         Disabled = 0,
         /// 1: surveying in.
@@ -878,8 +1104,8 @@ impl TimeModePosition {
 /// TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgTmode2 {
-    /// `timeMode`.
-    pub time_mode: TimeMode,
+    /// `timeMode`, as sent.
+    pub time_mode: Coded<TimeMode>,
     /// `flags` but `lla`: encoded, `lla` is
     /// [`position`](Self::position)'s, whatever bit 0 holds here;
     /// decoded, bit 0 is clear.
@@ -898,7 +1124,7 @@ impl Encode for CfgTmode2 {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
         let (lla, first, second, third) = self.position.fields();
         encode_with(CFG_TMODE2, TMODE2_LENGTH, out, |payload| {
-            payload.u8(0, self.time_mode.value());
+            payload.u8(0, self.time_mode.code());
             payload.u16(2, (self.flags.0 & !LLA) | lla);
             payload.i32(4, first);
             payload.i32(8, second);
@@ -914,7 +1140,7 @@ impl CfgTmode2 {
     pub(crate) fn parse(fields: Fields<'_>) -> Self {
         let flags = fields.u16(2);
         Self {
-            time_mode: TimeMode::new(fields.u8(0)),
+            time_mode: Coded::new(fields.u8(0)),
             flags: TimeModeFlags(flags & !LLA),
             position: TimeModePosition::new(flags, fields.i32(4), fields.i32(8), fields.i32(12)),
             fixed_position_accuracy: Millimeters(fields.u32(16)),
@@ -924,9 +1150,9 @@ impl CfgTmode2 {
     }
 }
 
-value_type! {
+coded_type! {
     /// `CFG-TP5`'s `tpIdx` (p. 272): which time pulse.
-    TimePulse(u8) {
+    TimePulse {
         /// 0: `TIMEPULSE`.
         First = 0,
         /// 1: `TIMEPULSE2`.
@@ -1102,8 +1328,8 @@ impl PulseLengthRatio {
 /// Not in TIM 2.25.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgTp5 {
-    /// `tpIdx`.
-    pub time_pulse: TimePulse,
+    /// `tpIdx`, as sent.
+    pub time_pulse: Coded<TimePulse>,
     /// `antCableDelay`.
     pub antenna_cable_delay: Nanoseconds<i16>,
     /// `rfGroupDelay`.
@@ -1129,7 +1355,7 @@ impl Encode for CfgTp5 {
             self.pulse_length_ratio.fields();
         let flags = (self.flags.0 & !(IS_FREQUENCY | IS_LENGTH)) | is_frequency | is_length;
         encode_with(CFG_TP5, TP5_LENGTH, out, |payload| {
-            payload.u8(0, self.time_pulse.value());
+            payload.u8(0, self.time_pulse.code());
             payload.u8(1, TP5_VERSION);
             payload.i16(4, self.antenna_cable_delay.0);
             payload.i16(6, self.rf_group_delay.0);
@@ -1148,7 +1374,7 @@ impl CfgTp5 {
     pub(crate) fn parse(fields: Fields<'_>) -> Option<Self> {
         let flags = fields.u32(28);
         (fields.u8(1) == TP5_VERSION).then(|| Self {
-            time_pulse: TimePulse::new(fields.u8(0)),
+            time_pulse: Coded::new(fields.u8(0)),
             antenna_cable_delay: Nanoseconds(fields.i16(4)),
             rf_group_delay: Nanoseconds(fields.i16(6)),
             frequency_period: FrequencyPeriod::new(flags, fields.u32(8), fields.u32(12)),
@@ -1172,7 +1398,7 @@ pub struct CfgTp5Poll {
 impl Encode for CfgTp5Poll {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
         encode_with(CFG_TP5, TP5_POLL_LENGTH, out, |payload| {
-            payload.u8(0, self.time_pulse.value());
+            payload.u8(0, self.time_pulse.code());
         })
     }
 }

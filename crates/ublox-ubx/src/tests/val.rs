@@ -20,6 +20,7 @@ use crate::val::ITEMS_MOST;
 use crate::val::Layer;
 use crate::val::Layers;
 use crate::val::Transaction;
+use gps_types::codec::Coded;
 
 /// `CFG-TP-TP1_ENA`, `L` (p. 235).
 const TP1_ENA: ConfigKey = ConfigKey(0x1005_0007);
@@ -190,7 +191,10 @@ fn valget_answer_gives_its_items() {
     let Some(Message::CfgValGet(answer)) = decode(CFG_VALGET, &payload) else {
         panic!();
     };
-    assert_eq!((answer.layer, answer.position), (Layer::Flash, POSITION));
+    assert_eq!(
+        (answer.layer, answer.position),
+        (Coded::Known(Layer::Flash), POSITION)
+    );
     assert_eq!(answer.items().collect::<Vec<_>>(), ITEMS);
     assert_eq!(Message::CfgValGet(answer).epoch(), None);
     let Some(Message::CfgValGet(empty)) = decode(CFG_VALGET, &[1, 0, 0, 0]) else {
@@ -201,7 +205,7 @@ fn valget_answer_gives_its_items() {
     let Some(Message::CfgValGet(other)) = decode(CFG_VALGET, &[1, 5, 0, 0]) else {
         panic!();
     };
-    assert_eq!(other.layer, Layer::Other(5));
+    assert_eq!(other.layer, Coded::Unknown(5));
     // Items cut short, or of a key of no size, are not decoded.
     let short = &payload[..payload.len() - 1];
     assert_eq!(Message::parse_payload(CFG_VALGET, short), None);

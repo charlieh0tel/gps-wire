@@ -642,7 +642,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
                     altitude,
                 } => (LLA, latitude.0, longitude.0, altitude.0),
             };
-            line.field("time_mode", m.time_mode.value());
+            line.field("time_mode", m.time_mode.code());
             line.field("flags", m.flags.0 | lla);
             line.field("ecef_x_or_latitude", first);
             line.field("ecef_y_or_longitude", second);
@@ -652,7 +652,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("survey_in_accuracy_limit", m.survey_in_accuracy_limit.0);
         }
         Message::CfgTp5(m) => {
-            line.field("time_pulse", m.time_pulse.value());
+            line.field("time_pulse", m.time_pulse.code());
             line.field("antenna_cable_delay", m.antenna_cable_delay.0);
             line.field("rf_group_delay", m.rf_group_delay.0);
             let (is_frequency, period, period_locked) = match m.frequency_period {
@@ -673,7 +673,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("flags", m.flags.0 | is_frequency | is_length);
         }
         Message::CfgValGet(m) => {
-            line.field("layer", m.layer.value());
+            line.field("layer", m.layer.code());
             line.field("position", m.position);
             for (index, item) in m.items().enumerate() {
                 line.indexed("key", index, item.key.0);

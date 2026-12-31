@@ -24,6 +24,8 @@ use crate::frame::EncodeError;
 use crate::frame::encode_with;
 use crate::message::CFG_VALGET;
 use crate::message::CFG_VALSET;
+use gps_types::codec::Code;
+use gps_types::codec::Coded;
 
 /// The payload of `CFG-VALSET` and `CFG-VALGET` before their keys or
 /// items (pp. 72-75).
@@ -346,7 +348,7 @@ impl Layers {
     pub const FLASH: Self = Self(1 << 2);
 }
 
-value_type! {
+setting_type! {
     /// `CFG-VALSET`'s transaction `action`, bits 1 and 0 (p. 75).
     Transaction(u8) {
         /// 0: no transaction; one started is cancelled, and these
@@ -361,9 +363,9 @@ value_type! {
     }
 }
 
-value_type! {
+coded_type! {
     /// `CFG-VALGET`'s `layer` (pp. 72-73): where items are read from.
-    Layer(u8) {
+    Layer {
         /// 0: RAM, the current configuration.
         Ram = 0,
         /// 1: battery-backed RAM.
@@ -422,7 +424,7 @@ impl Encode for CfgValSet<'_> {
             match self.transaction {
                 Some(transaction) => {
                     payload.u8(0, VALSET_TRANSACTION);
-                    payload.u8(2, transaction.value());
+                    payload.u8(2, transaction.code());
                 }
                 None => payload.u8(0, VALSET_PLAIN),
             }
@@ -459,7 +461,7 @@ impl Encode for CfgValGetPoll<'_> {
             out,
             |payload| {
                 payload.u8(0, VALGET_POLL);
-                payload.u8(1, self.layer.value());
+                payload.u8(1, self.layer.code());
                 payload.u16(2, self.position);
                 for (index, key) in self.keys.iter().enumerate() {
                     payload.u32(VAL_HEADER + KEY * index, key.0);
@@ -489,8 +491,8 @@ fn split_item(data: &[u8]) -> Option<(ConfigItem, &[u8])> {
 /// as sent.  A poll, its first version, is not decoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgValGet<'a> {
-    /// `layer`: where they were read from.
-    pub layer: Layer,
+    /// `layer`: where they were read from, as sent.
+    pub layer: Coded<Layer>,
     /// `position`: how many items were skipped, as the poll asked.
     pub position: u16,
     /// `cfgData`.
@@ -508,7 +510,7 @@ impl<'a> CfgValGet<'a> {
             rest = split_item(rest)?.1;
         }
         (fields.u8(0) == VALGET_ITEMS).then(|| Self {
-            layer: Layer::new(fields.u8(1)),
+            layer: Coded::new(fields.u8(1)),
             position: fields.u16(2),
             items,
         })
