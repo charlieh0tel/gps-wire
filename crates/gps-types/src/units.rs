@@ -88,6 +88,21 @@ impl Minutes<i16> {
     }
 }
 
+/// Minutes in an hour.
+const MINUTES_PER_HOUR: i16 = 60;
+
+/// A count of hours: a GMT offset's hours (`@@Ha`, M12+ guide p. 160).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Hours<T>(pub T);
+
+impl Hours<u8> {
+    /// The same length in minutes.
+    #[must_use]
+    pub const fn minutes(self) -> Minutes<i16> {
+        Minutes(self.0 as i16 * MINUTES_PER_HOUR)
+    }
+}
+
 /// A count of tenths of a second: a time of week (`@@Ce`, p. 115).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Deciseconds(pub u32);
@@ -247,6 +262,7 @@ impl PrnSet {
 
 #[cfg(test)]
 mod tests {
+    use super::Hours;
     use super::Minutes;
     use super::PRNS;
     use super::Prn;
@@ -276,6 +292,13 @@ mod tests {
         assert_eq!(Minutes(1_i16).seconds(), Seconds(60));
         assert_eq!(Minutes(-(23 * 60 + 59_i16)).seconds(), Seconds(-86_340));
         assert_eq!(Minutes(i16::MIN).seconds(), Seconds(-1_966_080));
+    }
+
+    /// An hour is sixty minutes, to a `u8`'s end.
+    #[test]
+    fn hours_are_sixty_minutes() {
+        assert_eq!(Hours(1_u8).minutes(), Minutes(60));
+        assert_eq!(Hours(u8::MAX).minutes(), Minutes(15_300));
     }
 
     #[test]

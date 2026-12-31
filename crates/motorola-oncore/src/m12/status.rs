@@ -25,6 +25,7 @@ use crate::values::Tracking;
 use gps_types::codec::NoRoom;
 use gps_types::units::Centimeters;
 use gps_types::units::CentimetersPerSecond;
+use gps_types::units::Hours;
 use gps_types::units::MilliArcSeconds;
 use gps_types::units::Minutes;
 use gps_types::units::Nanoseconds;
@@ -369,17 +370,15 @@ pub enum GmtSign {
 pub(crate) const GMT_POSITIVE: u8 = 0x00;
 pub(crate) const GMT_NEGATIVE: u8 = 0xFF;
 
-const MINUTES_PER_HOUR: i16 = 60;
-
 /// The GMT offset, field by field (p. 160).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GmtOffset {
     /// Its sign.
     pub sign: Coded<GmtSign>,
-    /// Its hours, which the guide gives as 0 to 23.
-    pub hours: u8,
-    /// Its minutes, which the guide gives as 0 to 59.
-    pub minutes: u8,
+    /// Its hours, which the guide gives as 0 to 23, as sent.
+    pub hours: Hours<u8>,
+    /// Its minutes, which the guide gives as 0 to 59, as sent.
+    pub minutes: Minutes<u8>,
 }
 
 impl GmtOffset {
@@ -387,7 +386,7 @@ impl GmtOffset {
     /// meaning.
     #[must_use]
     pub const fn minutes(self) -> Option<Minutes<i16>> {
-        let magnitude = self.hours as i16 * MINUTES_PER_HOUR + self.minutes as i16;
+        let magnitude = self.hours.minutes().0 + self.minutes.0 as i16;
         match self.sign {
             Coded::Known(GmtSign::Positive) => Some(Minutes(magnitude)),
             Coded::Known(GmtSign::Negative) => Some(Minutes(-magnitude)),
@@ -517,8 +516,8 @@ impl PositionStatus {
         };
         let gmt_offset = GmtOffset {
             sign,
-            hours: reader.u8(),
-            minutes: reader.u8(),
+            hours: Hours(reader.u8()),
+            minutes: Minutes(reader.u8()),
         };
         let id_tag = reader.bytes();
         Self {

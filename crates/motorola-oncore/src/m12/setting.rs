@@ -37,8 +37,10 @@ use crate::values::PulseMode;
 use gps_types::codec::NoRoom;
 use gps_types::units::Centimeters;
 use gps_types::units::Degrees;
+use gps_types::units::Hours;
 use gps_types::units::HundredNanoseconds;
 use gps_types::units::MilliArcSeconds;
+use gps_types::units::Minutes;
 use gps_types::units::Nanoseconds;
 use gps_types::values::DateTime;
 use gps_types::values::TimeBase;
@@ -517,9 +519,9 @@ pub struct CombinedTime {
     /// The GMT offset's sign.
     gmt_sign: GmtSign,
     /// The GMT offset's hours.
-    gmt_hours: u8,
+    gmt_hours: Hours<u8>,
     /// The GMT offset's minutes.
-    gmt_minutes: u8,
+    gmt_minutes: Minutes<u8>,
 }
 
 impl CombinedTime {
@@ -531,8 +533,8 @@ impl CombinedTime {
     pub const fn new(
         date_time: DateTime,
         gmt_sign: GmtSign,
-        gmt_hours: u8,
-        gmt_minutes: u8,
+        gmt_hours: Hours<u8>,
+        gmt_minutes: Minutes<u8>,
     ) -> Option<Self> {
         let date_in = date_time.month >= MONTH_LEAST
             && date_time.month <= MONTH_MOST
@@ -543,7 +545,7 @@ impl CombinedTime {
         let time_in = date_time.hour <= HOUR_MOST
             && date_time.minute <= MINUTE_MOST
             && date_time.second <= SECOND_MOST;
-        let offset_in = gmt_hours <= GMT_HOURS_MOST && gmt_minutes <= GMT_MINUTES_MOST;
+        let offset_in = gmt_hours.0 <= GMT_HOURS_MOST && gmt_minutes.0 <= GMT_MINUTES_MOST;
         if !(date_in && time_in && offset_in) {
             return None;
         }
@@ -590,8 +592,8 @@ impl Setting for CombinedTime {
                 self.date_time.minute,
                 self.date_time.second,
                 sign,
-                self.gmt_hours,
-                self.gmt_minutes,
+                self.gmt_hours.0,
+                self.gmt_minutes.0,
             ]);
         data
     }
@@ -627,8 +629,8 @@ impl Setting for CombinedTime {
                 second,
             },
             gmt_sign,
-            gmt_hours,
-            gmt_minutes,
+            gmt_hours: Hours(gmt_hours),
+            gmt_minutes: Minutes(gmt_minutes),
         })
     }
 }
