@@ -34,8 +34,13 @@ pub(crate) const SFRBX_WORD: usize = 4;
 /// Where in `RXM-SFRBX`'s header its count of words, `numWords`, is.
 pub(crate) const SFRBX_COUNT: usize = 4;
 
-/// The first version of `RXM-SFRBX` whose byte 2 is `sigId` (section
-/// 32.18.7, pp. 419-420); before it the byte is reserved.
+/// `RXM-SFRBX`'s two versions, the only ones the documents give: the
+/// first, its byte 2 reserved (section 32.18.7.1, p. 419), and the
+/// second, its byte 2 `sigId` (section 32.18.7.2, p. 420; TIM 2.25
+/// p. 158).  The second's `sigId` has no protocol version before which
+/// it is not supported, as `RXM-RAWX`'s has (p. 420; TIM 2.25 p. 157;
+/// TIM 3.02 p. 146).
+const SFRBX_UNSIGNALED: u8 = 1;
 const SFRBX_SIGNALED: u8 = 2;
 /// The first version of `RXM-RAWX` whose blocks' byte 22 is `sigId`
 /// (section 32.18.4.2, pp. 413-414); before it the byte is reserved.
@@ -359,7 +364,9 @@ impl<'a> RxmRawx<'a> {
 /// as broadcast.  The layout is the same in both of the M8 document's
 /// versions but for bytes 2 and 5, reserved in the first and `sigId`
 /// and `chn` in the second, so either is taken.  TIM 2.25 gives the
-/// second alone.
+/// second alone.  A message of another version is taken, its fields as
+/// sent, but [`Self::glonass_slot`], [`Self::signal_kind`] and
+/// [`Self::gps_words`] make nothing of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RxmSfrbx<'a> {
     /// `gnssId`: which system's satellite.
@@ -370,14 +377,14 @@ pub struct RxmSfrbx<'a> {
     pub frequency: u8,
     /// `sigId`: which of the satellite's signals, as sent, named with
     /// [`Self::system`] by [`Self::signal_kind`], in the second
-    /// version; 0 in the first.
+    /// version; reserved in the first.
     pub signal_id: u8,
     /// `numWords`: how many words follow.
     pub count: u8,
     /// `chn`: the tracking channel it came on, in the second version;
-    /// 0 in the first.
+    /// reserved in the first.
     pub channel: u8,
-    /// `version`.
+    /// `version`, as sent: the documents give 1 and 2.
     pub version: u8,
     /// The words, `dwrd`, four bytes each.
     words: &'a [u8],
@@ -402,20 +409,27 @@ impl<'a> RxmSfrbx<'a> {
         })
     }
 
+    /// Whether the message is of a version the documents give.
+    const fn is_known_version(&self) -> bool {
+        matches!(self.version, SFRBX_UNSIGNALED | SFRBX_SIGNALED)
+    }
+
     /// A GLONASS satellite's frequency slot, from `freqId` (pp. 419
-    /// and 420): `None` for another system's, or a `freqId` out of its
-    /// range.
+    /// and 420): `None` for another system's, a `freqId` out of its
+    /// range, or a version the documents do not give.
     #[must_use]
     pub fn glonass_slot(&self) -> Option<i8> {
-        glonass_slot(self.system, self.frequency)
+        self.is_known_version()
+            .then(|| glonass_slot(self.system, self.frequency))
+            .flatten()
     }
 
     /// The signal of [`Self::signal_id`] with [`Self::system`]: `None`
     /// for a pair TIM 2.25's Table 4 does not give, and for a message
-    /// of the first version, which has no `sigId`.
+    /// of other than the second version: the first has no `sigId`.
     #[must_use]
     pub const fn signal_kind(&self) -> Option<Signal> {
-        if self.version < SFRBX_SIGNALED {
+        if self.version != SFRBX_SIGNALED {
             return None;
         }
         signal_kind(self.system, self.signal_id)
@@ -439,12 +453,16 @@ impl<'a> RxmSfrbx<'a> {
     /// L1 C/A's (section 10.9, p. 34), so a message of the first
     /// version, which has no `sigId`, is taken as L1 C/A; of the
     /// second, a `sigId` of another signal is not, a receiver that
-    /// tracks more signals sending their messages through it too.
+    /// tracks more signals sending their messages through it too.  A
+    /// message of another version is not.
     #[must_use]
     pub fn gps_words(&self) -> Option<Words> {
         let words: &[[u8; SFRBX_WORD]; WORDS] = self.words.as_chunks().0.try_into().ok()?;
-        let l1_ca =
-            self.version < SFRBX_SIGNALED || matches!(self.signal_kind(), Some(Signal::GpsL1Ca));
+        let l1_ca = match self.version {
+            SFRBX_UNSIGNALED => true,
+            SFRBX_SIGNALED => matches!(self.signal_kind(), Some(Signal::GpsL1Ca)),
+            _ => false,
+        };
         (self.system == Coded::Known(System::Gps) && l1_ca)
             .then(|| Words::new(words.map(u32::from_le_bytes)))
     }
