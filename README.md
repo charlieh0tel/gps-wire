@@ -194,7 +194,7 @@ deframer's buffer, and not decoded.
 | `RXM-RAWX` | Multi-GNSS raw measurements, both versions; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal`; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
 | `RXM-SFRBX` | Broadcast navigation data subframe; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal` | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |
 | `TIM-SVIN` | Survey-in data; `valid` and `active` as `Coded` | - | decode | 32.20.5, pp. 428-429; TIM 2.25 3.18.1, p. 166 | **no** |
-| `TIM-TP` | Time pulse time data; `timeRefGnss` and `utcStandard` as `Coded` | - | decode | 32.20.8, pp. 432-433; TIM 2.25 3.18.3, pp. 167-169 | **no** |
+| `TIM-TP` | Time pulse time data; `qErr` as sent with its validity; `raim`, `timeRefGnss` and `utcStandard` as `Coded` | - | decode | 32.20.8, pp. 432-434; TIM 2.25 3.18.3, pp. 167-169 | **no** |
 
 ### GPS subframes (`ublox_ubx::subframe`)
 

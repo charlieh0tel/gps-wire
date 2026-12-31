@@ -35,9 +35,6 @@ E1_N2 = 1e-2
 E1_N1 = 1e-1
 P2_N32 = 2**-32
 
-# TIM-TP's raim, 2 bits: 1 not active, 2 active, else no information.
-RAIM = {1: 0, 2: 1}
-NONE = "None"
 # CFG-VALGET's fields before its items, by pyubx2's names.
 VALGET_HEADER = ("version", "layer", "position")
 NUL = b"\x00"
@@ -155,20 +152,6 @@ def flags_checks(name, flags):
         (f"{name}.{bit}", our_bits(name, shift, width), theirs(bit))
         for bit, shift, width in flags
     ]
-
-
-def quantization_error(mine, sfx):
-    value = mine["quantization_error" + sfx]
-    return value if value == NONE else int(value)
-
-
-def their_quantization_error(their, sfx):
-    return NONE if their["qErrInvalid" + sfx] else their["qErr" + sfx]
-
-
-def raim(mine, sfx):
-    value = mine["raim" + sfx]
-    return value if value == NONE else int(value)
 
 
 # The checks of each message: (label, ours, theirs).  A label's
@@ -410,12 +393,17 @@ CHECKS = {
         ("utc_available", "utc"),
         ("time_reference", "timeRefGnss"),
         ("utc_standard", "utcStandard"),
+        ("quantization_error", "qErr"),
+        ("raim", "raim"),
     )
     + [
         ("sub_millisecond", ours("sub_millisecond"), scaled("towSubMS", P2_N32)),
-        ("quantization_error", quantization_error, their_quantization_error),
+        (
+            "quantization_error_valid",
+            ours("quantization_error_valid"),
+            theirs("qErrInvalid", lambda value: 1 - value),
+        ),
         ("locked", ours("locked"), theirs("TpNotLocked", lambda value: 1 - value)),
-        ("raim", raim, theirs("raim", lambda value: RAIM.get(value, NONE))),
     ],
     "TIM-SVIN": same(
         ("duration", "dur"),

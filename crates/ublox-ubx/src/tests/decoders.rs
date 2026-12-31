@@ -66,6 +66,7 @@ use crate::subframe::Body;
 use crate::subframe::PREAMBLE;
 use crate::subframe::Subframe;
 use crate::subframe::tests::Bits;
+use crate::tim::Raim;
 use crate::tim::SurveyActivity;
 use crate::tim::SurveyValidity;
 use crate::tim::TimSvin;
@@ -968,7 +969,7 @@ fn mon_hw_every_field() {
     }
 }
 
-/// `TIM-TP`'s fields beyond those a record uses (p. 433).
+/// `TIM-TP`'s fields beyond those a record uses (pp. 433-434).
 #[test]
 fn tim_tp_every_field() {
     let bytes: [u8; 16] = payload(&[
@@ -987,11 +988,12 @@ fn tim_tp_every_field() {
             time_of_week: Milliseconds(1),
             sub_millisecond: SubMilliseconds(0x8000_0000),
             week: Week(3),
-            quantization_error: Some(Picoseconds(-2)),
+            quantization_error: Picoseconds(-2),
+            quantization_error_valid: true,
             utc_base: false,
             utc_available: true,
             locked: true,
-            raim: None,
+            raim: Coded::Known(Raim::NotAvailable),
             time_reference: Coded::Known(TimeReferenceSystem::Unknown),
             utc_standard: Coded::Known(UtcStandardId::Usno),
         }

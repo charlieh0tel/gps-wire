@@ -609,17 +609,12 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("time_of_week", m.time_of_week.0);
             line.field("sub_millisecond", m.sub_millisecond.0);
             line.field("week", m.week.0);
-            match m.quantization_error {
-                Some(error) => line.field("quantization_error", error.0),
-                None => line.field("quantization_error", "None"),
-            }
+            line.field("quantization_error", m.quantization_error.0);
+            line.flag("quantization_error_valid", m.quantization_error_valid);
             line.flag("utc_base", m.utc_base);
             line.flag("utc_available", m.utc_available);
             line.flag("locked", m.locked);
-            match m.raim {
-                Some(raim) => line.flag("raim", raim),
-                None => line.field("raim", "None"),
-            }
+            line.field("raim", m.raim.code());
             line.field("time_reference", m.time_reference.code());
             line.field("utc_standard", m.utc_standard.code());
         }
