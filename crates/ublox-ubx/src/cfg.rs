@@ -1221,9 +1221,14 @@ impl TimeModePosition {
 /// 3.10.20, pp. 87-88), every field: the time mode of a timing
 /// receiver.  Sent, and decoded from the answer to its poll.  Not in
 /// TIM 2.25.
+///
+/// [`time_mode`](Self::time_mode) is sent as it holds it, a code the
+/// manual does not give included (p. 267): the exception to a setting
+/// holding only the manual's values, so a decoded answer is sent back
+/// as received.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgTmode2 {
-    /// `timeMode`, as sent.
+    /// `timeMode`, as received or to be sent.
     pub time_mode: Coded<TimeMode>,
     /// `flags` but `lla`: encoded, `lla` is
     /// [`position`](Self::position)'s, whatever bit 0 holds here;
@@ -1445,9 +1450,14 @@ impl PulseLengthRatio {
 /// section 3.10.21, pp. 88-89, its only version), every field: a time
 /// pulse's settings.  Sent, and decoded from the answer to its poll.
 /// Not in TIM 2.25.
+///
+/// [`time_pulse`](Self::time_pulse) is sent as it holds it, a code the
+/// manual does not give included (p. 272): the exception to a setting
+/// holding only the manual's values, so a decoded answer is sent back
+/// as received.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CfgTp5 {
-    /// `tpIdx`, as sent.
+    /// `tpIdx`, as received or to be sent.
     pub time_pulse: Coded<TimePulse>,
     /// `antCableDelay`.
     pub antenna_cable_delay: Nanoseconds<i16>,

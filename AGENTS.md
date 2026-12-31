@@ -32,7 +32,9 @@
   `@@As` query, all `0xFF`, is -1 mas, -1 mas, -1 cm, and an M12+ held
   it as its position.  Test each query's exact bytes.
 - A setting's type holds only values the manual allows.  A status field
-  is given as sent, in range or not.
+  is given as sent, in range or not.  The one exception: `CFG-TMODE2`
+  and `CFG-TP5`, settings also decoded, send their `Coded` field as
+  held, a code the manual does not give included.
 - An error never shows a coordinate that is in range.
 
 ## Hardware
