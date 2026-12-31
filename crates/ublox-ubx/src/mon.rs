@@ -23,6 +23,16 @@ pub(crate) const VER_HEADER: usize = SOFTWARE_VERSION + HARDWARE_VERSION;
 pub(crate) const VER_EXTENSION: usize = 30;
 /// What ends a string of `MON-VER`, short of its field.
 const NUL: u8 = 0;
+/// What begins `MON-VER`'s protocol version extension: `PROTVER 15.00`
+/// in protocol versions 17 and below (M8 section 2.1.3, p. 5),
+/// `PROTVER=18.00` from 18 (section 2.1.4, p. 6; TIM 2.25 section 1.2,
+/// p. 13; TIM 3.02 section 1.2, p. 12).
+const PROTOCOL_PREFIXES: [&[u8]; 2] = [b"PROTVER ", b"PROTVER="];
+/// What parts a protocol version's major version from its minor one.
+const PROTOCOL_POINT: u8 = b'.';
+/// A protocol version's numbers: two decimal digits each.
+const DECIMAL: u32 = 10;
+const PROTOCOL_MOST: u8 = 99;
 /// `MON-RF`'s payload before its first block, each block's, and where
 /// in the header its count of blocks, `nBlocks`, is (TIM 2.25 p. 103).
 pub(crate) const RF_HEADER: usize = 4;
@@ -203,6 +213,80 @@ impl<'a> MonVer<'a> {
             .iter()
             .map(|extension| string(extension))
     }
+
+    /// The protocol version, from the first extension that is one:
+    /// `None` if none is.
+    #[must_use]
+    pub fn protocol(&self) -> Option<ProtocolVersion> {
+        self.extensions().find_map(ProtocolVersion::parse)
+    }
+}
+
+/// A u-blox protocol version, as `MON-VER`'s `PROTVER` extension gives
+/// it (M8 section 2.2, p. 7; TIM 2.25 section 1.2, p. 13): a major
+/// version and a minor one, each 0 to 99, ordered major first.  The
+/// minor is the two digits after the point: the M8 document's tables
+/// print 19.10 (p. 8), which its prose writes 19.1 (p. 413).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ProtocolVersion {
+    /// Before the point.
+    pub(crate) major: u8,
+    /// The two digits after it.
+    pub(crate) minor: u8,
+}
+
+impl ProtocolVersion {
+    /// `None` for either past 99.
+    #[must_use]
+    pub const fn new(major: u8, minor: u8) -> Option<Self> {
+        if major > PROTOCOL_MOST || minor > PROTOCOL_MOST {
+            return None;
+        }
+        Some(Self { major, minor })
+    }
+
+    /// The major version.
+    #[must_use]
+    pub const fn major(self) -> u8 {
+        self.major
+    }
+
+    /// The minor version.
+    #[must_use]
+    pub const fn minor(self) -> u8 {
+        self.minor
+    }
+
+    /// The version of a `MON-VER` extension in either form the
+    /// documents print, `PROTVER 15.00` or `PROTVER=18.00`, two digits
+    /// on each side of the point: `None` for any other extension.
+    #[must_use]
+    pub fn parse(extension: &[u8]) -> Option<Self> {
+        let version = PROTOCOL_PREFIXES
+            .iter()
+            .find_map(|prefix| extension.strip_prefix(*prefix))?;
+        let &[
+            major_tens,
+            major_ones,
+            PROTOCOL_POINT,
+            minor_tens,
+            minor_ones,
+        ] = version
+        else {
+            return None;
+        };
+        Self::new(
+            two_digits(major_tens, major_ones)?,
+            two_digits(minor_tens, minor_ones)?,
+        )
+    }
+}
+
+/// The value of two ASCII decimal digits: `None` unless both are
+/// digits.
+fn two_digits(tens: u8, ones: u8) -> Option<u8> {
+    let digit = |byte: u8| char::from(byte).to_digit(DECIMAL);
+    u8::try_from(digit(tens)? * DECIMAL + digit(ones)?).ok()
 }
 
 /// One RF block of `UBX-MON-RF` (TIM 2.25 section 3.13.9, pp. 103-104),

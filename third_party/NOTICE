@@ -147,7 +147,8 @@ In `u-blox/`.
                              description", UBXDOC-963802114-13212
                              R01, 20 March 2025, C1-Public: firmware
                              TIM 3.02, run by the NEO-F10T.  The
-                             CFG-DAT fields' configuration items.
+                             CFG-DAT fields' configuration items,
+                             the PROTVER form and RXM-RAWX's sigId.
                              SHA-256 c389d7be295dccd9f92c932f539cf2902179b7ebc1c79cb44aec323a24c8c864.
   NEO-F10T_IntegrationManual_UBX-22018271.pdf
                              "NEO-F10T Integration manual",
