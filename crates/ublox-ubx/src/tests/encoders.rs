@@ -33,6 +33,7 @@ use crate::cfg::DAT_LENGTH;
 use crate::cfg::DeviceMask;
 use crate::cfg::DynamicModel;
 use crate::cfg::FixMode;
+use crate::cfg::FrequencyPeriod;
 use crate::cfg::GnssBlock;
 use crate::cfg::GnssFlags;
 use crate::cfg::LowPowerMode;
@@ -48,6 +49,7 @@ use crate::cfg::PRT_POLL_LENGTH;
 use crate::cfg::PortFlags;
 use crate::cfg::Protocols;
 use crate::cfg::PulseFlags;
+use crate::cfg::PulseLengthRatio;
 use crate::cfg::RATE_LENGTH;
 use crate::cfg::RXM_LENGTH;
 use crate::cfg::TMODE2_LENGTH;
@@ -55,6 +57,7 @@ use crate::cfg::TP5_LENGTH;
 use crate::cfg::TP5_POLL_LENGTH;
 use crate::cfg::TimeMode;
 use crate::cfg::TimeModeFlags;
+use crate::cfg::TimeModePosition;
 use crate::cfg::TimePulse;
 use crate::cfg::TimeReference;
 use crate::cfg::TxReady;
@@ -103,6 +106,7 @@ use crate::message::SYSTEM_SBAS;
 use crate::message::TIM_TP;
 use crate::mga::INI_POS_LLH_LENGTH;
 use crate::mga::MgaIniPosLlh;
+use crate::units::BinaryFraction;
 use crate::units::BitsPerSecond;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
@@ -116,6 +120,8 @@ use crate::units::SquareCentimeters;
 use gps_types::codec::NoRoom;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Degrees;
+use gps_types::units::Hertz;
+use gps_types::units::Microseconds;
 use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;
@@ -182,14 +188,13 @@ const HUNDRED_METERS: Centimeters<i32> = Centimeters(10_000);
 const BELOW: Centimeters<i32> = Centimeters(6_996);
 const ABOVE: Centimeters<i32> = Centimeters(13_004);
 
-/// A second, and a pulse of 200 ms, in microseconds.
-const SECOND: u32 = 1_000_000;
-const PULSE: u32 = 200_000;
+/// A second, and a pulse of 200 ms.
+const SECOND: Microseconds<u32> = Microseconds(1_000_000);
+const PULSE: Microseconds<u32> = Microseconds(200_000);
 /// The time pulse's flags, on UTC's grid.
 const PULSE_FLAGS: PulseFlags = PulseFlags::ACTIVE
     .union(PulseFlags::LOCK_GNSS_FREQUENCY)
     .union(PulseFlags::LOCKED_OTHER_SET)
-    .union(PulseFlags::IS_LENGTH)
     .union(PulseFlags::ALIGN_TO_TOW)
     .union(PulseFlags::RISING)
     .union(PulseFlags::GRID_UTC);
@@ -198,10 +203,14 @@ const TP5: CfgTp5 = CfgTp5 {
     time_pulse: TimePulse::First,
     antenna_cable_delay: Nanoseconds(0),
     rf_group_delay: Nanoseconds(0),
-    frequency_period: SECOND,
-    frequency_period_locked: SECOND,
-    pulse_length_ratio: PULSE,
-    pulse_length_ratio_locked: PULSE,
+    frequency_period: FrequencyPeriod::Period {
+        period: SECOND,
+        locked: SECOND,
+    },
+    pulse_length_ratio: PulseLengthRatio::Length {
+        length: PULSE,
+        locked: PULSE,
+    },
     user_config_delay: Nanoseconds(0),
     flags: PULSE_FLAGS,
 };
@@ -232,9 +241,11 @@ const ALTITUDE_VARIANCE: SquareCentimeters = SquareCentimeters(10_000);
 const TMODE2_DISABLED: CfgTmode2 = CfgTmode2 {
     time_mode: TimeMode::Disabled,
     flags: TimeModeFlags::NONE,
-    ecef_x_or_latitude: 0,
-    ecef_y_or_longitude: 0,
-    ecef_z_or_altitude: Centimeters(0),
+    position: TimeModePosition::Ecef {
+        x: Centimeters(0),
+        y: Centimeters(0),
+        z: Centimeters(0),
+    },
     fixed_position_accuracy: Millimeters(0),
     survey_in_minimum_duration: Seconds(0),
     survey_in_accuracy_limit: Millimeters(0),
@@ -242,10 +253,11 @@ const TMODE2_DISABLED: CfgTmode2 = CfgTmode2 {
 
 const TMODE2_HOLD: CfgTmode2 = CfgTmode2 {
     time_mode: TimeMode::Fixed,
-    flags: TimeModeFlags::LLA,
-    ecef_x_or_latitude: LATITUDE.0,
-    ecef_y_or_longitude: LONGITUDE.0,
-    ecef_z_or_altitude: BELOW,
+    position: TimeModePosition::Lla {
+        latitude: LATITUDE,
+        longitude: LONGITUDE,
+        altitude: BELOW,
+    },
     fixed_position_accuracy: Millimeters(100),
     ..TMODE2_DISABLED
 };
@@ -599,7 +611,11 @@ fn the_position_frames_are_reproduced() {
     );
     check("CFG-TMODE2", |out| TMODE2_HOLD.encode(out), TMODE2_FIXED);
     let hundred = CfgTmode2 {
-        ecef_z_or_altitude: HUNDRED_METERS,
+        position: TimeModePosition::Lla {
+            latitude: LATITUDE,
+            longitude: LONGITUDE,
+            altitude: HUNDRED_METERS,
+        },
         ..TMODE2_HOLD
     };
     check("CFG-TMODE2", |out| hundred.encode(out), TMODE2_FIXED_100M);
@@ -621,7 +637,10 @@ fn the_time_pulse_frames_are_reproduced() {
         ..gps
     };
     let locked_only = CfgTp5 {
-        pulse_length_ratio: 0,
+        pulse_length_ratio: PulseLengthRatio::Length {
+            length: Microseconds(0),
+            locked: PULSE,
+        },
         ..early
     };
     let off = CfgTp5 {
@@ -658,9 +677,11 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
     let survey = CfgTmode2 {
         time_mode: TimeMode::SurveyIn,
         flags: TimeModeFlags::ALTITUDE_INVALID,
-        ecef_x_or_latitude: -1,
-        ecef_y_or_longitude: i32::MAX,
-        ecef_z_or_altitude: Centimeters(i32::MIN),
+        position: TimeModePosition::Ecef {
+            x: Centimeters(-1),
+            y: Centimeters(i32::MAX),
+            z: Centimeters(i32::MIN),
+        },
         fixed_position_accuracy: Millimeters(1),
         survey_in_minimum_duration: Seconds(2),
         survey_in_accuracy_limit: Millimeters(3),
@@ -681,14 +702,16 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
         time_pulse: TimePulse::Second,
         antenna_cable_delay: Nanoseconds(-50),
         rf_group_delay: Nanoseconds(20),
-        frequency_period: 10_000_000,
-        frequency_period_locked: 10,
-        pulse_length_ratio: u32::MAX / 2,
-        pulse_length_ratio_locked: 7,
+        frequency_period: FrequencyPeriod::Frequency {
+            frequency: Hertz(10_000_000),
+            locked: Hertz(10),
+        },
+        pulse_length_ratio: PulseLengthRatio::DutyCycle {
+            ratio: BinaryFraction(u32::MAX / 2),
+            locked: BinaryFraction(7),
+        },
         user_config_delay: Nanoseconds(i32::MIN),
-        flags: PulseFlags::IS_FREQUENCY
-            .union(PulseFlags::GRID_GALILEO)
-            .union(PulseFlags::SYNC_SWITCH_BACK),
+        flags: PulseFlags::GRID_GALILEO.union(PulseFlags::SYNC_SWITCH_BACK),
     };
     for tp5 in [TP5, second] {
         let length = tp5.encode(&mut out).unwrap();
@@ -699,6 +722,74 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
     }
     assert_eq!(second.flags.grid(), PulseFlags::GRID_GALILEO);
     assert_eq!(second.flags.sync_mode(), PulseFlags::SYNC_SWITCH_BACK);
+}
+
+/// `flags`' `lla` (p. 267), `isFreq` and `isLength` (p. 273) are sent as
+/// the variants of the fields they give the unit of, whatever `flags`
+/// holds, and decoded as variants, out of `flags`.
+#[test]
+fn a_unit_flag_is_its_fields_variant() {
+    // `lla`, `isFreq` and `isLength`'s bits.
+    const LLA: u16 = 1 << 0;
+    const IS_FREQUENCY: u32 = 1 << 3;
+    const IS_LENGTH: u32 = 1 << 4;
+    let ecef = CfgTmode2 {
+        flags: TimeModeFlags(LLA),
+        ..TMODE2_DISABLED
+    };
+    check("CFG-TMODE2", |out| ecef.encode(out), TMODE2_OFF);
+    let gps = CfgTp5 {
+        flags: PULSE_FLAGS.union(PulseFlags::GRID_GPS),
+        ..TP5
+    };
+    let period_as_frequency = CfgTp5 {
+        flags: PulseFlags(gps.flags.0 | IS_FREQUENCY),
+        ..gps
+    };
+    check("CFG-TP5", |out| period_as_frequency.encode(out), TP5_GPS);
+    let frequency = CfgTp5 {
+        frequency_period: FrequencyPeriod::Frequency {
+            frequency: Hertz(1),
+            locked: Hertz(1),
+        },
+        ..gps
+    };
+    let duty_cycle = CfgTp5 {
+        pulse_length_ratio: PulseLengthRatio::DutyCycle {
+            ratio: BinaryFraction(PULSE.0),
+            locked: BinaryFraction(PULSE.0),
+        },
+        ..gps
+    };
+    // `flags` is the payload's last field.
+    let sent_flags = |tp5: CfgTp5| {
+        let mut out = [0; LONGEST];
+        let length = tp5.encode(&mut out).unwrap();
+        let payload = &out[OVERHEAD - 2..length - 2];
+        u32::from_le_bytes(
+            payload[payload.len() - size_of::<u32>()..]
+                .try_into()
+                .unwrap(),
+        )
+    };
+    assert_eq!(sent_flags(gps), gps.flags.0 | IS_LENGTH);
+    assert_eq!(
+        sent_flags(frequency),
+        gps.flags.0 | IS_FREQUENCY | IS_LENGTH
+    );
+    assert_eq!(sent_flags(duty_cycle), gps.flags.0);
+    let payload = |text: &str| {
+        let bytes = hex(text);
+        bytes[OVERHEAD - 2..bytes.len() - 2].to_vec()
+    };
+    assert_eq!(
+        decode(CFG_TMODE2, &payload(TMODE2_FIXED)),
+        Some(Message::CfgTmode2(TMODE2_HOLD))
+    );
+    assert_eq!(
+        decode(CFG_TP5, &payload(TP5_GPS)),
+        Some(Message::CfgTp5(gps))
+    );
 }
 
 /// Version 0 of `CFG-TP5` (section 32.10.38.3, p. 271) has its own

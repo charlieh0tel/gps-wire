@@ -34,18 +34,22 @@ use crate::message::CFG_RATE;
 use crate::message::CFG_RXM;
 use crate::message::CFG_TMODE2;
 use crate::message::CFG_TP5;
+use crate::units::BinaryFraction;
 use crate::units::BitsPerSecond;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
 use crate::units::EightBytes;
 use crate::units::F32Bits;
 use crate::units::F64Bits;
+use crate::units::HundredNanodegrees;
 use crate::units::Meters;
 use crate::units::Millimeters;
 use crate::units::SquareCentimeters;
 use crate::units::unit;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Degrees;
+use gps_types::units::Hertz;
+use gps_types::units::Microseconds;
 use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;
@@ -794,16 +798,76 @@ value_type! {
 }
 
 bit_field_type! {
-    /// `CFG-TMODE2`'s `flags` (the bitfield graphic, p. 267).
+    /// `CFG-TMODE2`'s `flags` (the bitfield graphic, p. 267) but `lla`,
+    /// bit 0, which [`CfgTmode2::position`]'s variant gives.
     TimeModeFlags(u16)
 }
 
+/// `flags`' `lla`: the position is latitude, longitude and altitude,
+/// not ECEF.
+const LLA: u16 = 1 << 0;
+
 impl TimeModeFlags {
-    /// `lla`: the position is latitude, longitude and altitude, not
-    /// ECEF.
-    pub const LLA: Self = Self(1 << 0);
-    /// `altInv`: with [`LLA`](Self::LLA), the altitude is not valid.
+    /// `altInv`: with [`TimeModePosition::Lla`], the altitude is not
+    /// valid.
     pub const ALTITUDE_INVALID: Self = Self(1 << 1);
+}
+
+/// `CFG-TMODE2`'s `ecefXOrLat`, `ecefYOrLon` and `ecefZOrAlt` (p.
+/// 267), in the unit `flags`' `lla` bit gives: encoded, the variant
+/// sets or clears the bit; decoded, the bit chooses the variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimeModePosition {
+    /// `lla` clear: WGS84 ECEF.
+    Ecef {
+        /// `ecefXOrLat`.
+        x: Centimeters<i32>,
+        /// `ecefYOrLon`.
+        y: Centimeters<i32>,
+        /// `ecefZOrAlt`.
+        z: Centimeters<i32>,
+    },
+    /// `lla` set: latitude, longitude and altitude.
+    Lla {
+        /// `ecefXOrLat`.
+        latitude: HundredNanodegrees,
+        /// `ecefYOrLon`.
+        longitude: HundredNanodegrees,
+        /// `ecefZOrAlt`.  The document gives the altitude as WGS84's,
+        /// so above the ellipsoid.
+        altitude: Centimeters<i32>,
+    },
+}
+
+impl TimeModePosition {
+    /// The position `flags`' `lla` bit and the three fields give.
+    const fn new(flags: u16, first: i32, second: i32, third: i32) -> Self {
+        if flags & LLA == 0 {
+            Self::Ecef {
+                x: Centimeters(first),
+                y: Centimeters(second),
+                z: Centimeters(third),
+            }
+        } else {
+            Self::Lla {
+                latitude: HundredNanodegrees(first),
+                longitude: HundredNanodegrees(second),
+                altitude: Centimeters(third),
+            }
+        }
+    }
+
+    /// `flags`' `lla` bit, and the three fields.
+    const fn fields(self) -> (u16, i32, i32, i32) {
+        match self {
+            Self::Ecef { x, y, z } => (0, x.0, y.0, z.0),
+            Self::Lla {
+                latitude,
+                longitude,
+                altitude,
+            } => (LLA, latitude.0, longitude.0, altitude.0),
+        }
+    }
 }
 
 /// `UBX-CFG-TMODE2` (section 32.10.36, pp. 266-267; TIM 2.20 section
@@ -814,17 +878,12 @@ impl TimeModeFlags {
 pub struct CfgTmode2 {
     /// `timeMode`.
     pub time_mode: TimeMode,
-    /// `flags`.
+    /// `flags` but `lla`: encoded, `lla` is
+    /// [`position`](Self::position)'s, whatever bit 0 holds here;
+    /// decoded, bit 0 is clear.
     pub flags: TimeModeFlags,
-    /// `ecefXOrLat`: ECEF X in centimeters, or with
-    /// [`TimeModeFlags::LLA`] the latitude in 1e-7 degree.
-    pub ecef_x_or_latitude: i32,
-    /// `ecefYOrLon`: ECEF Y in centimeters, or the longitude in 1e-7
-    /// degree.
-    pub ecef_y_or_longitude: i32,
-    /// `ecefZOrAlt`: ECEF Z, or the altitude, in centimeters.  The
-    /// document gives the altitude as WGS84's, so above the ellipsoid.
-    pub ecef_z_or_altitude: Centimeters<i32>,
+    /// `ecefXOrLat`, `ecefYOrLon` and `ecefZOrAlt`.
+    pub position: TimeModePosition,
     /// `fixedPosAcc`: the fixed position's 3D accuracy.
     pub fixed_position_accuracy: Millimeters<u32>,
     /// `svinMinDur`: the survey-in's shortest duration.
@@ -835,12 +894,13 @@ pub struct CfgTmode2 {
 
 impl Encode for CfgTmode2 {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
+        let (lla, first, second, third) = self.position.fields();
         encode_with(CFG_TMODE2, TMODE2_LENGTH, out, |payload| {
             payload.u8(0, self.time_mode.value());
-            payload.u16(2, self.flags.0);
-            payload.i32(4, self.ecef_x_or_latitude);
-            payload.i32(8, self.ecef_y_or_longitude);
-            payload.i32(12, self.ecef_z_or_altitude.0);
+            payload.u16(2, (self.flags.0 & !LLA) | lla);
+            payload.i32(4, first);
+            payload.i32(8, second);
+            payload.i32(12, third);
             payload.u32(16, self.fixed_position_accuracy.0);
             payload.u32(20, self.survey_in_minimum_duration.0);
             payload.u32(24, self.survey_in_accuracy_limit.0);
@@ -850,12 +910,11 @@ impl Encode for CfgTmode2 {
 
 impl CfgTmode2 {
     pub(crate) fn parse(fields: Fields<'_>) -> Self {
+        let flags = fields.u16(2);
         Self {
             time_mode: TimeMode::new(fields.u8(0)),
-            flags: TimeModeFlags(fields.u16(2)),
-            ecef_x_or_latitude: fields.i32(4),
-            ecef_y_or_longitude: fields.i32(8),
-            ecef_z_or_altitude: Centimeters(fields.i32(12)),
+            flags: TimeModeFlags(flags & !LLA),
+            position: TimeModePosition::new(flags, fields.i32(4), fields.i32(8), fields.i32(12)),
             fixed_position_accuracy: Millimeters(fields.u32(16)),
             survey_in_minimum_duration: Seconds(fields.u32(20)),
             survey_in_accuracy_limit: Millimeters(fields.u32(24)),
@@ -874,9 +933,19 @@ value_type! {
 }
 
 bit_field_type! {
-    /// `CFG-TP5`'s `flags` (the bitfield graphic, pp. 273-274).
+    /// `CFG-TP5`'s `flags` (the bitfield graphic, pp. 273-274) but
+    /// `isFreq`, bit 3, and `isLength`, bit 4, which
+    /// [`CfgTp5::frequency_period`]'s and
+    /// [`CfgTp5::pulse_length_ratio`]'s variants give.
     PulseFlags(u32)
 }
+
+/// `flags`' `isFreq`: `freqPeriod` and `freqPeriodLock` are
+/// frequencies, not periods.
+const IS_FREQUENCY: u32 = 1 << 3;
+/// `flags`' `isLength`: `pulseLenRatio` and `pulseLenRatioLock` are
+/// lengths, not duty cycles.
+const IS_LENGTH: u32 = 1 << 4;
 
 /// `flags`' fields: `gridUtcGnss` bits 7 to 10, `syncMode` bits 11 to
 /// 13.
@@ -893,10 +962,6 @@ impl PulseFlags {
     pub const LOCK_GNSS_FREQUENCY: Self = Self(1 << 1);
     /// `lockedOtherSet`: the locked period and length used once locked.
     pub const LOCKED_OTHER_SET: Self = Self(1 << 2);
-    /// `isFreq`: the periods are frequencies.
-    pub const IS_FREQUENCY: Self = Self(1 << 3);
-    /// `isLength`: the lengths are lengths, not duty cycles.
-    pub const IS_LENGTH: Self = Self(1 << 4);
     /// `alignToTow`: the pulse aligned to the top of a second.
     pub const ALIGN_TO_TOW: Self = Self(1 << 5);
     /// `polarity` set: the rising edge at the top of a second.  Clear
@@ -933,6 +998,102 @@ impl PulseFlags {
     }
 }
 
+/// `CFG-TP5`'s `freqPeriod` and `freqPeriodLock` (p. 272), in the unit
+/// `flags`' `isFreq` bit gives: encoded, the variant sets or clears the
+/// bit; decoded, the bit chooses the variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrequencyPeriod {
+    /// `isFreq` clear: periods.
+    Period {
+        /// `freqPeriod`.
+        period: Microseconds<u32>,
+        /// `freqPeriodLock`: the period once locked, with
+        /// [`PulseFlags::LOCKED_OTHER_SET`].
+        locked: Microseconds<u32>,
+    },
+    /// `isFreq` set: frequencies.
+    Frequency {
+        /// `freqPeriod`.
+        frequency: Hertz<u32>,
+        /// `freqPeriodLock`: the frequency once locked, with
+        /// [`PulseFlags::LOCKED_OTHER_SET`].
+        locked: Hertz<u32>,
+    },
+}
+
+impl FrequencyPeriod {
+    /// The value `flags`' `isFreq` bit and the two fields give.
+    const fn new(flags: u32, unlocked: u32, locked: u32) -> Self {
+        if flags & IS_FREQUENCY == 0 {
+            Self::Period {
+                period: Microseconds(unlocked),
+                locked: Microseconds(locked),
+            }
+        } else {
+            Self::Frequency {
+                frequency: Hertz(unlocked),
+                locked: Hertz(locked),
+            }
+        }
+    }
+
+    /// `flags`' `isFreq` bit, and the two fields.
+    const fn fields(self) -> (u32, u32, u32) {
+        match self {
+            Self::Period { period, locked } => (0, period.0, locked.0),
+            Self::Frequency { frequency, locked } => (IS_FREQUENCY, frequency.0, locked.0),
+        }
+    }
+}
+
+/// `CFG-TP5`'s `pulseLenRatio` and `pulseLenRatioLock` (p. 272), in the
+/// unit `flags`' `isLength` bit gives: encoded, the variant sets or
+/// clears the bit; decoded, the bit chooses the variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PulseLengthRatio {
+    /// `isLength` set: lengths.
+    Length {
+        /// `pulseLenRatio`.
+        length: Microseconds<u32>,
+        /// `pulseLenRatioLock`: the length once locked, with
+        /// [`PulseFlags::LOCKED_OTHER_SET`].
+        locked: Microseconds<u32>,
+    },
+    /// `isLength` clear: duty cycles.
+    DutyCycle {
+        /// `pulseLenRatio`.
+        ratio: BinaryFraction,
+        /// `pulseLenRatioLock`: the duty cycle once locked, with
+        /// [`PulseFlags::LOCKED_OTHER_SET`].
+        locked: BinaryFraction,
+    },
+}
+
+impl PulseLengthRatio {
+    /// The value `flags`' `isLength` bit and the two fields give.
+    const fn new(flags: u32, unlocked: u32, locked: u32) -> Self {
+        if flags & IS_LENGTH == 0 {
+            Self::DutyCycle {
+                ratio: BinaryFraction(unlocked),
+                locked: BinaryFraction(locked),
+            }
+        } else {
+            Self::Length {
+                length: Microseconds(unlocked),
+                locked: Microseconds(locked),
+            }
+        }
+    }
+
+    /// `flags`' `isLength` bit, and the two fields.
+    const fn fields(self) -> (u32, u32, u32) {
+        match self {
+            Self::Length { length, locked } => (IS_LENGTH, length.0, locked.0),
+            Self::DutyCycle { ratio, locked } => (0, ratio.0, locked.0),
+        }
+    }
+}
+
 /// `UBX-CFG-TP5` version 1 (section 32.10.38.4, pp. 272-274; TIM 2.20
 /// section 3.10.21, pp. 88-89, its only version), every field: a time
 /// pulse's settings.  Sent, and decoded from the answer to its poll.
@@ -945,36 +1106,37 @@ pub struct CfgTp5 {
     pub antenna_cable_delay: Nanoseconds<i16>,
     /// `rfGroupDelay`.
     pub rf_group_delay: Nanoseconds<i16>,
-    /// `freqPeriod`: the period in microseconds, or with
-    /// [`PulseFlags::IS_FREQUENCY`] the frequency in hertz.
-    pub frequency_period: u32,
-    /// `freqPeriodLock`: the same once locked, with
-    /// [`PulseFlags::LOCKED_OTHER_SET`].
-    pub frequency_period_locked: u32,
-    /// `pulseLenRatio`: the length in microseconds, with
-    /// [`PulseFlags::IS_LENGTH`], or else the duty cycle in 2^-32.
-    pub pulse_length_ratio: u32,
-    /// `pulseLenRatioLock`: the same once locked.
-    pub pulse_length_ratio_locked: u32,
+    /// `freqPeriod` and `freqPeriodLock`.
+    pub frequency_period: FrequencyPeriod,
+    /// `pulseLenRatio` and `pulseLenRatioLock`.
+    pub pulse_length_ratio: PulseLengthRatio,
     /// `userConfigDelay`: the user's delay of the pulse.
     pub user_config_delay: Nanoseconds<i32>,
-    /// `flags`.
+    /// `flags` but `isFreq` and `isLength`: encoded, those are
+    /// [`frequency_period`](Self::frequency_period)'s and
+    /// [`pulse_length_ratio`](Self::pulse_length_ratio)'s, whatever
+    /// bits 3 and 4 hold here; decoded, bits 3 and 4 are clear.
     pub flags: PulseFlags,
 }
 
 impl Encode for CfgTp5 {
     fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
+        let (is_frequency, frequency_period, frequency_period_locked) =
+            self.frequency_period.fields();
+        let (is_length, pulse_length_ratio, pulse_length_ratio_locked) =
+            self.pulse_length_ratio.fields();
+        let flags = (self.flags.0 & !(IS_FREQUENCY | IS_LENGTH)) | is_frequency | is_length;
         encode_with(CFG_TP5, TP5_LENGTH, out, |payload| {
             payload.u8(0, self.time_pulse.value());
             payload.u8(1, TP5_VERSION);
             payload.i16(4, self.antenna_cable_delay.0);
             payload.i16(6, self.rf_group_delay.0);
-            payload.u32(8, self.frequency_period);
-            payload.u32(12, self.frequency_period_locked);
-            payload.u32(16, self.pulse_length_ratio);
-            payload.u32(20, self.pulse_length_ratio_locked);
+            payload.u32(8, frequency_period);
+            payload.u32(12, frequency_period_locked);
+            payload.u32(16, pulse_length_ratio);
+            payload.u32(20, pulse_length_ratio_locked);
             payload.i32(24, self.user_config_delay.0);
-            payload.u32(28, self.flags.0);
+            payload.u32(28, flags);
         })
     }
 }
@@ -982,16 +1144,15 @@ impl Encode for CfgTp5 {
 impl CfgTp5 {
     /// `None` for a version other than 1.
     pub(crate) fn parse(fields: Fields<'_>) -> Option<Self> {
+        let flags = fields.u32(28);
         (fields.u8(1) == TP5_VERSION).then(|| Self {
             time_pulse: TimePulse::new(fields.u8(0)),
             antenna_cable_delay: Nanoseconds(fields.i16(4)),
             rf_group_delay: Nanoseconds(fields.i16(6)),
-            frequency_period: fields.u32(8),
-            frequency_period_locked: fields.u32(12),
-            pulse_length_ratio: fields.u32(16),
-            pulse_length_ratio_locked: fields.u32(20),
+            frequency_period: FrequencyPeriod::new(flags, fields.u32(8), fields.u32(12)),
+            pulse_length_ratio: PulseLengthRatio::new(flags, fields.u32(16), fields.u32(20)),
             user_config_delay: Nanoseconds(fields.i32(24)),
-            flags: PulseFlags(fields.u32(28)),
+            flags: PulseFlags(flags & !(IS_FREQUENCY | IS_LENGTH)),
         })
     }
 }
