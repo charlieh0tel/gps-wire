@@ -10,6 +10,9 @@ use crate::subframe::WORDS;
 use crate::subframe::Words;
 use crate::units::F32Bits;
 use crate::units::F64Bits;
+use crate::units::Millicycles;
+use crate::units::Millihertz;
+use crate::units::Millimeters;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Milliseconds;
 use gps_types::units::Seconds;
@@ -47,8 +50,18 @@ fn glonass_slot(system: u8, frequency: u8) -> Option<i8> {
 /// `RXM-RAWX`'s `recStat` bits.
 const RAWX_LEAP_KNOWN: u32 = 0;
 const RAWX_CLOCK_RESET: u32 = 1;
-/// A standard deviation's field: an index in bits 0 to 3.
+/// A standard deviation's field: an index in bits 0 to 3, 0 to
+/// [`DEVIATION_MOST`].
 const DEVIATION_WIDTH: u32 = 4;
+const DEVIATION_MOST: u8 = (1 << DEVIATION_WIDTH) - 1;
+/// `prStdev`'s scale: 0.01 m, in millimeters.
+const PSEUDORANGE_DEVIATION_SCALE: u32 = 10;
+/// `cpStdev`'s scale: 0.004 cycles, in thousandths of a cycle.
+const CARRIER_PHASE_DEVIATION_SCALE: u8 = 4;
+/// `cpStdev`'s index for a deviation that is not valid.
+const CARRIER_PHASE_DEVIATION_INVALID: u8 = DEVIATION_MOST;
+/// `doStdev`'s scale: 0.002 Hz, in millihertz.
+const DOPPLER_DEVIATION_SCALE: u32 = 2;
 /// `RXM-RAWX`'s `trkStat` bits.
 const RAWX_PSEUDORANGE_VALID: u32 = 0;
 const RAWX_CARRIER_PHASE_VALID: u32 = 1;
@@ -110,6 +123,81 @@ impl RxmRawxHeader {
     }
 }
 
+/// A standard deviation's index type, 0 to [`DEVIATION_MOST`].
+macro_rules! deviation_index {
+    ($(#[$meta:meta])* $name:ident) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+        pub struct $name(u8);
+
+        impl $name {
+            /// `None` past 15.
+            #[must_use]
+            pub const fn new(index: u8) -> Option<Self> {
+                if index > DEVIATION_MOST {
+                    return None;
+                }
+                Some(Self(index))
+            }
+
+            /// The index.
+            #[must_use]
+            pub const fn get(self) -> u8 {
+                self.0
+            }
+        }
+    };
+}
+
+deviation_index! {
+    /// `RXM-RAWX`'s `prStdev` bits 0 to 3, `prStd` (M8 pp. 411 and 414;
+    /// TIM 2.25 p. 155): an index, as sent, 0 to 15, of the pseudorange's
+    /// standard deviation, 0.01 m times two to it.
+    PseudorangeDeviation
+}
+
+impl PseudorangeDeviation {
+    /// The deviation, 10 mm to 327680 mm.
+    #[must_use]
+    pub const fn millimeters(self) -> Millimeters<u32> {
+        Millimeters(PSEUDORANGE_DEVIATION_SCALE << self.0)
+    }
+}
+
+deviation_index! {
+    /// `RXM-RAWX`'s `cpStdev` bits 0 to 3, `cpStd` (M8 pp. 411 and 414;
+    /// TIM 2.25 p. 155): an index, as sent, 0 to 15, of the carrier
+    /// phase's standard deviation, 0.004 cycles times it; 15 is not valid.
+    CarrierPhaseDeviation
+}
+
+impl CarrierPhaseDeviation {
+    /// The deviation, 0 to 56 thousandths of a cycle: `None` for 15,
+    /// not valid.
+    #[must_use]
+    pub const fn millicycles(self) -> Option<Millicycles> {
+        if self.0 == CARRIER_PHASE_DEVIATION_INVALID {
+            return None;
+        }
+        Some(Millicycles(CARRIER_PHASE_DEVIATION_SCALE * self.0))
+    }
+}
+
+deviation_index! {
+    /// `RXM-RAWX`'s `doStdev` bits 0 to 3, `doStd` (M8 pp. 411 and 414;
+    /// TIM 2.25 p. 155): an index, as sent, 0 to 15, of the Doppler's
+    /// standard deviation, 0.002 Hz times two to it.
+    DopplerDeviation
+}
+
+impl DopplerDeviation {
+    /// The deviation, 2 mHz to 65536 mHz.
+    #[must_use]
+    pub const fn millihertz(self) -> Millihertz {
+        Millihertz(DOPPLER_DEVIATION_SCALE << self.0)
+    }
+}
+
 /// One measurement's block of `UBX-RXM-RAWX` (pp. 410-411 and
 /// 413-414), every field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,15 +225,12 @@ pub struct Measurement {
     pub lock_time: Milliseconds<u16>,
     /// `cno`: the signal.
     pub signal: DecibelHertz,
-    /// `prStdev` bits 0 to 3: the pseudorange's standard deviation is
-    /// 0.01 m times two to this.
-    pub pseudorange_deviation: u8,
-    /// `cpStdev` bits 0 to 3: the carrier phase's is 0.004 cycles times
-    /// this.
-    pub carrier_phase_deviation: u8,
-    /// `doStdev` bits 0 to 3: the Doppler's is 0.002 Hz times two to
-    /// this.
-    pub doppler_deviation: u8,
+    /// `prStdev` bits 0 to 3: the pseudorange's standard deviation.
+    pub pseudorange_deviation: PseudorangeDeviation,
+    /// `cpStdev` bits 0 to 3: the carrier phase's.
+    pub carrier_phase_deviation: CarrierPhaseDeviation,
+    /// `doStdev` bits 0 to 3: the Doppler's.
+    pub doppler_deviation: DopplerDeviation,
     /// `trkStat` bit 0, `prValid`.
     pub pseudorange_valid: bool,
     /// `trkStat` bit 1, `cpValid`.
@@ -179,9 +264,9 @@ impl Measurement {
             frequency: fields.u8(23),
             lock_time: Milliseconds(fields.u16(24)),
             signal: DecibelHertz(fields.u8(26)),
-            pseudorange_deviation: deviation(27),
-            carrier_phase_deviation: deviation(28),
-            doppler_deviation: deviation(29),
+            pseudorange_deviation: PseudorangeDeviation(deviation(27)),
+            carrier_phase_deviation: CarrierPhaseDeviation(deviation(28)),
+            doppler_deviation: DopplerDeviation(deviation(29)),
             pseudorange_valid: fields.bit(30, RAWX_PSEUDORANGE_VALID),
             carrier_phase_valid: fields.bit(30, RAWX_CARRIER_PHASE_VALID),
             half_cycle_valid: fields.bit(30, RAWX_HALF_CYCLE_VALID),

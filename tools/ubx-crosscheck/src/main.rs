@@ -377,14 +377,18 @@ fn measurement(line: &mut Line, index: usize, measurement: &Measurement) {
     line.indexed(
         "pseudorange_deviation",
         index,
-        measurement.pseudorange_deviation,
+        measurement.pseudorange_deviation.get(),
     );
     line.indexed(
         "carrier_phase_deviation",
         index,
-        measurement.carrier_phase_deviation,
+        measurement.carrier_phase_deviation.get(),
     );
-    line.indexed("doppler_deviation", index, measurement.doppler_deviation);
+    line.indexed(
+        "doppler_deviation",
+        index,
+        measurement.doppler_deviation.get(),
+    );
     line.indexed_flag("pseudorange_valid", index, measurement.pseudorange_valid);
     line.indexed_flag(
         "carrier_phase_valid",

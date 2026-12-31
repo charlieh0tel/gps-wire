@@ -191,7 +191,7 @@ deframer's buffer, and not decoded.
 | `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398; TIM 2.25 3.14.16, pp. 124-125 | NEO-M8T: the range of `fTOW` |
 | `NAV-TIMELS` | Leap second event information | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
 | `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401; TIM 2.25 3.14.22, p. 130 | **no** |
-| `RXM-RAWX` | Multi-GNSS raw measurements, both versions | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
+| `RXM-RAWX` | Multi-GNSS raw measurements, both versions; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
 | `RXM-SFRBX` | Broadcast navigation data subframe | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |
 | `TIM-SVIN` | Survey-in data | - | decode | 32.20.5, pp. 428-429; TIM 2.25 3.18.1, p. 166 | **no** |
 | `TIM-TP` | Time pulse time data | - | decode | 32.20.8, pp. 432-433; TIM 2.25 3.18.3, pp. 167-169 | **no** |
