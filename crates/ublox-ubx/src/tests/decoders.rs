@@ -49,7 +49,10 @@ use crate::nav::NavVelEcef;
 use crate::nav::OrbitSource;
 use crate::nav::SatelliteHealth;
 use crate::nav::SatelliteInfo;
+use crate::rxm::CarrierPhaseDeviation;
+use crate::rxm::DopplerDeviation;
 use crate::rxm::Measurement;
+use crate::rxm::PseudorangeDeviation;
 use crate::rxm::RxmRawxHeader;
 use crate::subframe::Body;
 use crate::subframe::PREAMBLE;
@@ -64,6 +67,8 @@ use crate::units::F64Bits;
 use crate::units::HundredNanodegrees;
 use crate::units::HundredthDegrees;
 use crate::units::Hundredths;
+use crate::units::Millicycles;
+use crate::units::Millihertz;
 use crate::units::Millimeters;
 use crate::units::MillimetersPerSecond;
 use crate::units::NanosecondsPerSecond;
@@ -537,9 +542,9 @@ fn rxm_rawx_every_field() {
             frequency: 9,
             lock_time: Milliseconds(64_500),
             signal: DecibelHertz(41),
-            pseudorange_deviation: 3,
-            carrier_phase_deviation: 4,
-            doppler_deviation: 5,
+            pseudorange_deviation: PseudorangeDeviation::new(3).unwrap(),
+            carrier_phase_deviation: CarrierPhaseDeviation::new(4).unwrap(),
+            doppler_deviation: DopplerDeviation::new(5).unwrap(),
             pseudorange_valid: true,
             carrier_phase_valid: false,
             half_cycle_valid: false,
@@ -554,6 +559,40 @@ fn rxm_rawx_every_field() {
     let mut wrong = bytes.clone();
     wrong[11] = 3;
     assert_eq!(decode(RXM_RAWX, &wrong), None);
+}
+
+/// `RXM-RAWX`'s deviations (M8 pp. 411 and 414; TIM 2.25 p. 155): each
+/// index 0 to 15 and its deviation, `cpStdev` 15 not valid, and none
+/// past 15.
+#[test]
+fn rxm_rawx_deviations() {
+    const MOST: u8 = 15;
+    const PSEUDORANGES: [(u8, u32); 3] = [(0, 10), (3, 80), (MOST, 327_680)];
+    const CARRIER_PHASES: [(u8, Option<u8>); 4] = [
+        (0, Some(0)),
+        (4, Some(16)),
+        (MOST - 1, Some(56)),
+        (MOST, None),
+    ];
+    const DOPPLERS: [(u8, u32); 3] = [(0, 2), (5, 64), (MOST, 65_536)];
+    for (index, millimeters) in PSEUDORANGES {
+        let deviation = PseudorangeDeviation::new(index).unwrap();
+        assert_eq!(deviation.get(), index);
+        assert_eq!(deviation.millimeters(), Millimeters(millimeters));
+    }
+    for (index, millicycles) in CARRIER_PHASES {
+        let deviation = CarrierPhaseDeviation::new(index).unwrap();
+        assert_eq!(deviation.get(), index);
+        assert_eq!(deviation.millicycles(), millicycles.map(Millicycles));
+    }
+    for (index, millihertz) in DOPPLERS {
+        let deviation = DopplerDeviation::new(index).unwrap();
+        assert_eq!(deviation.get(), index);
+        assert_eq!(deviation.millihertz(), Millihertz(millihertz));
+    }
+    assert_eq!(PseudorangeDeviation::new(MOST + 1), None);
+    assert_eq!(CarrierPhaseDeviation::new(MOST + 1), None);
+    assert_eq!(DopplerDeviation::new(MOST + 1), None);
 }
 
 /// `RXM-SFRBX` (section 32.18.7): the header and the words as sent.

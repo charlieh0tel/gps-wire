@@ -57,6 +57,14 @@ pub struct HundredthDegrees<T>(pub T);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Hundredths(pub u16);
 
+/// A phase in thousandths of a carrier cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Millicycles(pub u8);
+
+/// A frequency in millihertz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Millihertz(pub u32);
+
 /// A count of picoseconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Picoseconds(pub i32);
