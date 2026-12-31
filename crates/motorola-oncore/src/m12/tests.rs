@@ -15,6 +15,7 @@ use crate::framing::encode;
 use crate::m12::DecodeError;
 use crate::m12::constellation::ConstellationMode;
 use crate::m12::defaults::SetToDefaults;
+use crate::m12::fields::Reader;
 use crate::m12::message::GB_COMBINED_TIME;
 use crate::m12::message::GF_TIME_RAIM_ALARM;
 use crate::m12::message::HA_POSITION_STATUS;
@@ -40,9 +41,13 @@ use crate::m12::setting::DAY_LEAST;
 use crate::m12::setting::DAY_MOST;
 use crate::m12::setting::GMT_HOURS_MOST;
 use crate::m12::setting::GMT_MINUTES_MOST;
+use crate::m12::setting::HEIGHT_LEAST;
+use crate::m12::setting::HEIGHT_MOST;
 use crate::m12::setting::HOUR_MOST;
 use crate::m12::setting::HeightType;
 use crate::m12::setting::HoldPosition;
+use crate::m12::setting::LATITUDE_MOST;
+use crate::m12::setting::LONGITUDE_MOST;
 use crate::m12::setting::MINUTE_MOST;
 use crate::m12::setting::MONTH_LEAST;
 use crate::m12::setting::MONTH_MOST;
@@ -213,6 +218,28 @@ fn the_hold_position_query_is_out_of_range() {
             0xFF, 0xFF, 0xFF, 0x4D, 0x0D, 0x0A
         ]
     );
+}
+
+/// Each coordinate of `@@As`'s query is out of its own range (p. 95),
+/// whatever the others and the height type; each of the M12+ guide's
+/// all-`0xFF` query's (p. 95) is in it.
+#[test]
+fn each_hold_position_query_coordinate_is_out_of_its_range() {
+    /// Each coordinate's range, in the guide's order.
+    const RANGES: [(i32, i32); 3] = [
+        (-LATITUDE_MOST, LATITUDE_MOST),
+        (-LONGITUDE_MOST, LONGITUDE_MOST),
+        (HEIGHT_LEAST, HEIGHT_MOST),
+    ];
+    let query = HoldPosition::query_data();
+    let guides = query.map(|_| u8::MAX);
+    let mut ours = Reader::new(&query);
+    let mut theirs = Reader::new(&guides);
+    for (least, most) in RANGES {
+        let range = least..=most;
+        assert!(!range.contains(&ours.i32()));
+        assert!(range.contains(&theirs.i32()));
+    }
 }
 
 /// p. 145 prints `40 40 47 63 24 0D 0A`, a frame with no data, under a
@@ -1381,10 +1408,15 @@ fn a_combined_time_out_of_range_is_an_error() {
     );
 }
 
-/// GPS less UTC before and after the leap second of 2016-12-31, made-up
-/// values for `@@Gj` and `@@Bo`.
+/// GPS less UTC before and after the leap second of 2016-12-31, the
+/// values it had, for `@@Gj` and `@@Bo`.
 const BEFORE: i8 = 17;
 const AFTER: i8 = 18;
+
+/// `@@Gj`'s integer part of the UTC offset, made up, unlike [`BEFORE`]
+/// and [`AFTER`], so that a decoder that took one field for another
+/// fails.
+const UTC_OFFSET: i8 = 16;
 
 /// A fraction of the UTC offset, made up, below zero.
 const FRACTION: i32 = -3;
@@ -1402,7 +1434,7 @@ fn leap_second_pending_data() -> Vec<u8> {
         .put(&AFTER.to_be_bytes())
         .put(&time.year.to_be_bytes())
         .put(&[time.month, time.day])
-        .put(&BEFORE.to_be_bytes())
+        .put(&UTC_OFFSET.to_be_bytes())
         .put(&FRACTION.to_be_bytes())
         .put(&[time.hour, time.minute, time.second])
         .0
@@ -1496,7 +1528,7 @@ fn a_leap_second_pending_decodes_field_by_field() {
             present: Seconds(BEFORE),
             future: Seconds(AFTER),
             application: leap_second_time(),
-            utc_offset: Seconds(BEFORE),
+            utc_offset: Seconds(UTC_OFFSET),
             utc_offset_fraction: Nanoseconds(FRACTION),
         })]
     );
