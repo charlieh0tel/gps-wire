@@ -227,8 +227,10 @@ impl PayloadLength {
 }
 
 /// The messages this crate decodes, each with its payload's length as
-/// its section's "Message Structure" gives it.
-pub const MESSAGES: [(MessageId, PayloadLength); 22] = [
+/// its section's "Message Structure" gives it.  A slice, as
+/// `motorola-oncore`'s is, so that a message added to it does not
+/// change its type.
+pub const MESSAGES: &[(MessageId, PayloadLength)] = &[
     (NAV_POSECEF, PayloadLength::Fixed(20)),
     (NAV_DOP, PayloadLength::Fixed(18)),
     (NAV_PVT, PayloadLength::Fixed(92)),

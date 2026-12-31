@@ -605,15 +605,18 @@ fn a_message_of_another_kind_or_length_is_not_decoded() {
 #[test]
 fn a_payload_off_its_length_is_not_decoded() {
     // A fixed message's length, a streamed one's header's.
-    let lengths = MESSAGES.map(|(id, length)| match length {
-        PayloadLength::Fixed(own) => (id, own),
-        PayloadLength::Blocks { header, .. } | PayloadLength::Uncounted { header, .. } => {
-            (id, header)
-        }
-        PayloadLength::Polled { answer, .. } => (id, answer),
-    });
+    let lengths: Vec<_> = MESSAGES
+        .iter()
+        .map(|&(id, length)| match length {
+            PayloadLength::Fixed(own) => (id, own),
+            PayloadLength::Blocks { header, .. } | PayloadLength::Uncounted { header, .. } => {
+                (id, header)
+            }
+            PayloadLength::Polled { answer, .. } => (id, answer),
+        })
+        .collect();
     let bytes = vec![0; lengths.iter().map(|&(_, own)| own).max().unwrap() + 1];
-    for (id, own) in lengths {
+    for &(id, own) in &lengths {
         assert_eq!(Message::parse_payload(id, &bytes[..own - 1]), None, "{id}");
         assert_eq!(Message::parse_payload(id, &bytes[..=own]), None, "{id}");
     }
