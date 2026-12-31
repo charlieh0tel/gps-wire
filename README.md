@@ -12,7 +12,7 @@ carries.
 
 | Crate | What it holds |
 | --- | --- |
-| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, and the codec terms `Direction` and `NoRoom`. |
+| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, `Iode`, `Iodc`, and the codec terms `Direction` and `NoRoom`. |
 | [`motorola-oncore`](crates/motorola-oncore) | The Motorola Oncore binary protocol: `@@` framing and a streaming deframer, message IDs and length tables, and the host side of the M12+ messages. |
 | [`ublox-ubx`](crates/ublox-ubx) | The u-blox UBX protocol: framing both ways with a deframer and a streaming one, the messages below decoded, the configuration messages encoded, and a GPS satellite's navigation subframes decoded. |
 
@@ -213,6 +213,9 @@ Every other page of subframes 4 and 5 is given by its SV ID, undecoded.
 ## Notes
 
 - `Prn` and `PrnSet` are GPS satellites 1 to 32 only, by design.
+- `SatelliteId` is a satellite's ID as a message sends it, in range or
+  not; the message, not the ID, names its system.  `SatelliteId::prn`
+  reads it as a GPS satellite's.
 - `Position` is at the Oncore's resolution: latitude and longitude in
   milliarcseconds, heights in centimeters.  The M12+ reports its mean
   sea level height as 0 (`PositionStatus::filtered`).

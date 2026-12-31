@@ -21,6 +21,7 @@ use crate::values::RaimSolution;
 use gps_types::codec::NoRoom;
 use gps_types::units::Nanoseconds;
 use gps_types::units::PrnSet;
+use gps_types::units::SatelliteId;
 use gps_types::values::TimeBase;
 
 /// The length of its data (p. 167: 78 bytes in all).
@@ -50,7 +51,7 @@ pub enum PulseStatus {
 pub struct TimeRaimChannel {
     /// The satellite's ID, which the guide gives as 1 to 32.  The guide
     /// does not say what a channel with no satellite sends.
-    pub satellite_id: u8,
+    pub satellite_id: SatelliteId,
     /// The fractional GPS local time estimate of the satellite, 0 to
     /// 999,999,999 ns in the guide.
     pub time_estimate: Nanoseconds<u32>,
@@ -139,7 +140,7 @@ impl TimeRaimStatus {
         let sigma = Nanoseconds(reader.u16());
         let sawtooth = Nanoseconds(reader.i8());
         let channels = core::array::from_fn(|_| TimeRaimChannel {
-            satellite_id: reader.u8(),
+            satellite_id: SatelliteId(reader.u8()),
             time_estimate: Nanoseconds(reader.u32()),
         });
         Self {

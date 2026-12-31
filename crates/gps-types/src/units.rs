@@ -259,6 +259,22 @@ impl Prn {
     }
 }
 
+/// A satellite's ID as a message sends it, in range or not: the M12+'s
+/// SVID, 0 to 37 (M12+ p. 158), or UBX's `svId`, a number in the
+/// system its message's `gnssId` names (UBX-13003221 R28, appendix A,
+/// p. 446).  The ID does not say which system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct SatelliteId(pub u8);
+
+impl SatelliteId {
+    /// The ID as a GPS satellite's, `None` unless it is 1 to [`PRNS`].
+    /// Meaningful only for an ID of a GPS satellite.
+    #[must_use]
+    pub const fn prn(self) -> Option<Prn> {
+        Prn::new(self.0)
+    }
+}
+
 /// A set of satellites, a bit each: bit 0 is satellite 1 and bit 31
 /// satellite 32, as `@@Bd` sends an almanac's (p. 79).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -318,6 +334,7 @@ mod tests {
     use super::PRNS;
     use super::Prn;
     use super::PrnSet;
+    use super::SatelliteId;
     use super::Seconds;
     use super::WEEKS_MODULO_1024;
     use super::Week;
@@ -380,6 +397,15 @@ mod tests {
         assert_eq!(Prn::new(1).map(Prn::get), Some(1));
         assert_eq!(Prn::new(PRNS).map(Prn::get), Some(PRNS));
         assert_eq!(Prn::new(PRNS + 1), None);
+    }
+
+    /// An ID is a PRN only if it is 1 to 32.
+    #[test]
+    fn a_satellite_id_is_a_prn_in_range() {
+        assert_eq!(SatelliteId(0).prn(), None);
+        assert_eq!(SatelliteId(1).prn().map(Prn::get), Some(1));
+        assert_eq!(SatelliteId(PRNS).prn().map(Prn::get), Some(PRNS));
+        assert_eq!(SatelliteId(PRNS + 1).prn(), None);
     }
 
     /// VP p. 79: the field's lsb is satellite 1, its msb satellite 32.

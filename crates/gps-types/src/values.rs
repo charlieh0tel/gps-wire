@@ -56,6 +56,26 @@ impl Ura {
     }
 }
 
+/// A satellite's issue of data, ephemeris, IODE, as it sends it: 8
+/// bits, equal to its [`Iodc`]'s 8 LSBs for the same data set
+/// (IS-GPS-200N, sections 20.3.3.4.1 and 20.3.4.4, pp. 103 and 133).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Iode(pub u8);
+
+/// A satellite's issue of data, clock, IODC, as it sends it: 10 bits
+/// (IS-GPS-200N, section 20.3.3.3.1.5, p. 95), in range or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Iodc(pub u16);
+
+impl Iodc {
+    /// Its 8 LSBs, which the same data set's [`Iode`] equals
+    /// (IS-GPS-200N, section 20.3.4.4, p. 133).
+    #[must_use]
+    pub const fn iode(self) -> Iode {
+        Iode(self.0.to_le_bytes()[0])
+    }
+}
+
 /// A date and time of day, as a message sends it: any field values can
 /// be held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -72,4 +92,18 @@ pub struct DateTime {
     pub minute: u8,
     /// 0 to 59, or 60 in an inserted leap second.
     pub second: u8,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Iodc;
+    use super::Iode;
+
+    /// IS-GPS-200N p. 133: the IODE is the IODC's 8 LSBs.
+    #[test]
+    fn an_iodc_holds_its_iode() {
+        const IODC: u16 = 0x2a5;
+        const IODE: u8 = 0xa5;
+        assert_eq!(Iodc(IODC).iode(), Iode(IODE));
+    }
 }

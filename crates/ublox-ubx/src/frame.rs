@@ -567,6 +567,7 @@ pub enum Event<'a> {
 /// documentation).
 ///
 /// ```
+/// use gps_types::units::SatelliteId;
 /// use ublox_ubx::frame::Event;
 /// use ublox_ubx::frame::OVERHEAD;
 /// use ublox_ubx::frame::Streamer;
@@ -587,7 +588,7 @@ pub enum Event<'a> {
 ///     match streamer.push(byte) {
 ///         Some(Ok(Event::Block(block))) => {
 ///             if let Some(Part::Satellite(satellite)) = Part::block(&block) {
-///                 assert_eq!(satellite.id, 12);
+///                 assert_eq!(satellite.id, SatelliteId(12));
 ///                 satellites += 1;
 ///             }
 ///         }
