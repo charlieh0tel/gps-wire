@@ -172,11 +172,13 @@ impl<T, U, const STEP: u16> Multiple<T, U, STEP> {
     }
 }
 
-impl<T: Into<i64>, const STEP: u16> Multiple<T, unit::Second, STEP> {
+// `raw` is at most 32 bits and `STEP` 16, so their product fits 48
+// bits.
+impl<T: Into<u32>, const STEP: u16> Multiple<T, unit::Second, STEP> {
     /// The value in whole seconds.
     #[must_use]
     pub fn seconds(self) -> Seconds<i64> {
-        Seconds(self.raw.into() * i64::from(STEP))
+        Seconds(i64::from(self.raw.into()) * i64::from(STEP))
     }
 }
 
