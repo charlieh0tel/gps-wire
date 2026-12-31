@@ -345,6 +345,7 @@ mod tests {
     use super::PRNS;
     use super::Prn;
     use super::PrnSet;
+    use super::SECONDS_PER_MINUTE;
     use super::SatelliteId;
     use super::Seconds;
     use super::WEEKS_MODULO_1024;
@@ -356,14 +357,35 @@ mod tests {
     /// type's ends.
     #[test]
     fn lengths_of_time_add() {
-        assert_eq!(Seconds(17_i8) + Seconds(1), Seconds(18));
-        assert_eq!(Seconds(17_i8) + Seconds(-1), Seconds(16));
+        /// A length of an `i8`.
+        const LENGTH: i8 = 17;
+        /// A negative length of an `i8`.
+        const NEGATIVE: i8 = -18;
+        /// A negative length of an `i32`, past an `i16`'s end.
+        const PAST_I16: i32 = -70_000;
+        /// Two lengths of an `i64`, the second the longer.
+        const SHORTER: i64 = 5;
+        const LONGER: i64 = 7;
+        assert_eq!(Seconds(LENGTH) + Seconds(1), Seconds(LENGTH + 1));
+        assert_eq!(Seconds(LENGTH) + Seconds(-1), Seconds(LENGTH - 1));
         assert_eq!(Seconds(i8::MAX) + Seconds(1), Seconds(i8::MAX));
-        assert_eq!(Seconds::<i64>::from(Seconds(-18_i8)), Seconds(-18));
-        assert_eq!(Seconds::<i64>::from(Seconds(-70_000_i32)), Seconds(-70_000));
-        assert_eq!(Seconds(5_i64) + Seconds(-7), Seconds(-2));
-        assert_eq!(Seconds(5_i64) - Seconds(7), Seconds(-2));
-        assert_eq!(-Seconds(5_i64), Seconds(-5));
+        assert_eq!(
+            Seconds::<i64>::from(Seconds(NEGATIVE)),
+            Seconds(i64::from(NEGATIVE))
+        );
+        assert_eq!(
+            Seconds::<i64>::from(Seconds(PAST_I16)),
+            Seconds(i64::from(PAST_I16))
+        );
+        assert_eq!(
+            Seconds(SHORTER) + Seconds(-LONGER),
+            Seconds(SHORTER - LONGER)
+        );
+        assert_eq!(
+            Seconds(SHORTER) - Seconds(LONGER),
+            Seconds(SHORTER - LONGER)
+        );
+        assert_eq!(-Seconds(SHORTER), Seconds(-SHORTER));
         assert_eq!(Seconds(i64::MAX) + Seconds(1), Seconds(i64::MAX));
         assert_eq!(Seconds(i64::MIN) - Seconds(1), Seconds(i64::MIN));
         assert_eq!(-Seconds(i64::MIN), Seconds(i64::MAX));
@@ -372,9 +394,20 @@ mod tests {
     /// `@@Ab`'s range, p. 9: 23 hours and 59 minutes either way.
     #[test]
     fn minutes_are_sixty_seconds() {
-        assert_eq!(Minutes(1_i16).seconds(), Seconds(60));
-        assert_eq!(Minutes(-(23 * 60 + 59_i16)).seconds(), Seconds(-86_340));
-        assert_eq!(Minutes(i16::MIN).seconds(), Seconds(-1_966_080));
+        /// The range's hours.
+        const HOURS_MOST: i16 = 23;
+        /// The range's minutes past those hours.
+        const MINUTES_MOST: i16 = 59;
+        /// The range's negative end, in seconds.
+        const LEAST_IN_SECONDS: Seconds<i64> = Seconds(-86_340);
+        /// An `i16`'s least minutes, -32768, in seconds.
+        const LEAST_MINUTES_IN_SECONDS: Seconds<i64> = Seconds(-1_966_080);
+        assert_eq!(Minutes(1_i16).seconds(), Seconds(SECONDS_PER_MINUTE));
+        assert_eq!(
+            Minutes(-(HOURS_MOST * MINUTES_PER_HOUR + MINUTES_MOST)).seconds(),
+            LEAST_IN_SECONDS
+        );
+        assert_eq!(Minutes(i16::MIN).seconds(), LEAST_MINUTES_IN_SECONDS);
     }
 
     /// An hour is sixty minutes, to a `u8`'s end.
@@ -424,14 +457,20 @@ mod tests {
     /// VP p. 79: the field's lsb is satellite 1, its msb satellite 32.
     #[test]
     fn a_set_is_the_almanac_bit_field() {
+        /// The field of satellites 1 and 32.
+        const FIRST_AND_LAST: u32 = 0x8000_0001;
+        /// How many satellites that is.
+        const BOTH: u32 = 2;
+        /// A satellite at neither end.
+        const MIDDLE: u8 = 2;
         let first = Prn::new(1).unwrap();
         let last = Prn::new(PRNS).unwrap();
         let set = PrnSet::EMPTY.with(first).with(last);
-        assert_eq!(set.bits(), 0x8000_0001);
-        assert_eq!(PrnSet::from_bits(0x8000_0001), set);
-        assert_eq!(set.len(), 2);
+        assert_eq!(set.bits(), FIRST_AND_LAST);
+        assert_eq!(PrnSet::from_bits(FIRST_AND_LAST), set);
+        assert_eq!(set.len(), BOTH);
         assert!(set.contains(first) && set.contains(last));
-        assert!(!set.contains(Prn::new(2).unwrap()));
+        assert!(!set.contains(Prn::new(MIDDLE).unwrap()));
         assert_eq!(set.without(last).bits(), 1);
         assert!(set.without(first).without(last).is_empty());
     }

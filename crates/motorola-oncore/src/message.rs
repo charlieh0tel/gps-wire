@@ -523,7 +523,14 @@ mod tests {
             .filter(|id| upper.iter().filter(|other| other == id).count() > 1)
             .copied()
             .collect();
-        assert_eq!(shared, BTreeSet::from([*b"AB", *b"AC", *b"AD"]));
+        assert_eq!(
+            shared,
+            BTreeSet::from([
+                AB_APPLICATION_TYPE.bytes(),
+                AC_HDOP_THRESHOLD.bytes(),
+                AD_CORRECTION_THRESHOLDS.bytes()
+            ])
+        );
         assert_ne!(AB_GMT_CORRECTION, AB_APPLICATION_TYPE);
         assert_ne!(AC_DATE, AC_HDOP_THRESHOLD);
         assert_ne!(AD_LATITUDE, AD_CORRECTION_THRESHOLDS);
@@ -534,7 +541,7 @@ mod tests {
     /// or equal response; `@@Bc` alone has no eight-channel form here.
     #[test]
     fn six_and_eight_channel_forms_pair() {
-        const LETTERS_APART: u8 = b'E' - b'B';
+        const LETTERS_APART: u8 = EA_POSITION_STATUS.bytes()[0] - BA_POSITION_STATUS.bytes()[0];
         let eights: Vec<_> = MESSAGES
             .iter()
             .filter(|r| r.channels == Channels::Eight)
