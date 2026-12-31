@@ -10,6 +10,8 @@
 //! table (appendix B, p. 446) but prints it empty.  A `sigId` means a
 //! signal only with its `gnssId`.
 
+use gps_types::coded_type;
+
 coded_type! {
     /// A satellite system, by its `gnssId`.
     #[non_exhaustive]

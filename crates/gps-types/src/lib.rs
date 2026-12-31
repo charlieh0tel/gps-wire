@@ -6,7 +6,8 @@
 //!   them: a time base, a position, a date and time, a user range
 //!   accuracy, an issue of data;
 //! - the [`codec`] terms a protocol's encoders, decoders and length
-//!   tables share, a field's code as sent among them.
+//!   tables share, a field's code as sent among them, and
+//!   [`coded_type!`], which builds a field's meanings by code.
 //!
 //! It is `no_std`, does not allocate and does no floating-point
 //! arithmetic.

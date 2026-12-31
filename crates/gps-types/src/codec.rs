@@ -68,3 +68,36 @@ impl<T: Code> Coded<T> {
         }
     }
 }
+
+/// A field whose codes its manual lists, given in a [`Coded`] so that a
+/// code it does not list is given as sent, and sent back as it came: a
+/// variant for each, and its [`Code`] implementation.
+#[macro_export]
+macro_rules! coded_type {
+    (
+        $(#[$meta:meta])* $name:ident {
+            $($(#[$variant_meta:meta])* $variant:ident = $value:literal,)*
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum $name {
+            $($(#[$variant_meta])* $variant,)*
+        }
+
+        impl $crate::codec::Code for $name {
+            fn from_code(code: u8) -> Option<Self> {
+                match code {
+                    $($value => Some(Self::$variant),)*
+                    _ => None,
+                }
+            }
+
+            fn code(self) -> u8 {
+                match self {
+                    $(Self::$variant => $value,)*
+                }
+            }
+        }
+    };
+}

@@ -19,8 +19,6 @@ use crate::m12::message::GC_PULSE_CONTROL;
 use crate::m12::message::GD_POSITION_CONTROL;
 use crate::m12::message::GE_TIME_RAIM_SELECT;
 use crate::m12::message::GF_TIME_RAIM_ALARM;
-use crate::m12::status::GMT_NEGATIVE;
-use crate::m12::status::GMT_POSITIVE;
 use crate::m12::status::GmtOffset;
 use crate::m12::status::GmtSign;
 use crate::m12::unknown;
@@ -33,6 +31,7 @@ use crate::message::AY_PULSE_OFFSET;
 use crate::message::AZ_CABLE_DELAY;
 use crate::values::AtmosphericCorrection;
 use crate::values::PulseMode;
+use gps_types::codec::Code;
 use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
 use gps_types::units::Centimeters;
@@ -580,10 +579,7 @@ impl Setting for CombinedTime {
 
     fn to_data(&self) -> Self::Data {
         let mut data = Self::Data::default();
-        let sign = match self.gmt_sign {
-            GmtSign::Positive => GMT_POSITIVE,
-            GmtSign::Negative => GMT_NEGATIVE,
-        };
+        let sign = self.gmt_sign.code();
         Writer::new(&mut data)
             .bytes(&[self.date_time.month, self.date_time.day])
             .bytes(&self.date_time.year.to_be_bytes())
@@ -606,11 +602,9 @@ impl Setting for CombinedTime {
         let hour = within(Self::ID, "hours", reader.u8(), 0, HOUR_MOST)?;
         let minute = within(Self::ID, "minutes", reader.u8(), 0, MINUTE_MOST)?;
         let second = within(Self::ID, "seconds", reader.u8(), 0, SECOND_MOST)?;
-        let gmt_sign = match reader.u8() {
-            GMT_POSITIVE => GmtSign::Positive,
-            GMT_NEGATIVE => GmtSign::Negative,
-            other => return Err(unknown(Self::ID, "GMT offset sign", other)),
-        };
+        let sign = reader.u8();
+        let gmt_sign =
+            GmtSign::from_code(sign).ok_or_else(|| unknown(Self::ID, "GMT offset sign", sign))?;
         let gmt_hours = within(Self::ID, "GMT offset hours", reader.u8(), 0, GMT_HOURS_MOST)?;
         let gmt_minutes = within(
             Self::ID,

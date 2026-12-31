@@ -1,6 +1,7 @@
 //! Frames built from the guide's layouts, through the deframer and the
 //! decoders.  Pages are the guide's, as printed.
 
+use core::fmt::Debug;
 use core::num::NonZeroU8;
 use std::string::String;
 use std::vec::Vec;
@@ -78,6 +79,7 @@ use crate::values::PulseMode;
 use crate::values::RaimAbility;
 use crate::values::RaimSolution;
 use crate::values::Tracking;
+use gps_types::codec::Code;
 use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
 use gps_types::units::Centimeters;
@@ -926,6 +928,90 @@ fn an_unknown_code_is_kept() {
         ReceiverStatus(0b0010_0000_0000_0000).fix(),
         Coded::Unknown(1)
     );
+}
+
+/// `@@Ha`'s fix codes, its status word's bits 15 to 13 (p. 159).
+const FIX_3D: u8 = 0b111;
+const FIX_2D: u8 = 0b110;
+const FIX_PROPAGATE: u8 = 0b101;
+const FIX_POSITION_HOLD: u8 = 0b100;
+const FIX_ACQUIRING: u8 = 0b011;
+const FIX_BAD_GEOMETRY: u8 = 0b010;
+
+/// `@@Ha`'s GMT offset sign codes (p. 160).
+const GMT_POSITIVE: u8 = 0x00;
+const GMT_NEGATIVE: u8 = 0xFF;
+
+/// Each code of a byte decodes to its meaning in `meanings`, a code
+/// and its meaning each, or as itself, and encodes back as it came.
+fn codes_are<T: Code + PartialEq + Debug>(meanings: &[(u8, T)]) {
+    for code in 0..=u8::MAX {
+        let expected = meanings
+            .iter()
+            .find(|&&(listed, _)| listed == code)
+            .map_or(Coded::Unknown(code), |&(_, meaning)| Coded::Known(meaning));
+        assert_eq!(Coded::<T>::new(code), expected, "{code}");
+        assert_eq!(expected.code(), code);
+    }
+    for &(code, meaning) in meanings {
+        assert_eq!(meaning.code(), code);
+    }
+}
+
+/// `meanings` in code order from 0, each with its code.
+fn in_order<T: Copy>(meanings: &[T]) -> Vec<(u8, T)> {
+    (0..=u8::MAX).zip(meanings.iter().copied()).collect()
+}
+
+/// Each code the guides give a meaning decodes to it and encodes back;
+/// every other is kept.
+#[test]
+fn every_code_is_the_guides() {
+    // VP p. 72; M12+ p. 158.
+    codes_are(&in_order(&[
+        Tracking::Searching,
+        Tracking::CodeLock,
+        Tracking::AgcSet,
+        Tracking::CarrierLock,
+        Tracking::BitSync,
+        Tracking::MessageSync,
+        Tracking::FrameSync,
+        Tracking::Ephemeris,
+        Tracking::Position,
+    ]));
+    // VP pp. 105 and 106; M12+ p. 167.
+    codes_are(&in_order(&[
+        RaimSolution::Ok,
+        RaimSolution::Alarm,
+        RaimSolution::Unknown,
+    ]));
+    codes_are(&in_order(&[
+        RaimAbility::Isolation,
+        RaimAbility::Detection,
+        RaimAbility::Neither,
+    ]));
+    // M12+ p. 167.
+    codes_are(&in_order(&[PulseStatus::Off, PulseStatus::On]));
+    // M12+ p. 115.
+    codes_are(&in_order(&[
+        LeapSecondChange::None,
+        LeapSecondChange::Addition,
+        LeapSecondChange::Subtraction,
+    ]));
+    // M12+ p. 159.
+    codes_are(&[
+        (FIX_3D, FixStatus::ThreeDimensional),
+        (FIX_2D, FixStatus::TwoDimensional),
+        (FIX_PROPAGATE, FixStatus::Propagate),
+        (FIX_POSITION_HOLD, FixStatus::PositionHold),
+        (FIX_ACQUIRING, FixStatus::Acquiring),
+        (FIX_BAD_GEOMETRY, FixStatus::BadGeometry),
+    ]);
+    // M12+ p. 160.
+    codes_are(&[
+        (GMT_POSITIVE, GmtSign::Positive),
+        (GMT_NEGATIVE, GmtSign::Negative),
+    ]);
 }
 
 #[test]
