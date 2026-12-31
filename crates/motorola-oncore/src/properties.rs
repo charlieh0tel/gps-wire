@@ -72,8 +72,10 @@ use crate::m12::utc::LeapSecondStatus;
 use crate::m12::utc::UtcOffset;
 use crate::message;
 use gps_types::units::Centimeters;
+use gps_types::units::Hours;
 use gps_types::units::HundredNanoseconds;
 use gps_types::units::MilliArcSeconds;
+use gps_types::units::Minutes;
 use gps_types::units::Nanoseconds;
 use gps_types::values::DateTime;
 
@@ -316,7 +318,13 @@ fn combined_time() -> impl Strategy<Value = CombinedTime> {
                 minute: fields.minute,
                 second: fields.second,
             };
-            CombinedTime::new(date_time, sign, fields.gmt_hours, fields.gmt_minutes).unwrap()
+            CombinedTime::new(
+                date_time,
+                sign,
+                Hours(fields.gmt_hours),
+                Minutes(fields.gmt_minutes),
+            )
+            .unwrap()
         })
 }
 

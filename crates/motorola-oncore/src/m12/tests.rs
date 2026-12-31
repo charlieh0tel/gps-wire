@@ -82,6 +82,7 @@ use crate::values::Tracking;
 use gps_types::codec::NoRoom;
 use gps_types::units::Centimeters;
 use gps_types::units::Degrees;
+use gps_types::units::Hours;
 use gps_types::units::HundredNanoseconds;
 use gps_types::units::MilliArcSeconds;
 use gps_types::units::Minutes;
@@ -795,6 +796,8 @@ fn a_stream_of_status_messages_deframes_and_decodes() {
     assert!(status.time_mode.utc_offset_decoded());
     assert_eq!(status.time_mode.utc_offset(), Seconds(18));
     assert_eq!(status.gmt_offset.sign, Coded::Known(GmtSign::Negative));
+    assert_eq!(status.gmt_offset.hours, Hours(8));
+    assert_eq!(status.gmt_offset.minutes, Minutes(0));
     assert_eq!(status.gmt_offset.minutes(), Some(Minutes(-480)));
     assert_eq!(&status.id_tag, b"TAG 01");
 
@@ -1181,8 +1184,13 @@ fn date_time(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8) ->
 /// (p. 141), field by field in the guide's order.
 #[test]
 fn a_combined_time_round_trips() {
-    let defaults =
-        CombinedTime::new(date_time(1999, 1, 1, 12, 0, 0), GmtSign::Positive, 0, 0).unwrap();
+    let defaults = CombinedTime::new(
+        date_time(1999, 1, 1, 12, 0, 0),
+        GmtSign::Positive,
+        Hours(0),
+        Minutes(0),
+    )
+    .unwrap();
     assert_eq!(
         defaults.to_data(),
         [0x01, 0x01, 0x07, 0xCF, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00]
@@ -1194,13 +1202,18 @@ fn a_combined_time_round_trips() {
     let latest = CombinedTime::new(
         date_time(2100, 12, 31, 23, 59, 59),
         GmtSign::Negative,
-        23,
-        59,
+        Hours(23),
+        Minutes(59),
     )
     .unwrap();
     assert_eq!(deframe_as::<CombinedTime>(&set(&latest)), [Ok(Ok(latest))]);
     assert_eq!(latest.gmt_offset().minutes(), Some(Minutes(-1439)));
-    let earliest = CombinedTime::new(date_time(1982, 1, 1, 0, 0, 0), GmtSign::Positive, 0, 0);
+    let earliest = CombinedTime::new(
+        date_time(1982, 1, 1, 0, 0, 0),
+        GmtSign::Positive,
+        Hours(0),
+        Minutes(0),
+    );
     assert!(earliest.is_some());
 }
 
@@ -1209,7 +1222,7 @@ fn a_combined_time_round_trips() {
 #[test]
 fn a_combined_time_keeps_to_the_guides_ranges() {
     let refused = |date_time, hours, minutes| {
-        CombinedTime::new(date_time, GmtSign::Positive, hours, minutes).is_none()
+        CombinedTime::new(date_time, GmtSign::Positive, Hours(hours), Minutes(minutes)).is_none()
     };
     assert!(refused(date_time(2000, 0, 1, 0, 0, 0), 0, 0));
     assert!(refused(date_time(2000, 13, 1, 0, 0, 0), 0, 0));
@@ -1236,9 +1249,14 @@ fn a_combined_time_out_of_range_is_an_error() {
             value: 0xFF,
         })
     );
-    let mut data = CombinedTime::new(date_time(1999, 1, 1, 12, 0, 0), GmtSign::Positive, 0, 0)
-        .unwrap()
-        .to_data();
+    let mut data = CombinedTime::new(
+        date_time(1999, 1, 1, 12, 0, 0),
+        GmtSign::Positive,
+        Hours(0),
+        Minutes(0),
+    )
+    .unwrap()
+    .to_data();
     data[7] = 1;
     assert_eq!(
         CombinedTime::decode_data(&data),
