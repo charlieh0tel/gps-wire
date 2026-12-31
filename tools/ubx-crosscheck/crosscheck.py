@@ -31,25 +31,6 @@ E1_N2 = 1e-2
 E1_N1 = 1e-1
 P2_N32 = 2**-32
 
-# ublox-ubx's enums' Debug names, by the field's value.
-FIX_TYPES = {
-    0: "None",
-    1: "DeadReckoning",
-    2: "TwoD",
-    3: "ThreeD",
-    4: "WithDeadReckoning",
-    5: "TimeOnly",
-}
-ANTENNA_STATUS = {2: "Ok", 3: "Short", 4: "Open"}
-ANTENNA_POWER = {0: "Off", 1: "On"}
-HEALTH = {1: "Healthy", 2: "Unhealthy"}
-ORBIT_SOURCES = {
-    0: "None",
-    1: "Ephemeris",
-    2: "Almanac",
-    3: "AssistNowOffline",
-    4: "AssistNowAutonomous",
-}
 # TIM-TP's raim, 2 bits: 1 not active, 2 active, else no information.
 RAIM = {1: 0, 2: 1}
 NONE = "None"
@@ -110,15 +91,9 @@ def little(name):
     return theirs(name, lambda value: int.from_bytes(value, "little"))
 
 
-def named(name, names):
-    """pyubx2's `name` as ublox-ubx's enum's Debug name, `Other(n)`
-    for one not listed."""
-    return theirs(name, lambda value: names.get(value, f"Other({value})"))
-
-
-def named_unknown(name, names):
-    """As `named`, but a value not listed is `Unknown`."""
-    return theirs(name, lambda value: names.get(value, "Unknown"))
+def flag(name):
+    """pyubx2's byte `name` as ublox-ubx's flag of it: 0 or not."""
+    return theirs(name, lambda value: int(value != 0))
 
 
 def string(name):
@@ -225,9 +200,9 @@ CHECKS = {
         ("time_authenticated", "authTime"),
         ("nma_fix_verified", "nmaFixStatus"),
         ("magnetic_valid", "validMag"),
+        ("fix_type", "fixType"),
     )
     + [
-        ("fix_type", ours("fix_type", str), named("fixType", FIX_TYPES)),
         ("longitude", ours("longitude"), scaled("lon", E1_N7)),
         ("latitude", ours("latitude"), scaled("lat", E1_N7)),
         ("motion_heading", ours("motion_heading"), scaled("headMot", E1_N5)),
@@ -289,11 +264,11 @@ CHECKS = {
         ("carrier_corrections", "crCorrUsed"),
         ("doppler_corrections", "doCorrUsed"),
         ("clas_corrections", "clasCorrUsed"),
+        ("health", "health"),
+        ("orbit_source", "orbitSource"),
     )
     + [
         ("residual", ours("residual"), scaled("prRes", E1_N1)),
-        ("health", ours("health", str), named_unknown("health", HEALTH)),
-        ("orbit_source", ours("orbit_source", str), named("orbitSource", ORBIT_SOURCES)),
     ],
     "NAV-SVIN": same(
         ("time_of_week", "iTOW"),
@@ -306,9 +281,8 @@ CHECKS = {
         ("z_high_precision", "meanZHP"),
         ("accuracy", "meanAcc"),
         ("observations", "obs"),
-        ("valid", "valid"),
-        ("active", "active"),
-    ),
+    )
+    + [(o, ours(o), flag(o)) for o in ("valid", "active")],
     "NAV-EOE": same(("time_of_week", "iTOW")),
     "RXM-SFRBX": same(
         ("system", "gnssId"),
@@ -371,10 +345,7 @@ CHECKS = {
             ("pull_low", "pullL"),
         ]
     ]
-    + [
-        ("antenna", ours("antenna", str), named_unknown("aStatus", ANTENNA_STATUS)),
-        ("antenna_power", ours("antenna_power", str), named_unknown("aPower", ANTENNA_POWER)),
-    ],
+    + same(("antenna", "aStatus"), ("antenna_power", "aPower")),
     "MON-RF": same(
         ("id", "blockId"),
         ("jamming_state", "jammingState"),
@@ -386,11 +357,9 @@ CHECKS = {
         ("i_magnitude", "magI"),
         ("q_offset", "ofsQ"),
         ("q_magnitude", "magQ"),
-    )
-    + [
-        ("antenna", ours("antenna", str), named_unknown("antStatus", ANTENNA_STATUS)),
-        ("antenna_power", ours("antenna_power", str), named_unknown("antPower", ANTENNA_POWER)),
-    ],
+        ("antenna", "antStatus"),
+        ("antenna_power", "antPower"),
+    ),
     "MON-VER": [
         ("software", ours("software", str), string("swVersion")),
         ("hardware", ours("hardware", str), string("hwVersion")),
@@ -417,9 +386,8 @@ CHECKS = {
         ("z", "meanZ"),
         ("variance", "meanV"),
         ("observations", "obs"),
-        ("valid", "valid"),
-        ("active", "active"),
-    ),
+    )
+    + [(o, ours(o), flag(o)) for o in ("valid", "active")],
     "CFG-TMODE2": same(
         ("time_mode", "timeMode"),
         ("ecef_x_or_latitude", "ecefXOrLat"),

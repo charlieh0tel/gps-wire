@@ -1,5 +1,6 @@
-//! The two shapes an input message's field takes beside a number: a
-//! bit field, and a value of a list the document gives.
+//! The shapes a field takes beside a number: an input message's bit
+//! field and value of a list the document gives, and an output
+//! message's code.
 
 /// A bit field (`X1`, `X2`, `X4`) as its bits, so that whatever a
 /// caller sets is what is sent, a reserved bit too.  Its named bits
@@ -63,6 +64,111 @@ macro_rules! value_type {
                 match self {
                     $(Self::$variant => $value,)*
                     Self::Other(other) => other,
+                }
+            }
+        }
+    };
+}
+
+/// An output message's field whose codes the document lists: a variant
+/// for each, given in a [`Coded`](gps_types::codec::Coded) so that a
+/// code it does not list is given as sent.
+macro_rules! coded_type {
+    (
+        $(#[$meta:meta])* $name:ident {
+            $($(#[$variant_meta:meta])* $variant:ident = $value:literal,)*
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum $name {
+            $($(#[$variant_meta])* $variant,)*
+        }
+
+        impl gps_types::codec::Code for $name {
+            fn from_code(code: u8) -> Option<Self> {
+                match code {
+                    $($value => Some(Self::$variant),)*
+                    _ => None,
+                }
+            }
+
+            fn code(self) -> u8 {
+                match self {
+                    $(Self::$variant => $value,)*
+                }
+            }
+        }
+    };
+}
+
+/// An output message's field each of whose codes has a meaning: a
+/// variant for each code the document gives alone, and one after the
+/// braces for the codes from its own on.  Holding the code as sent,
+/// `$rest(u8)`, it is those codes, which the document gives one
+/// meaning; of a code, `$rest = $value`, it is the field's most, the
+/// field's width holding no more.
+macro_rules! total_coded_type {
+    (
+        $(#[$meta:meta])* $name:ident {
+            $($(#[$variant_meta:meta])* $variant:ident = $value:literal,)*
+        }
+        $(#[$rest_meta:meta])* $rest:ident(u8)
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum $name {
+            $($(#[$variant_meta])* $variant,)*
+            $(#[$rest_meta])* $rest(u8),
+        }
+
+        impl $name {
+            /// The meaning of a code.
+            const fn new(code: u8) -> Self {
+                match code {
+                    $($value => Self::$variant,)*
+                    other => Self::$rest(other),
+                }
+            }
+
+            /// Its code.
+            #[must_use]
+            pub const fn code(self) -> u8 {
+                match self {
+                    $(Self::$variant => $value,)*
+                    Self::$rest(code) => code,
+                }
+            }
+        }
+    };
+    (
+        $(#[$meta:meta])* $name:ident {
+            $($(#[$variant_meta:meta])* $variant:ident = $value:literal,)*
+        }
+        $(#[$last_meta:meta])* $last:ident = $last_value:literal
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum $name {
+            $($(#[$variant_meta])* $variant,)*
+            $(#[$last_meta])* $last,
+        }
+
+        impl $name {
+            /// The meaning of a code of the field's width.
+            const fn new(code: u8) -> Self {
+                match code {
+                    $($value => Self::$variant,)*
+                    _ => Self::$last,
+                }
+            }
+
+            /// Its code.
+            #[must_use]
+            pub const fn code(self) -> u8 {
+                match self {
+                    $(Self::$variant => $value,)*
+                    Self::$last => $last_value,
                 }
             }
         }

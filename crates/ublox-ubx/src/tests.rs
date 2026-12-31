@@ -525,6 +525,8 @@ fn nav_timels_count_needs_a_source() {
         (2, 0b10, None),
         (1, 0b11, Some(BEFORE)),
         (7, 0b01, Some(BEFORE)),
+        // A code the documents do not give.
+        (9, 0b11, Some(BEFORE)),
     ] {
         let fields = Ls {
             count_source,

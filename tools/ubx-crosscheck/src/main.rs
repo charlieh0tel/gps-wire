@@ -18,7 +18,6 @@ use std::io::BufWriter;
 use std::io::Write as _;
 use std::process::ExitCode;
 
-use gps_types::codec::Coded;
 use ublox_ubx::cfg::FrequencyPeriod;
 use ublox_ubx::cfg::PulseLengthRatio;
 use ublox_ubx::cfg::TimeModePosition;
@@ -28,7 +27,6 @@ use ublox_ubx::frame::MessageId;
 use ublox_ubx::frame::OVERHEAD;
 use ublox_ubx::frame::Streamer;
 use ublox_ubx::frame::encode;
-use ublox_ubx::gnss::System;
 use ublox_ubx::message::CFG_TP5;
 use ublox_ubx::message::CFG_VALGET;
 use ublox_ubx::message::MESSAGES;
@@ -315,14 +313,6 @@ impl Line {
     }
 }
 
-/// A `gnssId` as sent.
-fn system(system: Coded<System>) -> u8 {
-    match system {
-        Coded::Known(system) => system.value(),
-        Coded::Unknown(value) => value,
-    }
-}
-
 /// Bytes as hex.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
@@ -337,22 +327,18 @@ fn nav_sat_header(line: &mut Line, header: &NavSatHeader) {
 }
 
 fn satellite(line: &mut Line, index: usize, satellite: &SatelliteInfo) {
-    line.indexed("system", index, system(satellite.system));
+    line.indexed("system", index, satellite.system.code());
     line.indexed("id", index, satellite.id.0);
     line.indexed("signal", index, satellite.signal.0);
     line.indexed("elevation", index, satellite.elevation.0);
     line.indexed("azimuth", index, satellite.azimuth.0);
     line.indexed("residual", index, satellite.residual.0);
-    line.indexed("quality", index, satellite.quality);
+    line.indexed("quality", index, satellite.quality.code());
     line.indexed_flag("used", index, satellite.used);
-    line.indexed("health", index, format!("{:?}", satellite.health));
+    line.indexed("health", index, satellite.health.code());
     line.indexed_flag("differential", index, satellite.differential);
     line.indexed_flag("smoothed", index, satellite.smoothed);
-    line.indexed(
-        "orbit_source",
-        index,
-        format!("{:?}", satellite.orbit_source),
-    );
+    line.indexed("orbit_source", index, satellite.orbit_source.code());
     line.indexed_flag("ephemeris", index, satellite.ephemeris);
     line.indexed_flag("almanac", index, satellite.almanac);
     line.indexed_flag("assist_now_offline", index, satellite.assist_now_offline);
@@ -389,7 +375,7 @@ fn measurement(line: &mut Line, index: usize, measurement: &Measurement) {
     line.indexed("pseudorange", index, measurement.pseudorange.bits);
     line.indexed("carrier_phase", index, measurement.carrier_phase.bits);
     line.indexed("doppler", index, measurement.doppler.bits);
-    line.indexed("system", index, system(measurement.system));
+    line.indexed("system", index, measurement.system.code());
     line.indexed("id", index, measurement.id.0);
     line.indexed("signal_id", index, measurement.signal_id);
     line.indexed("frequency", index, measurement.frequency);
@@ -482,12 +468,12 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.flag("date.date_confirmed", m.date.date_confirmed);
             line.flag("date.time_confirmed", m.date.time_confirmed);
             line.field("time_accuracy", m.time_accuracy.0);
-            line.field("fix_type", format!("{:?}", m.fix_type));
+            line.field("fix_type", m.fix_type.code());
             line.flag("fix_ok", m.fix_ok);
             line.flag("differential", m.differential);
             line.flag("vehicle_heading_valid", m.vehicle_heading_valid);
-            line.field("power_save", m.power_save);
-            line.field("carrier_solution", m.carrier_solution);
+            line.field("power_save", m.power_save.code());
+            line.field("carrier_solution", m.carrier_solution.code());
             line.field("satellites", m.satellites);
             line.field("longitude", m.longitude.0);
             line.field("latitude", m.latitude.0);
@@ -504,7 +490,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("heading_accuracy", m.heading_accuracy.0);
             line.field("position_dop", m.position_dop.0);
             line.flag("position_invalid", m.position_invalid);
-            line.field("correction_age", m.correction_age);
+            line.field("correction_age", m.correction_age.code());
             line.flag("time_authenticated", m.time_authenticated);
             line.flag("nma_fix_verified", m.nma_fix_verified);
             line.field("vehicle_heading", m.vehicle_heading.0);
@@ -531,9 +517,9 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
         }
         Message::NavTimeLs(m) => {
             line.field("time_of_week", m.time_of_week.0);
-            line.field("count_source", m.count_source);
+            line.field("count_source", m.count_source.code());
             line.field("current", m.current.0);
-            line.field("change_source", m.change_source);
+            line.field("change_source", m.change_source.code());
             line.field("change", m.change);
             line.field("until", m.until.0);
             line.field("event_week", m.event_week.0);
@@ -553,12 +539,12 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("z_high_precision", m.z_high_precision.0);
             line.field("accuracy", m.accuracy.0);
             line.field("observations", m.observations);
-            line.field("valid", m.valid);
-            line.field("active", m.active);
+            line.flag("valid", m.valid);
+            line.flag("active", m.active);
         }
         Message::NavEoe(m) => line.field("time_of_week", m.time_of_week.0),
         Message::RxmSfrbx(m) => {
-            line.field("system", system(m.system));
+            line.field("system", m.system.code());
             line.field("id", m.id.0);
             line.field("signal_id", m.signal_id);
             line.field("frequency", m.frequency);
@@ -581,11 +567,11 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("pin_value", m.pin_value);
             line.field("noise", m.noise);
             line.field("agc_count", m.agc_count);
-            line.field("antenna", format!("{:?}", m.antenna));
-            line.field("antenna_power", format!("{:?}", m.antenna_power));
+            line.field("antenna", m.antenna.code());
+            line.field("antenna_power", m.antenna_power.code());
             line.flag("rtc_calibrated", m.rtc_calibrated);
             line.flag("safe_boot", m.safe_boot);
-            line.field("jamming_state", m.jamming_state);
+            line.field("jamming_state", m.jamming_state.code());
             line.flag("crystal_absent", m.crystal_absent);
             line.field("used_mask", m.used_mask);
             for (index, pin) in m.virtual_pins.iter().enumerate() {
@@ -606,9 +592,9 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
         Message::MonRf(m) => {
             for (index, block) in m.blocks().enumerate() {
                 line.indexed("id", index, block.id);
-                line.indexed("jamming_state", index, block.jamming_state);
-                line.indexed("antenna", index, format!("{:?}", block.antenna));
-                line.indexed("antenna_power", index, format!("{:?}", block.antenna_power));
+                line.indexed("jamming_state", index, block.jamming_state.code());
+                line.indexed("antenna", index, block.antenna.code());
+                line.indexed("antenna_power", index, block.antenna_power.code());
                 line.indexed("post_status", index, block.post_status);
                 line.indexed("noise", index, block.noise);
                 line.indexed("agc_count", index, block.agc_count);
@@ -634,8 +620,8 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
                 Some(raim) => line.flag("raim", raim),
                 None => line.field("raim", "None"),
             }
-            line.field("time_reference", m.time_reference);
-            line.field("utc_standard", m.utc_standard);
+            line.field("time_reference", m.time_reference.code());
+            line.field("utc_standard", m.utc_standard.code());
         }
         Message::TimSvin(m) => {
             line.field("duration", m.duration.0);
@@ -644,8 +630,8 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("z", m.z.0);
             line.field("variance", m.variance.0);
             line.field("observations", m.observations);
-            line.field("valid", m.valid);
-            line.field("active", m.active);
+            line.flag("valid", m.valid);
+            line.flag("active", m.active);
         }
         Message::CfgTmode2(m) => {
             let (lla, first, second, third) = match m.position {

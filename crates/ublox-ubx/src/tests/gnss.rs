@@ -6,6 +6,7 @@ use std::vec::Vec;
 
 use crate::gnss::Signal;
 use crate::gnss::System;
+use gps_types::codec::Code;
 use gps_types::codec::Coded;
 
 /// Every system, in `gnssId` order from 0.
@@ -29,10 +30,11 @@ fn a_gnss_id_is_its_system_up_to_7_and_unknown_after() {
         let expected = SYSTEMS
             .get(usize::from(value))
             .map_or(Coded::Unknown(value), |&system| Coded::Known(system));
-        assert_eq!(System::new(value), expected, "{value}");
+        assert_eq!(Coded::<System>::new(value), expected, "{value}");
+        assert_eq!(expected.code(), value);
     }
     for system in SYSTEMS {
-        assert_eq!(System::new(system.value()), Coded::Known(system));
+        assert_eq!(Coded::new(system.code()), Coded::Known(system));
     }
 }
 

@@ -10,70 +10,26 @@
 //! table (appendix B, p. 446) but prints it empty.  A `sigId` means a
 //! signal only with its `gnssId`.
 
-use gps_types::codec::Coded;
-
-/// A satellite system, by its `gnssId`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum System {
-    /// 0: GPS.
-    Gps,
-    /// 1: SBAS.
-    Sbas,
-    /// 2: Galileo.
-    Galileo,
-    /// 3: `BeiDou`.
-    BeiDou,
-    /// 4: IMES, not in TIM 2.25.
-    Imes,
-    /// 5: QZSS.
-    Qzss,
-    /// 6: GLONASS.
-    Glonass,
-    /// 7: `NavIC`, not in the M8 document.
-    NavIc,
-}
-
-/// `gnssId` of each [`System`].
-const GPS: u8 = 0;
-const SBAS: u8 = 1;
-const GALILEO: u8 = 2;
-const BEIDOU: u8 = 3;
-const IMES: u8 = 4;
-const QZSS: u8 = 5;
-const GLONASS: u8 = 6;
-const NAVIC: u8 = 7;
-
-impl System {
-    /// The system of a `gnssId` as sent.
-    #[must_use]
-    pub const fn new(value: u8) -> Coded<Self> {
-        match value {
-            GPS => Coded::Known(Self::Gps),
-            SBAS => Coded::Known(Self::Sbas),
-            GALILEO => Coded::Known(Self::Galileo),
-            BEIDOU => Coded::Known(Self::BeiDou),
-            IMES => Coded::Known(Self::Imes),
-            QZSS => Coded::Known(Self::Qzss),
-            GLONASS => Coded::Known(Self::Glonass),
-            NAVIC => Coded::Known(Self::NavIc),
-            other => Coded::Unknown(other),
-        }
-    }
-
-    /// Its `gnssId`.
-    #[must_use]
-    pub const fn value(self) -> u8 {
-        match self {
-            Self::Gps => GPS,
-            Self::Sbas => SBAS,
-            Self::Galileo => GALILEO,
-            Self::BeiDou => BEIDOU,
-            Self::Imes => IMES,
-            Self::Qzss => QZSS,
-            Self::Glonass => GLONASS,
-            Self::NavIc => NAVIC,
-        }
+coded_type! {
+    /// A satellite system, by its `gnssId`.
+    #[non_exhaustive]
+    System {
+        /// 0: GPS.
+        Gps = 0,
+        /// 1: SBAS.
+        Sbas = 1,
+        /// 2: Galileo.
+        Galileo = 2,
+        /// 3: `BeiDou`.
+        BeiDou = 3,
+        /// 4: IMES, not in TIM 2.25.
+        Imes = 4,
+        /// 5: QZSS.
+        Qzss = 5,
+        /// 6: GLONASS.
+        Glonass = 6,
+        /// 7: `NavIC`, not in the M8 document.
+        NavIc = 7,
     }
 }
 

@@ -12,7 +12,7 @@ carries.
 
 | Crate | What it holds |
 | --- | --- |
-| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, `Iode`, `Iodc`, and the codec terms `Direction`, `NoRoom` and `Coded`, a code as sent. |
+| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, `Iode`, `Iodc`, and the codec terms `Direction`, `NoRoom`, `Coded`, a code as sent, and `Code`, a field's meanings by code. |
 | [`motorola-oncore`](crates/motorola-oncore) | The Motorola Oncore binary protocol: `@@` framing and a streaming deframer, message IDs and length tables, and the host side of the M12+ messages. |
 | [`ublox-ubx`](crates/ublox-ubx) | The u-blox UBX protocol: framing both ways with a deframer and a streaming one, the messages below decoded, the configuration messages encoded, and a GPS satellite's navigation subframes decoded. |
 
@@ -178,23 +178,23 @@ deframer's buffer, and not decoded.
 | `CFG-VALGET` | Configuration items, read (F9) | encode (poll) | decode | TIM 2.25 3.10.7, pp. 72-73 | ZED-F9T-20B: its answer before its ACK |
 | `CFG-VALSET` | Configuration items, set (F9), both versions; keys of signals, message rates, rates, outputs, time mode and time pulse named | encode | - | TIM 2.25 3.10.8, pp. 73-75 | ZED-F9T-20B: acknowledged, RAM layer, no transaction |
 | `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329; TIM 2.25 3.12.6.2, pp. 90-91 | **no** |
-| `MON-HW` | Hardware status | - | decode | 32.16.4, pp. 342-343; TIM 2.25 3.13.3, pp. 98-99 | **no** |
-| `MON-RF` | RF information, each band's block (F9) | - | decode | TIM 2.25 3.13.9, pp. 103-104 | **no** |
+| `MON-HW` | Hardware status; antenna status and power as `Coded`, jamming state as sent | - | decode | 32.16.4, pp. 342-343; TIM 2.25 3.13.3, pp. 98-99 | **no** |
+| `MON-RF` | RF information, each band's block (F9); antenna status and power as `Coded`, jamming state as sent | - | decode | TIM 2.25 3.13.9, pp. 103-104 | **no** |
 | `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356; TIM 2.25 3.13.15, p. 107 | **no** |
 | `NAV-CLOCK` | Clock solution | - | decode | 32.17.3, p. 359; TIM 2.25 3.14.1, p. 108 | **no** |
 | `NAV-DOP` | Dilution of precision | - | decode | 32.17.6, pp. 361-362; TIM 2.25 3.14.3, p. 109 | NEO-M8T: its values in position hold |
 | `NAV-EOE` | End of epoch | - | decode | 32.17.8, p. 363; TIM 2.25 3.14.4, pp. 109-110 | **no** |
 | `NAV-POSECEF` | Position solution in ECEF | - | decode | 32.17.15, p. 374; TIM 2.25 3.14.7, p. 113 | **no** |
-| `NAV-PVT` | Position, velocity and time solution | - | decode | 32.17.17, pp. 375-378; TIM 2.25 3.14.9, pp. 114-117, its two `flags3` authentication bits too | **no** |
-| `NAV-SAT` | Satellite information, `gnssId` as a `gnss::System` as sent | - | decode, whole or streamed | 32.17.20, pp. 381-383; TIM 2.25 3.14.10, pp. 117-118 | **no** |
-| `NAV-SVIN` | Survey-in data, version 0 (M8 high precision products) | - | decode | 32.17.26, pp. 392-393; not in TIM 2.25 or 2.20 | **no** |
+| `NAV-PVT` | Position, velocity and time solution; fix type, power save state and carrier solution as `Coded`, the correction age's bins as sent | - | decode | 32.17.17, pp. 375-378; TIM 2.25 3.14.9, pp. 114-117, its two `flags3` authentication bits too | **no** |
+| `NAV-SAT` | Satellite information, `gnssId` as a `gnss::System` as sent, health as `Coded`, quality and orbit source as sent | - | decode, whole or streamed | 32.17.20, pp. 381-383; TIM 2.25 3.14.10, pp. 117-118 | **no** |
+| `NAV-SVIN` | Survey-in data, version 0 (M8 high precision products); `valid` and `active` as flags | - | decode | 32.17.26, pp. 392-393; not in TIM 2.25 or 2.20 | **no** |
 | `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398; TIM 2.25 3.14.16, pp. 124-125 | NEO-M8T: the range of `fTOW` |
-| `NAV-TIMELS` | Leap second event information | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
+| `NAV-TIMELS` | Leap second event information; both sources as `Coded` | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
 | `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401; TIM 2.25 3.14.22, p. 130 | **no** |
 | `RXM-RAWX` | Multi-GNSS raw measurements, both versions; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal`; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
 | `RXM-SFRBX` | Broadcast navigation data subframe; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal` | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |
-| `TIM-SVIN` | Survey-in data | - | decode | 32.20.5, pp. 428-429; TIM 2.25 3.18.1, p. 166 | **no** |
-| `TIM-TP` | Time pulse time data | - | decode | 32.20.8, pp. 432-433; TIM 2.25 3.18.3, pp. 167-169 | **no** |
+| `TIM-SVIN` | Survey-in data; `valid` and `active` as flags | - | decode | 32.20.5, pp. 428-429; TIM 2.25 3.18.1, p. 166 | **no** |
+| `TIM-TP` | Time pulse time data; `timeRefGnss` and `utcStandard` as `Coded` | - | decode | 32.20.8, pp. 432-433; TIM 2.25 3.18.3, pp. 167-169 | **no** |
 
 ### GPS subframes (`ublox_ubx::subframe`)
 
@@ -203,7 +203,7 @@ Every other page of subframes 4 and 5 is given by its SV ID, undecoded.
 
 | Subframe | What it holds | Manual | On a receiver |
 | --- | --- | --- | --- |
-| 1 | Clock and health | 20.3.3.3 | **no** |
+| 1 | Clock and health; the code on L2 as `Coded` | 20.3.3.3 | **no** |
 | 2, 3 | Ephemeris | 20.3.3.4 | **no** |
 | 4, 5: SV ID 1 to 32 | A satellite's almanac | 20.3.3.5.1.2 | **no** |
 | 4, page 18 | Ionosphere and UTC | 20.3.3.5.1.6 and 20.3.3.5.1.7 | **no** |

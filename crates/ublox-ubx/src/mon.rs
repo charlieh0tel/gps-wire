@@ -2,14 +2,8 @@
 
 use crate::fields::Fields;
 use crate::fields::bit_field;
+use gps_types::codec::Coded;
 
-/// `MON-HW`'s `aStatus` values (p. 342).
-const ANTENNA_OK: u8 = 2;
-const ANTENNA_SHORT: u8 = 3;
-const ANTENNA_OPEN: u8 = 4;
-/// `MON-HW`'s `aPower` values (p. 342).
-const POWER_OFF: u8 = 0;
-const POWER_ON: u8 = 1;
 /// `MON-HW`'s `flags` (the bitfield graphic, p. 343): `rtcCalib` bit 0, `safeBoot` bit 1,
 /// `jammingState` bits 2 and 3, `xtalAbsent` bit 4.
 const HW_RTC_CALIBRATED: u32 = 0;
@@ -38,31 +32,54 @@ const RF_VERSION: u8 = 0;
 /// `MON-RF`'s `flags`: `jammingState`, bits 1 and 0 (p. 103).
 const RF_JAMMING_WIDTH: u32 = 2;
 
-/// The antenna supervisor's state: `MON-HW`'s `aStatus` (p. 342), and
-/// `MON-RF`'s `antStatus`, of the same values (TIM 2.25 p. 103).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum AntennaStatus {
-    /// 2: OK.
-    Ok,
-    /// 3: shorted.
-    Short,
-    /// 4: open.
-    Open,
-    /// Starting up, not knowing, or a value the document does not
-    /// give.
-    Unknown,
+coded_type! {
+    /// The antenna supervisor's state: `MON-HW`'s `aStatus` (p. 342;
+    /// TIM 2.25 p. 99), and `MON-RF`'s `antStatus`, of the same codes
+    /// (TIM 2.25 p. 103).
+    AntennaStatus {
+        /// 0: `INIT`, starting up.
+        Init = 0,
+        /// 1: `DONTKNOW`.
+        DontKnow = 1,
+        /// 2: `OK`.
+        Ok = 2,
+        /// 3: `SHORT`.
+        Short = 3,
+        /// 4: `OPEN`.
+        Open = 4,
+    }
 }
 
-/// Whether the antenna is powered: `MON-HW`'s `aPower` (p. 342), and
-/// `MON-RF`'s `antPower`, of the same values (TIM 2.25 p. 103).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum AntennaPower {
-    /// 0: off.
-    Off,
-    /// 1: on.
-    On,
-    /// 2, "don't know", or a value the document does not give.
-    Unknown,
+coded_type! {
+    /// Whether the antenna is powered: `MON-HW`'s `aPower` (p. 342;
+    /// TIM 2.25 p. 99), and `MON-RF`'s `antPower`, of the same codes
+    /// (TIM 2.25 p. 103).
+    AntennaPower {
+        /// 0: `OFF`.
+        Off = 0,
+        /// 1: `ON`.
+        On = 1,
+        /// 2: `DONTKNOW`.
+        DontKnow = 2,
+    }
+}
+
+total_coded_type! {
+    /// The jamming and interference monitor's output: `MON-HW`'s
+    /// `jammingState` (p. 343; TIM 2.25 p. 99), and `MON-RF`'s, of the
+    /// same codes (TIM 2.25 p. 103).  The field's two bits hold no code
+    /// without a meaning.  Always 0 in a protocol version with
+    /// `UBX-SEC-SIG` version 2.
+    JammingState {
+        /// 0: unknown, the monitor disabled, or the flag unavailable.
+        Unknown = 0,
+        /// 1: no significant jamming.
+        Ok = 1,
+        /// 2: a warning: interference visible, the fix OK.
+        Warning = 2,
+    }
+    /// 3: critical: interference visible, no fix.
+    Critical = 3
 }
 
 /// `UBX-MON-HW` (section 32.16.4, pp. 342-343; TIM 2.25 section 3.13.3,
@@ -83,19 +100,16 @@ pub struct MonHw {
     pub noise: u16,
     /// `agcCnt`: the AGC monitor's count, 0 to 8191.
     pub agc_count: u16,
-    /// `aStatus`, the antenna supervisor's state: unknown while it
-    /// starts up or does not know.
-    pub antenna: AntennaStatus,
+    /// `aStatus`.
+    pub antenna: Coded<AntennaStatus>,
     /// `aPower`.
-    pub antenna_power: AntennaPower,
+    pub antenna_power: Coded<AntennaPower>,
     /// `flags` bit 0, `rtcCalib`: the RTC is calibrated.
     pub rtc_calibrated: bool,
     /// `flags` bit 1, `safeBoot`: in safe boot mode.
     pub safe_boot: bool,
-    /// `flags` bits 2 and 3, `jammingState`: 0 unknown or disabled, 1
-    /// no jamming, 2 a warning, 3 critical.  Always 0 in a protocol
-    /// version with `UBX-SEC-SIG` version 2 (TIM 2.25 p. 99).
-    pub jamming_state: u8,
+    /// `flags` bits 2 and 3, `jammingState`.
+    pub jamming_state: JammingState,
     /// `flags` bit 4, `xtalAbsent`: the RTC crystal is absent.
     pub crystal_absent: bool,
     /// `usedMask`: the pins used by a peripheral.
@@ -115,29 +129,6 @@ pub struct MonHw {
     pub pull_low: u32,
 }
 
-impl AntennaStatus {
-    /// The state of an `aStatus` or `antStatus`.
-    const fn new(value: u8) -> Self {
-        match value {
-            ANTENNA_OK => Self::Ok,
-            ANTENNA_SHORT => Self::Short,
-            ANTENNA_OPEN => Self::Open,
-            _ => Self::Unknown,
-        }
-    }
-}
-
-impl AntennaPower {
-    /// The power of an `aPower` or `antPower`.
-    const fn new(value: u8) -> Self {
-        match value {
-            POWER_OFF => Self::Off,
-            POWER_ON => Self::On,
-            _ => Self::Unknown,
-        }
-    }
-}
-
 impl MonHw {
     pub(crate) fn parse(fields: Fields<'_>) -> Self {
         let flags = u32::from(fields.u8(22));
@@ -148,11 +139,11 @@ impl MonHw {
             pin_value: fields.u32(12),
             noise: fields.u16(16),
             agc_count: fields.u16(18),
-            antenna: AntennaStatus::new(fields.u8(20)),
-            antenna_power: AntennaPower::new(fields.u8(21)),
+            antenna: Coded::new(fields.u8(20)),
+            antenna_power: Coded::new(fields.u8(21)),
             rtc_calibrated: fields.bit(22, HW_RTC_CALIBRATED),
             safe_boot: fields.bit(22, HW_SAFE_BOOT),
-            jamming_state: bit_field(flags, HW_JAMMING_SHIFT, HW_JAMMING_WIDTH),
+            jamming_state: JammingState::new(bit_field(flags, HW_JAMMING_SHIFT, HW_JAMMING_WIDTH)),
             crystal_absent: fields.bit(22, HW_CRYSTAL_ABSENT),
             used_mask: fields.u32(24),
             virtual_pins: fields.bytes(28),
@@ -222,14 +213,12 @@ pub struct RfBlock {
     /// `blockId`: 0 the L1 band, 1 the L2 or L5 band, as the product
     /// is configured.
     pub id: u8,
-    /// `flags` bits 1 and 0, `jammingState`: 0 unknown or disabled, 1
-    /// no significant jamming, 2 a warning, 3 critical.  Always 0 in a
-    /// protocol version with `UBX-SEC-SIG` version 2 (p. 103).
-    pub jamming_state: u8,
+    /// `flags` bits 1 and 0, `jammingState`.
+    pub jamming_state: JammingState,
     /// `antStatus`.
-    pub antenna: AntennaStatus,
+    pub antenna: Coded<AntennaStatus>,
     /// `antPower`.
-    pub antenna_power: AntennaPower,
+    pub antenna_power: Coded<AntennaPower>,
     /// `postStatus`: the power-on self-test's status word.
     pub post_status: u32,
     /// `noisePerMS`: the noise level the GPS core measures.
@@ -253,9 +242,13 @@ impl RfBlock {
     fn parse(fields: Fields<'_>) -> Self {
         Self {
             id: fields.u8(0),
-            jamming_state: bit_field(u32::from(fields.u8(1)), 0, RF_JAMMING_WIDTH),
-            antenna: AntennaStatus::new(fields.u8(2)),
-            antenna_power: AntennaPower::new(fields.u8(3)),
+            jamming_state: JammingState::new(bit_field(
+                u32::from(fields.u8(1)),
+                0,
+                RF_JAMMING_WIDTH,
+            )),
+            antenna: Coded::new(fields.u8(2)),
+            antenna_power: Coded::new(fields.u8(3)),
             post_status: fields.u32(4),
             noise: fields.u16(12),
             agc_count: fields.u16(14),
