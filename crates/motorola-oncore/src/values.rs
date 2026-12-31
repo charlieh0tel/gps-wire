@@ -1,8 +1,12 @@
 //! Values the Oncore messages carry that more than one message gives:
-//! the same meaning, whatever the message's code for it.  The values
+//! the same meaning, whatever the message's code for it.  Those given
+//! as sent ([`Coded`](gps_types::codec::Coded)) have the same codes in
+//! each message, their [`Code`](gps_types::codec::Code)'s.  The values
 //! other receivers share are `gps_types`' [`values`](gps_types::values).
 //!
 //! A page cited without a manual's name is the VP's.
+
+use gps_types::coded_type;
 
 /// When a receiver puts out its 1 PPS: the 1PPS control mode of `@@Bn`
 /// and `@@En` (pp. 102, 104 and 140).
@@ -29,49 +33,53 @@ pub struct AtmosphericCorrection {
     pub tropospheric: bool,
 }
 
-/// What Time RAIM made of the time solution (`@@Bn`, p. 105).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RaimSolution {
-    /// Within the alarm limit.
-    Ok,
-    /// The alarm limit is exceeded.
-    Alarm,
-    /// Not known: the limit is too low or too few satellites are
-    /// tracked.
-    Unknown,
+coded_type! {
+    /// What Time RAIM made of the time solution (`@@Bn`, p. 105).
+    RaimSolution {
+        /// `0`, within the alarm limit.
+        Ok = 0,
+        /// `1`, the alarm limit is exceeded.
+        Alarm = 1,
+        /// `2`, not known: the limit is too low or too few satellites
+        /// are tracked.
+        Unknown = 2,
+    }
 }
 
-/// What Time RAIM can do (`@@Bn`, p. 106).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RaimAbility {
-    /// Detect a bad satellite and isolate it.
-    Isolation,
-    /// Detect one only.
-    Detection,
-    /// Neither.
-    Neither,
+coded_type! {
+    /// What Time RAIM can do (`@@Bn`, p. 106).
+    RaimAbility {
+        /// `0`, detect a bad satellite and isolate it.
+        Isolation = 0,
+        /// `1`, detect one only.
+        Detection = 1,
+        /// `2`, neither.
+        Neither = 2,
+    }
 }
 
-/// How far a receiver channel has got with a satellite, least first:
-/// an Oncore's channel tracking modes 0 to 8 (p. 72).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Tracking {
-    /// Looking for the satellite's code.
-    Searching,
-    /// Its code is found.
-    CodeLock,
-    /// The gain is set for it (mode 2, AGC set).
-    AgcSet,
-    /// Its carrier is found.
-    CarrierLock,
-    /// Its data bits are in step.
-    BitSync,
-    /// Its data's preamble is found (mode 5, message sync detect).
-    MessageSync,
-    /// Its data frames are in step, so its time is known.
-    FrameSync,
-    /// Its ephemeris is being read.
-    Ephemeris,
-    /// It can be used for a fix.
-    Position,
+coded_type! {
+    /// How far a receiver channel has got with a satellite, least first:
+    /// an Oncore's channel tracking modes 0 to 8 (p. 72).
+    #[derive(PartialOrd, Ord)]
+    Tracking {
+        /// `0`, looking for the satellite's code.
+        Searching = 0,
+        /// `1`, its code is found.
+        CodeLock = 1,
+        /// `2`, the gain is set for it (AGC set).
+        AgcSet = 2,
+        /// `3`, its carrier is found.
+        CarrierLock = 3,
+        /// `4`, its data bits are in step.
+        BitSync = 4,
+        /// `5`, its data's preamble is found (message sync detect).
+        MessageSync = 5,
+        /// `6`, its data frames are in step, so its time is known.
+        FrameSync = 6,
+        /// `7`, its ephemeris is being read.
+        Ephemeris = 7,
+        /// `8`, it can be used for a fix.
+        Position = 8,
+    }
 }

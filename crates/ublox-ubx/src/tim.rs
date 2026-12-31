@@ -6,6 +6,7 @@ use crate::units::Picoseconds;
 use crate::units::SquareMillimeters;
 use crate::units::SubMilliseconds;
 use gps_types::codec::Coded;
+use gps_types::coded_type;
 use gps_types::units::Centimeters;
 use gps_types::units::Milliseconds;
 use gps_types::units::Seconds;

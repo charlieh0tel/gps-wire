@@ -38,6 +38,7 @@ use core::ops::RangeInclusive;
 
 use crate::units::unit;
 use gps_types::codec::Coded;
+use gps_types::coded_type;
 use gps_types::units::DayOfWeek;
 use gps_types::units::Seconds;
 use gps_types::units::WeekModulo256;

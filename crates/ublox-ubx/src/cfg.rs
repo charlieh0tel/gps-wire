@@ -47,6 +47,7 @@ use crate::units::SquareCentimeters;
 use crate::units::unit;
 use gps_types::codec::Code;
 use gps_types::codec::Coded;
+use gps_types::coded_type;
 use gps_types::units::Centimeters;
 use gps_types::units::CentimetersPerSecond;
 use gps_types::units::DecibelHertz;

@@ -62,8 +62,6 @@ use crate::m12::setting::TimeRaimAlarm;
 use crate::m12::setting::TimeRaimSelect;
 use crate::m12::setting::YEAR_LEAST;
 use crate::m12::setting::YEAR_MOST;
-use crate::m12::status::GMT_NEGATIVE;
-use crate::m12::status::GMT_POSITIVE;
 use crate::m12::status::GmtSign;
 use crate::m12::status::PositionStatus;
 use crate::m12::time_raim::TimeRaimStatus;
@@ -71,6 +69,7 @@ use crate::m12::utc::LeapSecondPending;
 use crate::m12::utc::LeapSecondStatus;
 use crate::m12::utc::UtcOffset;
 use crate::message;
+use gps_types::codec::Code;
 use gps_types::units::Centimeters;
 use gps_types::units::Hours;
 use gps_types::units::HundredNanoseconds;
@@ -281,7 +280,10 @@ fn combined_time_fields() -> impl Strategy<Value = CombinedTimeFields> {
         within_range(0, HOUR_MOST),
         within_range(0, MINUTE_MOST),
         within_range(0, SECOND_MOST),
-        prop_oneof![Just(GMT_POSITIVE), Just(GMT_NEGATIVE)],
+        prop_oneof![
+            Just(GmtSign::Positive.code()),
+            Just(GmtSign::Negative.code())
+        ],
         within_range(0, GMT_HOURS_MOST),
         within_range(0, GMT_MINUTES_MOST),
     )
@@ -516,7 +518,7 @@ proptest! {
         refused::<CombinedTime>(&CombinedTimeFields { minute, ..fields }.data(), minute.into())?;
         let second = SECOND_MOST + 1;
         refused::<CombinedTime>(&CombinedTimeFields { second, ..fields }.data(), second.into())?;
-        for gmt_sign in GMT_POSITIVE + 1..GMT_NEGATIVE {
+        for gmt_sign in GmtSign::Positive.code() + 1..GmtSign::Negative.code() {
             let data = CombinedTimeFields { gmt_sign, ..fields }.data();
             refused::<CombinedTime>(&data, gmt_sign.into())?;
         }

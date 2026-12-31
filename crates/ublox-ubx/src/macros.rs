@@ -1,5 +1,8 @@
 //! The shapes a field takes beside a number: an input message's bit
-//! field and value of a list the document gives, and a code as sent.
+//! field and value of a list the document gives, and an output
+//! message's field each of whose codes has a meaning.  A field of an
+//! output message, or of a setting decoded from the answer to its poll,
+//! whose codes the document lists is a `gps_types::coded_type!`.
 
 /// A bit field (`X1`, `X2`, `X4`) as its bits, so that whatever a
 /// caller sets is what is sent, a reserved bit too.  Its named bits
@@ -48,39 +51,6 @@ macro_rules! setting_type {
             /// Its code.
             #[must_use]
             pub const fn code(self) -> $repr {
-                match self {
-                    $(Self::$variant => $value,)*
-                }
-            }
-        }
-    };
-}
-
-/// A field whose codes the document lists, of an output message or a
-/// setting decoded from the answer to its poll: a variant for each,
-/// given in a [`Coded`](gps_types::codec::Coded) so that a code it does
-/// not list is given as sent, and sent back as it came.
-macro_rules! coded_type {
-    (
-        $(#[$meta:meta])* $name:ident {
-            $($(#[$variant_meta:meta])* $variant:ident = $value:literal,)*
-        }
-    ) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub enum $name {
-            $($(#[$variant_meta])* $variant,)*
-        }
-
-        impl gps_types::codec::Code for $name {
-            fn from_code(code: u8) -> Option<Self> {
-                match code {
-                    $($value => Some(Self::$variant),)*
-                    _ => None,
-                }
-            }
-
-            fn code(self) -> u8 {
                 match self {
                     $(Self::$variant => $value,)*
                 }

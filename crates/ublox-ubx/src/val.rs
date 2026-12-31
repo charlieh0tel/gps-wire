@@ -26,6 +26,7 @@ use crate::message::CFG_VALGET;
 use crate::message::CFG_VALSET;
 use gps_types::codec::Code;
 use gps_types::codec::Coded;
+use gps_types::coded_type;
 
 /// The payload of `CFG-VALSET` and `CFG-VALGET` before their keys or
 /// items (pp. 72-75).

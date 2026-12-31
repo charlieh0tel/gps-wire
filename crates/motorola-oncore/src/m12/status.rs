@@ -23,6 +23,7 @@ use crate::units::SignalStrength;
 use crate::values::Tracking;
 use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
+use gps_types::coded_type;
 use gps_types::units::Centimeters;
 use gps_types::units::CentimetersPerSecond;
 use gps_types::units::Hertz;
@@ -59,26 +60,6 @@ pub fn encode_request(rate: OutputRate, out: &mut [u8]) -> Result<usize, NoRoom>
 /// A bit of a status word.
 const fn bit(word: u16, bit: u32) -> bool {
     word & (1 << bit) != 0
-}
-
-/// A channel's mode (p. 158), how far it has got with its satellite.
-/// The guide's names are Code Search, Code Acquire, AGC Set, Freq
-/// Acquire, Bit Sync Detect, Message Sync Detect, Satellite Time
-/// Available, Ephemeris Acquire and Available for Position, 0 to 8,
-/// the order of [`Tracking`]'s variants.
-const fn tracking(mode: u8) -> Coded<Tracking> {
-    match mode {
-        0 => Coded::Known(Tracking::Searching),
-        1 => Coded::Known(Tracking::CodeLock),
-        2 => Coded::Known(Tracking::AgcSet),
-        3 => Coded::Known(Tracking::CarrierLock),
-        4 => Coded::Known(Tracking::BitSync),
-        5 => Coded::Known(Tracking::MessageSync),
-        6 => Coded::Known(Tracking::FrameSync),
-        7 => Coded::Known(Tracking::Ephemeris),
-        8 => Coded::Known(Tracking::Position),
-        _ => Coded::Unknown(mode),
-    }
 }
 
 /// A channel's status, its 16 bits as sent (p. 158).  Bits 15 to 13 are
@@ -162,7 +143,11 @@ impl ChannelStatus {
 pub struct Channel {
     /// The satellite's ID, its SVID, which the guide gives as 0 to 37.
     pub satellite_id: SatelliteId,
-    /// How far the channel has got with it, 0 to 8.
+    /// How far the channel has got with it, its mode (p. 158).
+    /// The guide's names are Code Search, Code Acquire, AGC Set, Freq
+    /// Acquire, Bit Sync Detect, Message Sync Detect, Satellite Time
+    /// Available, Ephemeris Acquire and Available for Position, 0 to 8,
+    /// the order of [`Tracking`]'s variants.
     pub mode: Coded<Tracking>,
     /// Its signal strength.
     pub signal: SignalStrength,
@@ -172,22 +157,23 @@ pub struct Channel {
     pub status: ChannelStatus,
 }
 
-/// The receiver's fix, from its status word's bits 15 to 13 (p. 159).
-/// `001` and `000` are reserved, [`Coded::Unknown`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum FixStatus {
-    /// `111`, a 3D fix.
-    ThreeDimensional,
-    /// `110`, a 2D fix.
-    TwoDimensional,
-    /// `101`, propagate mode.
-    Propagate,
-    /// `100`, position hold.
-    PositionHold,
-    /// `011`, acquiring satellites.
-    Acquiring,
-    /// `010`, bad geometry.
-    BadGeometry,
+coded_type! {
+    /// The receiver's fix, from its status word's bits 15 to 13 (p. 159).
+    /// `001` and `000` are reserved, [`Coded::Unknown`].
+    FixStatus {
+        /// `111`, a 3D fix.
+        ThreeDimensional = 0b111,
+        /// `110`, a 2D fix.
+        TwoDimensional = 0b110,
+        /// `101`, propagate mode.
+        Propagate = 0b101,
+        /// `100`, position hold.
+        PositionHold = 0b100,
+        /// `011`, acquiring satellites.
+        Acquiring = 0b011,
+        /// `010`, bad geometry.
+        BadGeometry = 0b010,
+    }
 }
 
 /// What the receiver senses of its antenna's feed, from its status
@@ -229,17 +215,8 @@ impl ReceiverStatus {
 
     /// Bits 15 to 13: the fix.
     #[must_use]
-    pub const fn fix(self) -> Coded<FixStatus> {
-        let code = (self.0 >> Self::FIX_SHIFT) as u8;
-        match code {
-            0b111 => Coded::Known(FixStatus::ThreeDimensional),
-            0b110 => Coded::Known(FixStatus::TwoDimensional),
-            0b101 => Coded::Known(FixStatus::Propagate),
-            0b100 => Coded::Known(FixStatus::PositionHold),
-            0b011 => Coded::Known(FixStatus::Acquiring),
-            0b010 => Coded::Known(FixStatus::BadGeometry),
-            _ => Coded::Unknown(code),
-        }
+    pub fn fix(self) -> Coded<FixStatus> {
+        Coded::new((self.0 >> Self::FIX_SHIFT) as u8)
     }
 
     /// Bit 10: in narrow-band tracking mode (timing receiver only).
@@ -360,18 +337,15 @@ impl TimeModeStatus {
     }
 }
 
-/// The sign of the GMT offset (p. 160).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum GmtSign {
-    /// `0x00`.
-    Positive,
-    /// `0xFF`.
-    Negative,
+coded_type! {
+    /// The sign of the GMT offset (p. 160).
+    GmtSign {
+        /// `0x00`.
+        Positive = 0x00,
+        /// `0xFF`.
+        Negative = 0xFF,
+    }
 }
-
-/// `0x00` and `0xFF`, [`GmtSign`]'s codes.
-pub(crate) const GMT_POSITIVE: u8 = 0x00;
-pub(crate) const GMT_NEGATIVE: u8 = 0xFF;
 
 /// The GMT offset, field by field (p. 160).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -502,7 +476,7 @@ impl PositionStatus {
         let tracked = reader.u8();
         let channels = core::array::from_fn(|_| Channel {
             satellite_id: SatelliteId(reader.u8()),
-            mode: tracking(reader.u8()),
+            mode: Coded::new(reader.u8()),
             signal: SignalStrength(reader.u8()),
             iode: Iode(reader.u8()),
             status: ChannelStatus(reader.u16()),
@@ -513,13 +487,8 @@ impl PositionStatus {
         let oscillator_offset = Hertz(reader.u32());
         let oscillator_temperature = HalfDegreesCelsius(reader.i16());
         let time_mode = TimeModeStatus(reader.u8());
-        let sign = match reader.u8() {
-            GMT_POSITIVE => Coded::Known(GmtSign::Positive),
-            GMT_NEGATIVE => Coded::Known(GmtSign::Negative),
-            other => Coded::Unknown(other),
-        };
         let gmt_offset = GmtOffset {
-            sign,
+            sign: Coded::new(reader.u8()),
             hours: Hours(reader.u8()),
             minutes: Minutes(reader.u8()),
         };

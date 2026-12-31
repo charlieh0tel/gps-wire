@@ -15,6 +15,7 @@ use crate::units::PicosecondsPerSecond;
 use crate::units::TenMicrodegrees;
 use crate::units::TenthMillimeters;
 use gps_types::codec::Coded;
+use gps_types::coded_type;
 use gps_types::units::Centimeters;
 use gps_types::units::CentimetersPerSecond;
 use gps_types::units::DayOfWeek;

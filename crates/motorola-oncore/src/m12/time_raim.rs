@@ -19,6 +19,7 @@ use crate::values::RaimAbility;
 use crate::values::RaimSolution;
 use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
+use gps_types::coded_type;
 use gps_types::units::Nanoseconds;
 use gps_types::units::PrnSet;
 use gps_types::units::SatelliteId;
@@ -37,14 +38,20 @@ pub fn encode_request(rate: OutputRate, out: &mut [u8]) -> Result<usize, NoRoom>
     encode_rate(HN_TIME_RAIM, rate, out)
 }
 
-/// Whether the receiver puts out its 1 PPS, the pulse status (p. 167).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PulseStatus {
-    /// `0`, off.
-    Off,
-    /// `1`, on.
-    On,
+coded_type! {
+    /// Whether the receiver puts out its 1 PPS, the pulse status (p. 167).
+    PulseStatus {
+        /// `0`, off.
+        Off = 0,
+        /// `1`, on.
+        On = 1,
+    }
 }
+
+/// `@@Hn`'s 1PPS pulse sync codes (p. 167), the other way about from
+/// `@@Aw`'s, so [`TimeBase`] has no one code.
+const PULSE_SYNC_UTC: u8 = 0;
+const PULSE_SYNC_GPS: u8 = 1;
 
 /// One channel's report (p. 167).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -114,28 +121,14 @@ impl TimeRaimStatus {
 
     fn read(data: &[u8; DATA_LENGTH]) -> Self {
         let mut reader = Reader::new(data);
-        let pulse = match reader.u8() {
-            0 => Coded::Known(PulseStatus::Off),
-            1 => Coded::Known(PulseStatus::On),
-            other => Coded::Unknown(other),
-        };
+        let pulse = Coded::new(reader.u8());
         let pulse_sync = match reader.u8() {
-            0 => Coded::Known(TimeBase::Utc),
-            1 => Coded::Known(TimeBase::Gps),
+            PULSE_SYNC_UTC => Coded::Known(TimeBase::Utc),
+            PULSE_SYNC_GPS => Coded::Known(TimeBase::Gps),
             other => Coded::Unknown(other),
         };
-        let solution = match reader.u8() {
-            0 => Coded::Known(RaimSolution::Ok),
-            1 => Coded::Known(RaimSolution::Alarm),
-            2 => Coded::Known(RaimSolution::Unknown),
-            other => Coded::Unknown(other),
-        };
-        let status = match reader.u8() {
-            0 => Coded::Known(RaimAbility::Isolation),
-            1 => Coded::Known(RaimAbility::Detection),
-            2 => Coded::Known(RaimAbility::Neither),
-            other => Coded::Unknown(other),
-        };
+        let solution = Coded::new(reader.u8());
+        let status = Coded::new(reader.u8());
         let removed = PrnSet::from_bits(reader.u32());
         let sigma = Nanoseconds(reader.u16());
         let sawtooth = Nanoseconds(reader.i8());

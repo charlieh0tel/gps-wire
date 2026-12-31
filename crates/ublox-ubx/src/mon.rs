@@ -3,6 +3,7 @@
 use crate::fields::Fields;
 use crate::fields::bit_field;
 use gps_types::codec::Coded;
+use gps_types::coded_type;
 
 /// `MON-HW`'s `flags` (the bitfield graphic, p. 343): `rtcCalib` bit 0, `safeBoot` bit 1,
 /// `jammingState` bits 2 and 3, `xtalAbsent` bit 4.

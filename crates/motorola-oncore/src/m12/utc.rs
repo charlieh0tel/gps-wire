@@ -27,6 +27,7 @@ use crate::message::BO_UTC_OFFSET;
 use crate::message::GJ_LEAP_SECOND_PENDING;
 use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
+use gps_types::coded_type;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;
 use gps_types::values::DateTime;
@@ -40,11 +41,6 @@ const PENDING_DATA_LENGTH: usize = 14;
 
 /// `@@Bj`'s query mode, the only one the guide gives (p. 115).
 const STATUS_QUERY_MODE: u8 = 0x00;
-
-/// `@@Bj`'s leap second status codes (p. 115).
-const NO_LEAP_SECOND: u8 = 0x00;
-const ADDITION: u8 = 0x01;
-const SUBTRACTION: u8 = 0x02;
 
 /// `@@Bo`'s mode codes (p. 117).
 const OFFSET_ONCE: u8 = 0;
@@ -63,15 +59,16 @@ pub fn encode_leap_second_status_query(out: &mut [u8]) -> Result<usize, NoRoom> 
     encode(BJ_LEAP_SECOND_PENDING, &[STATUS_QUERY_MODE], out)
 }
 
-/// A leap second the navigation data announces (`@@Bj`, p. 115).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum LeapSecondChange {
-    /// `0x00`, none pending.
-    None,
-    /// `0x01`, the addition of one second.
-    Addition,
-    /// `0x02`, the subtraction of one second.
-    Subtraction,
+coded_type! {
+    /// A leap second the navigation data announces (`@@Bj`, p. 115).
+    LeapSecondChange {
+        /// `0x00`, none pending.
+        None = 0x00,
+        /// `0x01`, the addition of one second.
+        Addition = 0x01,
+        /// `0x02`, the subtraction of one second.
+        Subtraction = 0x02,
+    }
 }
 
 /// `@@Bj`, the leap second status the receiver decoded from the
@@ -109,13 +106,9 @@ impl LeapSecondStatus {
     }
 
     fn read(&[change]: &[u8; STATUS_DATA_LENGTH]) -> Self {
-        let change = match change {
-            NO_LEAP_SECOND => Coded::Known(LeapSecondChange::None),
-            ADDITION => Coded::Known(LeapSecondChange::Addition),
-            SUBTRACTION => Coded::Known(LeapSecondChange::Subtraction),
-            other => Coded::Unknown(other),
-        };
-        Self { change }
+        Self {
+            change: Coded::new(change),
+        }
     }
 }
 
