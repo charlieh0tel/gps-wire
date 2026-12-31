@@ -22,10 +22,6 @@ pub struct TenthMillimeters<T>(pub T);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct SquareMillimeters(pub u32);
 
-/// A speed in millimeters a second.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct MillimetersPerSecond<T>(pub T);
-
 /// A length in meters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Meters<T>(pub T);
@@ -34,14 +30,6 @@ pub struct Meters<T>(pub T);
 /// length.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct SquareCentimeters(pub u32);
-
-/// A length in centimeters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Centimeters<T>(pub T);
-
-/// A speed in centimeters a second.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct CentimetersPerSecond<T>(pub T);
 
 /// An angle in units of 1e-7 degree: a latitude or longitude.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

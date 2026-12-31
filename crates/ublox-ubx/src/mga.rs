@@ -5,8 +5,8 @@ use crate::frame::Encode;
 use crate::frame::EncodeError;
 use crate::frame::encode_with;
 use crate::message::MGA_INI;
-use crate::units::Centimeters;
 use crate::units::HundredNanodegrees;
+use gps_types::units::Centimeters;
 
 /// [`MgaIniPosLlh`]'s payload length (p. 329): the frame is
 /// [`OVERHEAD`](crate::frame::OVERHEAD) more.
