@@ -37,7 +37,7 @@ pub(crate) const SFRBX_COUNT: usize = 4;
 /// `RXM-SFRBX`'s two versions, the only ones the documents give: the
 /// first, its byte 2 reserved (section 32.18.7.1, p. 419), and the
 /// second, its byte 2 `sigId` (section 32.18.7.2, p. 420; TIM 2.25
-/// p. 158).  The second's `sigId` has no protocol version before which
+/// pp. 157-158).  The second's `sigId` has no protocol version before which
 /// it is not supported, as `RXM-RAWX`'s has (p. 420; TIM 2.25 p. 157;
 /// TIM 3.02 p. 146).
 const SFRBX_UNSIGNALED: u8 = 1;
@@ -57,7 +57,7 @@ const RAWX_SIGNAL_PROTOCOL: ProtocolVersion = ProtocolVersion {
 };
 
 /// `freqId`: a GLONASS satellite's frequency slot plus this, 0 to
-/// [`FREQUENCY_MOST`] (pp. 410, 413, 419 and 420).
+/// [`FREQUENCY_MOST`] (pp. 411, 414, 419 and 420).
 const FREQUENCY_SLOT_OFFSET: i8 = 7;
 const FREQUENCY_MOST: u8 = 13;
 
@@ -106,8 +106,8 @@ pub const fn rxm_rawx_length(measurements: usize) -> usize {
 }
 
 /// `UBX-RXM-RAWX`'s header (section 32.18.4), before its measurements.
-/// The document gives two versions: the first (32.18.4.1, pp. 409-411)
-/// with bytes 13 to 15 reserved, the second (32.18.4.2, pp. 412-414)
+/// The document gives two versions: the first (32.18.4.1, pp. 409-412)
+/// with bytes 13 to 15 reserved, the second (32.18.4.2, pp. 413-416)
 /// with byte 13 its version, 1.  Either is taken.  TIM 2.25 (section
 /// 3.16.4.1, pp. 154-155) gives the second alone, the same field for
 /// field.
@@ -203,8 +203,8 @@ macro_rules! deviation_index {
 }
 
 deviation_index! {
-    /// `RXM-RAWX`'s `prStdev` bits 0 to 3, `prStd` (M8 pp. 411 and 414;
-    /// TIM 2.25 p. 155): an index, as sent, 0 to 15, of the pseudorange's
+    /// `RXM-RAWX`'s `prStdev` bits 0 to 3, `prStd` (M8 pp. 411-412 and
+    /// 414-415; TIM 2.25 p. 155): an index, as sent, 0 to 15, of the pseudorange's
     /// standard deviation, 0.01 m times two to it.
     PseudorangeDeviation
 }
@@ -218,8 +218,8 @@ impl PseudorangeDeviation {
 }
 
 deviation_index! {
-    /// `RXM-RAWX`'s `cpStdev` bits 0 to 3, `cpStd` (M8 pp. 411 and 414;
-    /// TIM 2.25 p. 155): an index, as sent, 0 to 15, of the carrier
+    /// `RXM-RAWX`'s `cpStdev` bits 0 to 3, `cpStd` (M8 pp. 411-412 and
+    /// 414-415; TIM 2.25 p. 155): an index, as sent, 0 to 15, of the carrier
     /// phase's standard deviation, 0.004 cycles times it; 15 is not valid.
     CarrierPhaseDeviation
 }
@@ -237,8 +237,8 @@ impl CarrierPhaseDeviation {
 }
 
 deviation_index! {
-    /// `RXM-RAWX`'s `doStdev` bits 0 to 3, `doStd` (M8 pp. 411 and 414;
-    /// TIM 2.25 p. 155): an index, as sent, 0 to 15, of the Doppler's
+    /// `RXM-RAWX`'s `doStdev` bits 0 to 3, `doStd` (M8 pp. 411-412 and
+    /// 414-416; TIM 2.25 p. 155): an index, as sent, 0 to 15, of the Doppler's
     /// standard deviation, 0.002 Hz times two to it.
     DopplerDeviation
 }
@@ -298,8 +298,8 @@ pub struct Measurement {
 }
 
 impl Measurement {
-    /// A GLONASS satellite's frequency slot, from `freqId` (pp. 410
-    /// and 413): `None` for another system's, or a `freqId` out of its
+    /// A GLONASS satellite's frequency slot, from `freqId` (pp. 411
+    /// and 414): `None` for another system's, or a `freqId` out of its
     /// range.
     #[must_use]
     pub fn glonass_slot(&self) -> Option<i8> {
@@ -329,7 +329,7 @@ impl Measurement {
     }
 }
 
-/// `UBX-RXM-RAWX` (section 32.18.4, pp. 409-414; TIM 2.25 section
+/// `UBX-RXM-RAWX` (section 32.18.4, pp. 409-416; TIM 2.25 section
 /// 3.16.4.1, pp. 154-155), whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RxmRawx<'a> {
@@ -450,7 +450,7 @@ impl<'a> RxmSfrbx<'a> {
     /// are ten words.  The receiver sends a subframe only once its
     /// parity checks have passed, with the data bits it had to invert
     /// inverted (section 10.1, p. 30).  A u-blox M8 gives of GPS only
-    /// L1 C/A's (section 10.9, p. 34), so a message of the first
+    /// L1 C/A's (section 10.9, p. 35), so a message of the first
     /// version, which has no `sigId`, is taken as L1 C/A; of the
     /// second, a `sigId` of another signal is not, a receiver that
     /// tracks more signals sending their messages through it too.  A
