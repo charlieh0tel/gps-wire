@@ -1518,7 +1518,7 @@ pub struct CfgDat {
     /// unit as `s` and its accepted range in milli-arc seconds (M8 p.
     /// 195, TIM 2.20 p. 64); TIM 2.20 maps it to
     /// `CFG-NAVSPG-USRDAT_ROTX` (section 5.10, p. 258), whose unit is
-    /// arc seconds (p. 239).
+    /// arc seconds (p. 239), as X20 HPG 2.12 gives it too (p. 235).
     pub rotation_x: F32Bits<unit::ArcSecond>,
     /// `rotY`.
     pub rotation_y: F32Bits<unit::ArcSecond>,

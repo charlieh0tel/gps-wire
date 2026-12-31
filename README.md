@@ -297,6 +297,10 @@ In `cns/`, `u-blox/` and `gps.gov/`:
   TIM 2.20 Interface Description*, revision R01 (TIM 2.20): the same
   messages, checked against it, and the configuration messages TIM
   2.25 does not give.
+- `u-blox-X20-HPG-2.12_InterfaceDescription_UBXDOC-304424225-21799.pdf`:
+  *u-blox X20 HPG 2.12 Interface description*, revision R01: a high
+  precision line's, for the `CFG-DAT` rotation's unit and the fields
+  pyubx2 decodes that the timing manuals do not give.
 - `ZED-F9T_IntegrationManual_UBX-21040375.pdf`: *ZED-F9T Integration
   manual*, revision R04: the port numbers, to which `CFG-PRT` refers.
 - `IS-GPS-200N.pdf`: the GPS interface specification: the subframes,
