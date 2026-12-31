@@ -20,7 +20,7 @@ pub const SYNC: [u8; 2] = [0xb5, 0x62];
 const HEADER: usize = 4;
 
 /// The checksum's two bytes, `CK_A` and `CK_B`.
-const CHECKSUM: usize = 2;
+pub(crate) const CHECKSUM: usize = 2;
 
 /// The bytes a frame adds to its payload.
 pub const OVERHEAD: usize = SYNC.len() + HEADER + CHECKSUM;
