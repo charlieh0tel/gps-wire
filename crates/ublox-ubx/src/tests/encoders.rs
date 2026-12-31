@@ -77,6 +77,7 @@ use crate::cfg::UartPort;
 use crate::cfg::UtcStandard;
 use crate::cfg::WeekRollover;
 use crate::cfg::cfg_gnss_length;
+use crate::frame::CHECKSUM;
 use crate::frame::Deframer;
 use crate::frame::Encode;
 use crate::frame::EncodeError;
@@ -719,7 +720,7 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
     for tmode2 in [TMODE2_DISABLED, TMODE2_HOLD] {
         let length = tmode2.encode(&mut out).unwrap();
         assert_eq!(
-            decode(CFG_TMODE2, &out[OVERHEAD - 2..length - 2]),
+            decode(CFG_TMODE2, &out[OVERHEAD - CHECKSUM..length - CHECKSUM]),
             Some(Message::CfgTmode2(tmode2))
         );
     }
@@ -735,15 +736,19 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
         survey_in_minimum_duration: Seconds(2),
         survey_in_accuracy_limit: Millimeters(3),
     };
+    // A `timeMode` the document reserves, 3 to 255, and a `flags` bit
+    // it does not give, past 0 and 1 (p. 267).
+    const UNLISTED_MODE: u8 = 7;
+    const UNLISTED_FLAG: u16 = 1 << 15;
     let unknown = CfgTmode2 {
-        time_mode: Coded::Unknown(7),
-        flags: TimeModeFlags(0x8000),
+        time_mode: Coded::Unknown(UNLISTED_MODE),
+        flags: TimeModeFlags(UNLISTED_FLAG),
         ..survey
     };
     for tmode2 in [survey, unknown] {
         let length = tmode2.encode(&mut out).unwrap();
         assert_eq!(
-            decode(CFG_TMODE2, &out[OVERHEAD - 2..length - 2]),
+            decode(CFG_TMODE2, &out[OVERHEAD - CHECKSUM..length - CHECKSUM]),
             Some(Message::CfgTmode2(tmode2))
         );
     }
@@ -771,7 +776,7 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
     for tp5 in [TP5, second, unlisted] {
         let length = tp5.encode(&mut out).unwrap();
         assert_eq!(
-            decode(CFG_TP5, &out[OVERHEAD - 2..length - 2]),
+            decode(CFG_TP5, &out[OVERHEAD - CHECKSUM..length - CHECKSUM]),
             Some(Message::CfgTp5(tp5))
         );
     }
@@ -820,7 +825,7 @@ fn a_unit_flag_is_its_fields_variant() {
     let sent_flags = |tp5: CfgTp5| {
         let mut out = [0; LONGEST];
         let length = tp5.encode(&mut out).unwrap();
-        let payload = &out[OVERHEAD - 2..length - 2];
+        let payload = &out[OVERHEAD - CHECKSUM..length - CHECKSUM];
         u32::from_le_bytes(
             payload[payload.len() - size_of::<u32>()..]
                 .try_into()
@@ -835,7 +840,7 @@ fn a_unit_flag_is_its_fields_variant() {
     assert_eq!(sent_flags(duty_cycle), gps.flags.0);
     let payload = |text: &str| {
         let bytes = hex(text);
-        bytes[OVERHEAD - 2..bytes.len() - 2].to_vec()
+        bytes[OVERHEAD - CHECKSUM..bytes.len() - CHECKSUM].to_vec()
     };
     assert_eq!(
         decode(CFG_TMODE2, &payload(TMODE2_FIXED)),
@@ -853,7 +858,7 @@ fn a_unit_flag_is_its_fields_variant() {
 fn a_time_pulse_of_another_version_is_not_decoded() {
     let mut out = [0; LONGEST];
     let length = TP5.encode(&mut out).unwrap();
-    let mut payload = out[OVERHEAD - 2..length - 2].to_vec();
+    let mut payload = out[OVERHEAD - CHECKSUM..length - CHECKSUM].to_vec();
     payload[1] = 0;
     assert_eq!(decode(CFG_TP5, &payload), None);
 }
@@ -955,8 +960,13 @@ fn an_encoder_needs_room_and_a_countable_number_of_blocks() {
         blocks: &blocks[1..],
         ..gnss
     };
-    assert_eq!(gnss.encode(&mut out), Ok(out.len() - 8));
-    assert_eq!(out[OVERHEAD - 2 + 3], u8::MAX);
+    // `numConfigBlocks`' offset in the payload (p. 208).
+    const BLOCK_COUNT: usize = 3;
+    assert_eq!(
+        gnss.encode(&mut out),
+        Ok(OVERHEAD + cfg_gnss_length(gnss.blocks.len()))
+    );
+    assert_eq!(out[OVERHEAD - CHECKSUM + BLOCK_COUNT], u8::MAX);
 }
 
 /// The sections of the bitfield graphic, p. 194: bits 0 to 4 and 8 to
@@ -1067,7 +1077,7 @@ fn a_ranged_setting_sends_its_codes() {
     let payload = |message: &dyn Encode| {
         let mut out = [0; LONGEST];
         let length = message.encode(&mut out).unwrap();
-        out[OVERHEAD - 2..length - 2].to_vec()
+        out[OVERHEAD - CHECKSUM..length - CHECKSUM].to_vec()
     };
     let channels = |tracking_channels| CfgGnss {
         hardware_tracking_channels: 0,

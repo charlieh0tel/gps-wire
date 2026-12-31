@@ -982,23 +982,36 @@ fn mon_rf_every_field() {
 /// `MON-HW` (pp. 342-343), every field.
 #[test]
 fn mon_hw_every_field() {
-    let pins: [u8; 17] = core::array::from_fn(|index| index as u8 + 100);
+    // Each field a value of its own, `VP`'s 17 pins from the first.
+    const PIN_SELECT: u32 = 1;
+    const PIN_BANK: u32 = 2;
+    const PIN_DIRECTION: u32 = 3;
+    const PIN_VALUE: u32 = 4;
+    const NOISE: u16 = 5;
+    const AGC_COUNT: u16 = 6;
+    const USED_MASK: u32 = 7;
+    const FIRST_PIN: u8 = 100;
+    const CW_SUPPRESSION: u8 = 8;
+    const PIN_IRQ: u32 = 9;
+    const PULL_HIGH: u32 = 10;
+    const PULL_LOW: u32 = 11;
+    let pins: [u8; 17] = core::array::from_fn(|index| index as u8 + FIRST_PIN);
     let bytes: [u8; 60] = payload(&[
-        (0, &1_u32.to_le_bytes()),
-        (4, &2_u32.to_le_bytes()),
-        (8, &3_u32.to_le_bytes()),
-        (12, &4_u32.to_le_bytes()),
-        (16, &5_u16.to_le_bytes()),
-        (18, &6_u16.to_le_bytes()),
+        (0, &PIN_SELECT.to_le_bytes()),
+        (4, &PIN_BANK.to_le_bytes()),
+        (8, &PIN_DIRECTION.to_le_bytes()),
+        (12, &PIN_VALUE.to_le_bytes()),
+        (16, &NOISE.to_le_bytes()),
+        (18, &AGC_COUNT.to_le_bytes()),
         // aStatus SHORT, aPower ON, flags rtcCalib, jammingState 2,
         // xtalAbsent.
         (20, &[3, 1, 0b1_1001]),
-        (24, &7_u32.to_le_bytes()),
+        (24, &USED_MASK.to_le_bytes()),
         (28, &pins),
-        (45, &[8]),
-        (48, &9_u32.to_le_bytes()),
-        (52, &10_u32.to_le_bytes()),
-        (56, &11_u32.to_le_bytes()),
+        (45, &[CW_SUPPRESSION]),
+        (48, &PIN_IRQ.to_le_bytes()),
+        (52, &PULL_HIGH.to_le_bytes()),
+        (56, &PULL_LOW.to_le_bytes()),
     ]);
     let Some(Message::MonHw(hardware)) = decode(MON_HW, &bytes) else {
         panic!();
@@ -1006,24 +1019,24 @@ fn mon_hw_every_field() {
     assert_eq!(
         hardware,
         MonHw {
-            pin_select: 1,
-            pin_bank: 2,
-            pin_direction: 3,
-            pin_value: 4,
-            noise: 5,
-            agc_count: 6,
+            pin_select: PIN_SELECT,
+            pin_bank: PIN_BANK,
+            pin_direction: PIN_DIRECTION,
+            pin_value: PIN_VALUE,
+            noise: NOISE,
+            agc_count: AGC_COUNT,
             antenna: Coded::Known(AntennaStatus::Short),
             antenna_power: Coded::Known(AntennaPower::On),
             rtc_calibrated: true,
             safe_boot: false,
             jamming_state: JammingState::Warning,
             crystal_absent: true,
-            used_mask: 7,
+            used_mask: USED_MASK,
             virtual_pins: pins,
-            cw_suppression: 8,
-            pin_irq: 9,
-            pull_high: 10,
-            pull_low: 11,
+            cw_suppression: CW_SUPPRESSION,
+            pin_irq: PIN_IRQ,
+            pull_high: PULL_HIGH,
+            pull_low: PULL_LOW,
         }
     );
     for (status, power, decoded) in [
@@ -1045,15 +1058,21 @@ fn mon_hw_every_field() {
         assert!(hardware.safe_boot && !hardware.rtc_calibrated);
     }
     // aStatus and aPower of codes the document does not give.
+    const UNKNOWN_STATUS: u8 = 5;
+    const UNKNOWN_POWER: u8 = 9;
     let mut bytes = bytes;
-    bytes[20..22].copy_from_slice(&[5, 9]);
+    bytes[20..22].copy_from_slice(&[UNKNOWN_STATUS, UNKNOWN_POWER]);
     let Some(Message::MonHw(hardware)) = decode(MON_HW, &bytes) else {
         panic!();
     };
     assert_eq!(
         (hardware.antenna, hardware.antenna_power),
-        (Coded::Unknown(5), Coded::Unknown(9))
-    ); // Every jammingState, bits 2 and 3.
+        (
+            Coded::Unknown(UNKNOWN_STATUS),
+            Coded::Unknown(UNKNOWN_POWER)
+        )
+    );
+    // Every jammingState, bits 2 and 3.
     for (code, state) in [
         (0, JammingState::Unknown),
         (1, JammingState::Ok),
@@ -1185,16 +1204,34 @@ const NAV_SVIN_FLAGS: usize = 36;
 /// version 0 alone.
 #[test]
 fn nav_svin_every_field() {
+    // Each field a value of its own.
+    const TIME_OF_WEEK: u32 = 1;
+    const DURATION: u32 = 2;
+    const X: i32 = -3;
+    const Y: i32 = 4;
+    const Z: i32 = -5;
+    const ACCURACY: u32 = 6;
+    const OBSERVATIONS: u32 = 7;
+    // The high-precision parts' range, -99 to 99 (p. 393), and one past.
+    const HIGH_PRECISION_MOST: i8 = 99;
+    const HIGH_PRECISION_PAST: i8 = HIGH_PRECISION_MOST + 1;
     let bytes: [u8; 40] = payload(&[
-        (4, &1_u32.to_le_bytes()),
-        (8, &2_u32.to_le_bytes()),
-        (12, &(-3_i32).to_le_bytes()),
-        (16, &4_i32.to_le_bytes()),
-        (20, &(-5_i32).to_le_bytes()),
+        (4, &TIME_OF_WEEK.to_le_bytes()),
+        (8, &DURATION.to_le_bytes()),
+        (12, &X.to_le_bytes()),
+        (16, &Y.to_le_bytes()),
+        (20, &Z.to_le_bytes()),
         // meanXHP -99, meanYHP 99, meanZHP 100, out of range.
-        (24, &[(-99_i8).cast_unsigned(), 99, 100]),
-        (28, &6_u32.to_le_bytes()),
-        (32, &7_u32.to_le_bytes()),
+        (
+            24,
+            &[
+                (-HIGH_PRECISION_MOST).cast_unsigned(),
+                HIGH_PRECISION_MOST.cast_unsigned(),
+                HIGH_PRECISION_PAST.cast_unsigned(),
+            ],
+        ),
+        (28, &ACCURACY.to_le_bytes()),
+        (32, &OBSERVATIONS.to_le_bytes()),
         // not valid, and in progress.
         (NAV_SVIN_FLAGS, &[0, 1]),
     ]);
@@ -1202,21 +1239,21 @@ fn nav_svin_every_field() {
     assert_eq!(
         survey,
         Message::NavSvin(NavSvin {
-            time_of_week: Milliseconds(1),
-            duration: Seconds(2),
-            x: Centimeters(-3),
-            y: Centimeters(4),
-            z: Centimeters(-5),
-            x_high_precision: TenthMillimeters(-99),
-            y_high_precision: TenthMillimeters(99),
-            z_high_precision: TenthMillimeters(100),
-            accuracy: TenthMillimeters(6),
-            observations: 7,
+            time_of_week: Milliseconds(TIME_OF_WEEK),
+            duration: Seconds(DURATION),
+            x: Centimeters(X),
+            y: Centimeters(Y),
+            z: Centimeters(Z),
+            x_high_precision: TenthMillimeters(-HIGH_PRECISION_MOST),
+            y_high_precision: TenthMillimeters(HIGH_PRECISION_MOST),
+            z_high_precision: TenthMillimeters(HIGH_PRECISION_PAST),
+            accuracy: TenthMillimeters(ACCURACY),
+            observations: OBSERVATIONS,
             valid: Coded::Known(SurveyValidity::NotValid),
             active: Coded::Known(SurveyActivity::InProgress),
         })
     );
-    assert_eq!(survey.epoch(), Some(Milliseconds(1)));
+    assert_eq!(survey.epoch(), Some(Milliseconds(TIME_OF_WEEK)));
     for (byte, valid, active) in SURVEY_FLAGS {
         let mut bytes = bytes;
         bytes[NAV_SVIN_FLAGS..][..2].copy_from_slice(&[byte, byte]);
