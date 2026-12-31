@@ -10,6 +10,7 @@ use super::Body;
 use super::Configurations;
 use super::Handover;
 use super::IonosphereUtc;
+use super::Multiple;
 use super::PREAMBLE;
 use super::Scaled;
 use super::Subframe;
@@ -19,6 +20,7 @@ use super::Subframe3;
 use super::Telemetry;
 use super::WORDS;
 use super::Words;
+use super::unit;
 use gps_types::units::Seconds;
 
 /// A subframe's bits, set by their numbers in the subframe.  The
@@ -86,7 +88,7 @@ fn body(bits: &Bits, subframe: u8) -> Body {
     assert_eq!(
         decoded.handover,
         Handover {
-            time_of_week: 100_799,
+            time_of_week: Multiple::new(100_799),
             alert: true,
             anti_spoof: false,
             subframe,
@@ -164,7 +166,7 @@ fn subframe_2_ephemeris() {
             root_semi_major_axis: Scaled::new(root_axis),
             toe: Scaled::new(22_500),
             fit_interval: true,
-            age_of_data_offset: 31,
+            age_of_data_offset: Multiple::new(31),
         })
     );
 }
@@ -380,4 +382,19 @@ fn an_inverted_preamble_is_given_as_it_came() {
 #[test]
 fn words_keep_thirty_bits() {
     assert_eq!(Words::new([u32::MAX; WORDS]).get(), [0x3fff_ffff; WORDS]);
+}
+
+/// A multiple's seconds: the HOW's last count of a week, a subframe
+/// before its end (Figure 3-16, p. 39), and the largest AODO, 27,900
+/// seconds (section 20.3.3.4.4, p. 111).
+#[test]
+fn multiples_in_seconds() {
+    const LAST_COUNT: u32 = 100_799;
+    const LAST_COUNT_SECONDS: i64 = 604_794;
+    const LARGEST_AODO: u8 = 31;
+    const LARGEST_AODO_SECONDS: i64 = 27_900;
+    let time_of_week: Multiple<u32, unit::Second, 6> = Multiple::new(LAST_COUNT);
+    assert_eq!(time_of_week.seconds(), Seconds(LAST_COUNT_SECONDS));
+    let age: Multiple<u8, unit::Second, 900> = Multiple::new(LARGEST_AODO);
+    assert_eq!(age.seconds(), Seconds(LARGEST_AODO_SECONDS));
 }
