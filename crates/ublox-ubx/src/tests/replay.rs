@@ -22,7 +22,8 @@ use crate::rxm::rxm_rawx_length;
 use gps_types::codec::Coded;
 use gps_types::units::Week;
 
-/// A recording and what is in it.
+/// A recording and what is in it: facts of the committed fixture,
+/// counted from it, not of a manual.
 struct Recording {
     /// Its bytes, frames end to end.
     bytes: &'static [u8],
