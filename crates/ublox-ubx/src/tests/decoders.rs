@@ -647,7 +647,7 @@ fn rxm_rawx_every_field() {
     assert_eq!(decode(RXM_RAWX, &wrong), None);
 }
 
-/// `RXM-RAWX`'s deviations (M8 pp. 411 and 414; TIM 2.25 p. 155): each
+/// `RXM-RAWX`'s deviations (M8 pp. 411-416; TIM 2.25 p. 155): each
 /// index 0 to 15 and its deviation, `cpStdev` 15 not valid, and none
 /// past 15.
 #[test]
@@ -771,7 +771,7 @@ fn rxm_sfrbx_gives_a_gps_subframe() {
 #[test]
 fn an_unknown_system_is_as_sent_and_names_no_signal() {
     const UNKNOWN: u8 = 8;
-    // Where a block's `gnssId` is (p. 413).
+    // Where a block's `gnssId` is (p. 414).
     const RAWX_SYSTEM: usize = 20;
     let mut bytes = rawx_header(1).to_vec();
     bytes.extend(rawx_block(5, 0));
@@ -1208,7 +1208,7 @@ fn nav_eoe_is_its_epochs() {
 }
 
 /// `freqId` less 7 is a GLONASS satellite's frequency slot, `freqId` 0
-/// to 13 (pp. 410, 413, 419 and 420); another system's has none.
+/// to 13 (pp. 411, 414, 419 and 420); another system's has none.
 #[test]
 fn a_glonass_frequency_slot_is_its_freq_id_less_7() {
     const SLOTS: [(System, u8, Option<i8>); 5] = [
