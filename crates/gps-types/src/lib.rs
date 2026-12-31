@@ -5,7 +5,8 @@
 //! - [`values`] whose meaning does not depend on a protocol's code for
 //!   them: a time base, a position, a date and time, a user range
 //!   accuracy, an issue of data;
-//! - the [`codec`] terms a protocol's encoders and length tables share.
+//! - the [`codec`] terms a protocol's encoders, decoders and length
+//!   tables share, a field's code as sent among them.
 //!
 //! It is `no_std`, does not allocate and does no floating-point
 //! arithmetic.

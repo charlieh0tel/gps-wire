@@ -7,7 +7,6 @@
 //! no meaning as itself ([`Coded::Unknown`]).
 
 use crate::framing::Frame;
-use crate::m12::Coded;
 use crate::m12::DecodeError;
 use crate::m12::data_of;
 use crate::m12::exact;
@@ -18,6 +17,7 @@ use crate::m12::message::encode_rate;
 use crate::m12::status::CHANNELS;
 use crate::values::RaimAbility;
 use crate::values::RaimSolution;
+use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
 use gps_types::units::Nanoseconds;
 use gps_types::units::PrnSet;

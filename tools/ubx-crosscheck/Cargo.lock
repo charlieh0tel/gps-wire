@@ -71,6 +71,7 @@ dependencies = [
 name = "ubx-crosscheck"
 version = "0.0.0"
 dependencies = [
+ "gps-types",
  "ublox-ubx",
 ]
 

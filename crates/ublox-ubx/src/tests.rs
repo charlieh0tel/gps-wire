@@ -622,6 +622,7 @@ fn a_payload_off_its_length_is_not_decoded() {
 
 mod decoders;
 mod encoders;
+mod gnss;
 mod properties;
 mod replay;
 mod streaming;

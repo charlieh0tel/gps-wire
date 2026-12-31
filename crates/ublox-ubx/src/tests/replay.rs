@@ -8,6 +8,7 @@ use crate::frame::Deframer;
 use crate::frame::Event;
 use crate::frame::MessageId;
 use crate::frame::Streamer;
+use crate::gnss::Signal;
 use crate::message::ACK_ACK;
 use crate::message::CFG_VALGET;
 use crate::message::MON_VER;
@@ -15,8 +16,6 @@ use crate::message::Message;
 use crate::message::Part;
 use crate::message::RXM_RAWX;
 use crate::message::RXM_SFRBX;
-use crate::message::SIGNAL_GPS_L1_CA;
-use crate::message::SYSTEM_GPS;
 use crate::rxm::Measurement;
 use crate::rxm::rxm_rawx_length;
 use gps_types::units::Week;
@@ -145,9 +144,12 @@ fn every_frame_of_a_recording_is_good_and_decoded() {
 
 #[test]
 fn the_m8ts_measurements_are_gps_l1_ca() {
-    for measurement in whole_measurements(&M8T) {
-        assert_eq!(measurement.system, SYSTEM_GPS);
-        assert_eq!(measurement.signal_id, SIGNAL_GPS_L1_CA);
+    for (id, payload) in frames(M8T.bytes) {
+        if let Some(Message::RxmRawx(rawx)) = Message::parse_payload(id, &payload) {
+            for measurement in rawx.measurements() {
+                assert_eq!(rawx.header.signal_kind(&measurement), Some(Signal::GpsL1Ca));
+            }
+        }
     }
 }
 

@@ -12,7 +12,7 @@ carries.
 
 | Crate | What it holds |
 | --- | --- |
-| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, `Iode`, `Iodc`, and the codec terms `Direction` and `NoRoom`. |
+| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, `Iode`, `Iodc`, and the codec terms `Direction`, `NoRoom` and `Coded`, a code as sent. |
 | [`motorola-oncore`](crates/motorola-oncore) | The Motorola Oncore binary protocol: `@@` framing and a streaming deframer, message IDs and length tables, and the host side of the M12+ messages. |
 | [`ublox-ubx`](crates/ublox-ubx) | The u-blox UBX protocol: framing both ways with a deframer and a streaming one, the messages below decoded, the configuration messages encoded, and a GPS satellite's navigation subframes decoded. |
 
@@ -166,7 +166,7 @@ deframer's buffer, and not decoded.
 | `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192; TIM 2.20 3.10.1, p. 62; not in TIM 2.25 | **no** |
 | `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195; TIM 2.25 3.10.1, pp. 60-61 | **no** |
 | `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25 | **no** |
-| `CFG-GNSS` | GNSS system configuration | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
+| `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System` | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
 | `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216; TIM 2.25 3.10.2, pp. 61-62 | **no** |
 | `CFG-NAV5` | Navigation engine settings | encode | - | 32.10.19, pp. 216-219; TIM 2.20 3.10.10, pp. 71-73; not in TIM 2.25 | **no** |
 | `CFG-NAVX5` | Navigation engine expert settings, version 2 | encode | - | 32.10.20.2, pp. 221-223; TIM 2.20 3.10.11, pp. 73-74; not in TIM 2.25 | **no** |
@@ -186,13 +186,13 @@ deframer's buffer, and not decoded.
 | `NAV-EOE` | End of epoch | - | decode | 32.17.8, p. 363; TIM 2.25 3.14.4, pp. 109-110 | **no** |
 | `NAV-POSECEF` | Position solution in ECEF | - | decode | 32.17.15, p. 374; TIM 2.25 3.14.7, p. 113 | **no** |
 | `NAV-PVT` | Position, velocity and time solution | - | decode | 32.17.17, pp. 375-378; TIM 2.25 3.14.9, pp. 114-117, its two `flags3` authentication bits too | **no** |
-| `NAV-SAT` | Satellite information | - | decode, whole or streamed | 32.17.20, pp. 381-383; TIM 2.25 3.14.10, pp. 117-118 | **no** |
+| `NAV-SAT` | Satellite information, `gnssId` as a `gnss::System` as sent | - | decode, whole or streamed | 32.17.20, pp. 381-383; TIM 2.25 3.14.10, pp. 117-118 | **no** |
 | `NAV-SVIN` | Survey-in data, version 0 (M8 high precision products) | - | decode | 32.17.26, pp. 392-393; not in TIM 2.25 or 2.20 | **no** |
 | `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398; TIM 2.25 3.14.16, pp. 124-125 | NEO-M8T: the range of `fTOW` |
 | `NAV-TIMELS` | Leap second event information | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
 | `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401; TIM 2.25 3.14.22, p. 130 | **no** |
-| `RXM-RAWX` | Multi-GNSS raw measurements, both versions; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
-| `RXM-SFRBX` | Broadcast navigation data subframe | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |
+| `RXM-RAWX` | Multi-GNSS raw measurements, both versions; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal`; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
+| `RXM-SFRBX` | Broadcast navigation data subframe; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal` | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |
 | `TIM-SVIN` | Survey-in data | - | decode | 32.20.5, pp. 428-429; TIM 2.25 3.18.1, p. 166 | **no** |
 | `TIM-TP` | Time pulse time data | - | decode | 32.20.8, pp. 432-433; TIM 2.25 3.18.3, pp. 167-169 | **no** |
 

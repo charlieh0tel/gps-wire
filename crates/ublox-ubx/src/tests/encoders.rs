@@ -70,6 +70,7 @@ use crate::frame::EncodeError;
 use crate::frame::OVERHEAD;
 use crate::frame::message_id;
 use crate::frame::poll;
+use crate::gnss::System;
 use crate::message::ACK_ACK;
 use crate::message::CFG_ANT;
 use crate::message::CFG_DAT;
@@ -96,13 +97,6 @@ use crate::message::NAV_TIMEGPS;
 use crate::message::NAV_TIMELS;
 use crate::message::RXM_RAWX;
 use crate::message::RXM_SFRBX;
-use crate::message::SYSTEM_BEIDOU;
-use crate::message::SYSTEM_GALILEO;
-use crate::message::SYSTEM_GLONASS;
-use crate::message::SYSTEM_GPS;
-use crate::message::SYSTEM_IMES;
-use crate::message::SYSTEM_QZSS;
-use crate::message::SYSTEM_SBAS;
 use crate::message::TIM_TP;
 use crate::mga::INI_POS_LLH_LENGTH;
 use crate::mga::MgaIniPosLlh;
@@ -401,14 +395,18 @@ fn the_set_up_frames_are_reproduced() {
     let blocks = [
         GnssBlock {
             reserved_tracking_channels: 8,
-            ..block(SYSTEM_GPS, 16, GnssFlags::ENABLE.union(GnssFlags::GPS_L1CA))
+            ..block(
+                System::Gps,
+                16,
+                GnssFlags::ENABLE.union(GnssFlags::GPS_L1CA),
+            )
         },
-        block(SYSTEM_SBAS, 3, GnssFlags::SBAS_L1CA),
-        block(SYSTEM_GALILEO, 8, GnssFlags::GALILEO_E1),
-        block(SYSTEM_BEIDOU, 16, GnssFlags::BEIDOU_B1I),
-        block(SYSTEM_IMES, 8, GnssFlags::signals(0x01)),
-        block(SYSTEM_QZSS, 3, GnssFlags::QZSS_L1CA),
-        block(SYSTEM_GLONASS, 14, GnssFlags::GLONASS_L1),
+        block(System::Sbas, 3, GnssFlags::SBAS_L1CA),
+        block(System::Galileo, 8, GnssFlags::GALILEO_E1),
+        block(System::BeiDou, 16, GnssFlags::BEIDOU_B1I),
+        block(System::Imes, 8, GnssFlags::signals(0x01)),
+        block(System::Qzss, 3, GnssFlags::QZSS_L1CA),
+        block(System::Glonass, 14, GnssFlags::GLONASS_L1),
     ];
     check(
         "CFG-GNSS",
@@ -869,7 +867,7 @@ fn an_encoder_needs_room_and_a_countable_number_of_blocks() {
     );
     let blocks = vec![
         GnssBlock {
-            system: SYSTEM_GPS,
+            system: System::Gps,
             reserved_tracking_channels: 0,
             maximum_tracking_channels: 0,
             flags: GnssFlags::NONE,

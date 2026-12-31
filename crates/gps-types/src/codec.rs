@@ -1,4 +1,4 @@
-//! Terms a protocol's encoders and length tables share.
+//! Terms a protocol's encoders, decoders and length tables share.
 
 use thiserror::Error;
 
@@ -19,4 +19,26 @@ pub struct NoRoom {
     pub needed: usize,
     /// The buffer's.
     pub room: usize,
+}
+
+/// A field's code as sent: one its manual gives a meaning, or one it
+/// does not, given as itself for the caller to judge.  A decoder gives a
+/// code so rather than refuse the message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Coded<T> {
+    /// A code the manual gives a meaning.
+    Known(T),
+    /// One it does not.
+    Unknown(u8),
+}
+
+impl<T: Copy> Coded<T> {
+    /// The meaning, `None` for a code the manual gives none.
+    #[must_use]
+    pub const fn known(self) -> Option<T> {
+        match self {
+            Self::Known(value) => Some(value),
+            Self::Unknown(_) => None,
+        }
+    }
 }

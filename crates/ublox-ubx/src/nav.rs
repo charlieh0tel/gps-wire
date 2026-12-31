@@ -5,6 +5,7 @@ use core::ops::RangeInclusive;
 
 use crate::fields::Fields;
 use crate::fields::bit_field;
+use crate::gnss::System;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
 use crate::units::HundredNanodegrees;
@@ -16,6 +17,7 @@ use crate::units::NanosecondsPerSecond;
 use crate::units::PicosecondsPerSecond;
 use crate::units::TenMicrodegrees;
 use crate::units::TenthMillimeters;
+use gps_types::codec::Coded;
 use gps_types::units::DayOfWeek;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Decimeters;
@@ -753,9 +755,8 @@ impl NavSatHeader {
 /// 117-118), every field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SatelliteInfo {
-    /// `gnssId`: which system's it is,
-    /// [`SYSTEM_GPS`](crate::message::SYSTEM_GPS) for GPS.
-    pub system: u8,
+    /// `gnssId`: which system's it is.
+    pub system: Coded<System>,
     /// `svId`: its number in that system.
     pub id: SatelliteId,
     /// `cno`: its signal.
@@ -810,7 +811,7 @@ impl SatelliteInfo {
         let flags = fields.u32(8);
         let bit = |place: u32| flags & (1 << place) != 0;
         Self {
-            system: fields.u8(0),
+            system: System::new(fields.u8(0)),
             id: SatelliteId(fields.u8(1)),
             signal: DecibelHertz(fields.u8(2)),
             elevation: Degrees(fields.i8(3)),

@@ -12,6 +12,8 @@ use super::sfrbx;
 use crate::ack::Ack;
 use crate::frame::FrameError;
 use crate::frame::MessageId;
+use crate::gnss::Signal;
+use crate::gnss::System;
 use crate::message::ACK_ACK;
 use crate::message::ACK_NAK;
 use crate::message::MON_HW;
@@ -30,8 +32,6 @@ use crate::message::NAV_TIMELS;
 use crate::message::NAV_VELECEF;
 use crate::message::RXM_RAWX;
 use crate::message::RXM_SFRBX;
-use crate::message::SYSTEM_GLONASS;
-use crate::message::SYSTEM_GPS;
 use crate::message::TIM_SVIN;
 use crate::message::TIM_TP;
 use crate::mon::AntennaPower;
@@ -53,6 +53,7 @@ use crate::rxm::CarrierPhaseDeviation;
 use crate::rxm::DopplerDeviation;
 use crate::rxm::Measurement;
 use crate::rxm::PseudorangeDeviation;
+use crate::rxm::RAWX_HEADER;
 use crate::rxm::RxmRawxHeader;
 use crate::subframe::Body;
 use crate::subframe::PREAMBLE;
@@ -79,6 +80,7 @@ use crate::units::SubMilliseconds;
 use crate::units::TenMicrodegrees;
 use crate::units::TenthMillimeters;
 use crate::units::unit;
+use gps_types::codec::Coded;
 use gps_types::units::DayOfWeek;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Decimeters;
@@ -423,7 +425,7 @@ fn nav_sat_every_flag() {
             none.azimuth
         ),
         (
-            0,
+            Coded::Known(System::Gps),
             SatelliteId(7),
             DecibelHertz(45),
             Degrees(-5),
@@ -547,7 +549,7 @@ fn rxm_rawx_every_field() {
             pseudorange: PSEUDORANGE,
             carrier_phase: CARRIER_PHASE,
             doppler: DOPPLER,
-            system: 0,
+            system: Coded::Known(System::Gps),
             id: SatelliteId(5),
             signal_id: 3,
             frequency: 9,
@@ -562,6 +564,13 @@ fn rxm_rawx_every_field() {
             half_cycle_subtracted: false,
         }
     );
+    assert_eq!(rawx.header.signal_kind(&first), Some(Signal::GpsL2Cl));
+    // The first version has no `sigId`.
+    let first_version = RxmRawxHeader {
+        version: 0,
+        ..rawx.header
+    };
+    assert_eq!(first_version.signal_kind(&first), None);
     assert_eq!(second.id, SatelliteId(6));
     assert!(!second.pseudorange_valid);
     assert!(second.carrier_phase_valid && second.half_cycle_valid && second.half_cycle_subtracted);
@@ -625,8 +634,10 @@ fn rxm_sfrbx_every_field() {
             subframe.channel,
             subframe.version
         ),
-        (0, SatelliteId(17), 5, 3, 10, 6, 2)
+        (Coded::Known(System::Gps), SatelliteId(17), 5, 3, 10, 6, 2)
     );
+    // GPS gives no sigId 5 (TIM 2.25 Table 4, p. 17).
+    assert_eq!(subframe.signal_kind(), None);
     assert_eq!(subframe.words().collect::<Vec<_>>(), words);
     assert_eq!(Message::RxmSfrbx(subframe).epoch(), None);
     // numWords must be the length's count.
@@ -659,7 +670,13 @@ fn rxm_sfrbx_gives_a_gps_subframe() {
     // Of the second version, only L1 C/A's, sigId 0: a GPS message of
     // ten words on another signal is no LNAV subframe.  The first
     // version has no sigId, its byte 2 reserved, and is taken.
-    for (version, signal, taken) in [(2, 0, true), (2, 3, false), (2, 4, false), (1, 3, true)] {
+    let cases = [
+        (2, 0, true, Some(Signal::GpsL1Ca)),
+        (2, 3, false, Some(Signal::GpsL2Cl)),
+        (2, 4, false, Some(Signal::GpsL2Cm)),
+        (1, 3, true, None),
+    ];
+    for (version, signal, taken, kind) in cases {
         let mut bytes = sfrbx(0, &words);
         bytes[2] = signal;
         bytes[6] = version;
@@ -671,7 +688,35 @@ fn rxm_sfrbx_gives_a_gps_subframe() {
             taken,
             "version {version}, sigId {signal}"
         );
+        assert_eq!(
+            message.signal_kind(),
+            kind,
+            "version {version}, sigId {signal}"
+        );
     }
+}
+
+/// A `gnssId` no document gives, 8, is given as sent, and names no
+/// signal.
+#[test]
+fn an_unknown_system_is_as_sent_and_names_no_signal() {
+    const UNKNOWN: u8 = 8;
+    // Where a block's `gnssId` is (p. 413).
+    const RAWX_SYSTEM: usize = 20;
+    let mut bytes = rawx_header(1).to_vec();
+    bytes.extend(rawx_block(5, 0));
+    bytes[RAWX_HEADER + RAWX_SYSTEM] = UNKNOWN;
+    let Some(Message::RxmRawx(rawx)) = decode(RXM_RAWX, &bytes) else {
+        panic!();
+    };
+    let measurement = rawx.measurements().next().unwrap();
+    assert_eq!(measurement.system, Coded::Unknown(UNKNOWN));
+    assert_eq!(rawx.header.signal_kind(&measurement), None);
+    let Some(Message::RxmSfrbx(subframe)) = decode(RXM_SFRBX, &sfrbx(UNKNOWN, &[0; 10])) else {
+        panic!();
+    };
+    assert_eq!(subframe.system, Coded::Unknown(UNKNOWN));
+    assert_eq!(subframe.signal_kind(), None);
 }
 
 #[test]
@@ -956,12 +1001,12 @@ fn nav_eoe_is_its_epochs() {
 /// to 13 (pp. 410, 413, 419 and 420); another system's has none.
 #[test]
 fn a_glonass_frequency_slot_is_its_freq_id_less_7() {
-    const SLOTS: [(u8, u8, Option<i8>); 5] = [
-        (SYSTEM_GLONASS, 0, Some(-7)),
-        (SYSTEM_GLONASS, 7, Some(0)),
-        (SYSTEM_GLONASS, 13, Some(6)),
-        (SYSTEM_GLONASS, 14, None),
-        (SYSTEM_GPS, 7, None),
+    const SLOTS: [(System, u8, Option<i8>); 5] = [
+        (System::Glonass, 0, Some(-7)),
+        (System::Glonass, 7, Some(0)),
+        (System::Glonass, 13, Some(6)),
+        (System::Glonass, 14, None),
+        (System::Gps, 7, None),
     ];
     let mut bytes = rawx_header(1).to_vec();
     bytes.extend(rawx_block(5, 0));
@@ -972,16 +1017,16 @@ fn a_glonass_frequency_slot_is_its_freq_id_less_7() {
     let words = [0_u8; 4 * 10];
     for (system, frequency, slot) in SLOTS {
         let measurement = Measurement {
-            system,
+            system: Coded::Known(system),
             frequency,
             ..measured
         };
-        assert_eq!(measurement.glonass_slot(), slot, "{system} {frequency}");
-        let mut bytes = std::vec![system, 1, 0, frequency, 10, 0, 2, 0];
+        assert_eq!(measurement.glonass_slot(), slot, "{system:?} {frequency}");
+        let mut bytes = std::vec![system.value(), 1, 0, frequency, 10, 0, 2, 0];
         bytes.extend(words);
         let Some(Message::RxmSfrbx(subframe)) = decode(RXM_SFRBX, &bytes) else {
             panic!();
         };
-        assert_eq!(subframe.glonass_slot(), slot, "{system} {frequency}");
+        assert_eq!(subframe.glonass_slot(), slot, "{system:?} {frequency}");
     }
 }
