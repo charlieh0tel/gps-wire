@@ -8,6 +8,7 @@ use crate::units::SquareMillimeters;
 use crate::units::SubMilliseconds;
 use gps_types::units::Milliseconds;
 use gps_types::units::Seconds;
+use gps_types::units::Week;
 
 /// `TIM-TP`'s `flags` bits (p. 433), and the values of its `raim`,
 /// in bits 2 and 3: 0 is no information.
@@ -35,7 +36,7 @@ pub struct TimTp {
     /// `towSubMS`: the fraction of a millisecond to add to it.
     pub sub_millisecond: SubMilliseconds,
     /// `week`: its week, in that time base.
-    pub week: u16,
+    pub week: Week<u16>,
     /// `qErr`, the pulse's quantization error; `None` with
     /// `qErrInvalid` set.  The document does not give its sign.
     pub quantization_error: Option<Picoseconds>,
@@ -67,7 +68,7 @@ impl TimTp {
         Self {
             time_of_week: Milliseconds(fields.u32(0)),
             sub_millisecond: SubMilliseconds(fields.u32(4)),
-            week: fields.u16(12),
+            week: Week(fields.u16(12)),
             quantization_error: (flags & TP_ERROR_INVALID == 0).then(|| Picoseconds(fields.i32(8))),
             utc_base: flags & TP_UTC_BASE != 0,
             utc_available: flags & TP_UTC_AVAILABLE != 0,

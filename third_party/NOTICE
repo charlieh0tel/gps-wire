@@ -144,6 +144,7 @@ In `gps.gov/`.  Approved for public release, distribution unlimited.
                              N, 01 August 2022, from gps.gov.  The L1
                              C/A navigation message: subframes, the HOW's
                              alert and anti-spoof flags, URA, health,
-                             ephemeris, almanac, and the satellite
-                             position and velocity algorithms.
+                             ephemeris, almanac, the satellite
+                             position and velocity algorithms, and the
+                             GPS week number.
                              SHA-256 54ec544bfe7e6acd97daaa1de0ca248e5abec6b418f23c1a69991e5c7bcf749a.

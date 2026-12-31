@@ -37,7 +37,10 @@ use core::marker::PhantomData;
 use core::ops::RangeInclusive;
 
 use crate::units::unit;
+use gps_types::units::DayOfWeek;
 use gps_types::units::Seconds;
+use gps_types::units::WeekModulo256;
+use gps_types::units::WeekModulo1024;
 
 /// A subframe's words.
 pub const WORDS: usize = 10;
@@ -207,7 +210,7 @@ pub struct Handover {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Subframe1 {
     /// Word 3, bits 1 to 10: the week, modulo 1024.
-    pub week: u16,
+    pub week: WeekModulo1024,
     /// Word 3, bits 11 and 12: the codes on L2.
     pub l2_codes: u8,
     /// Word 3, bits 13 to 16: the URA index.
@@ -233,7 +236,7 @@ pub struct Subframe1 {
 impl Subframe1 {
     fn parse(words: &Words) -> Self {
         Self {
-            week: narrow(words.unsigned(3, 1, 10)),
+            week: WeekModulo1024(narrow(words.unsigned(3, 1, 10))),
             l2_codes: narrow(words.unsigned(3, 11, 2)),
             ura: narrow(words.unsigned(3, 13, 4)),
             health: narrow(words.unsigned(3, 17, 6)),
@@ -399,7 +402,7 @@ pub struct AlmanacHealth {
     /// Word 3, bits 9 to 16: `toa`, the almanac's reference time.
     pub time_of_almanac: Scaled<u8, unit::Second, 12>,
     /// Word 3, bits 17 to 24: `WNa`, the almanac's week, modulo 256.
-    pub week: u8,
+    pub week: WeekModulo256,
     /// Words 4 to 9: each satellite's six bits of health, satellite 1
     /// first.
     pub health: [u8; HEALTH_PAGE_SATELLITES],
@@ -426,7 +429,7 @@ impl AlmanacHealth {
     fn parse(words: &Words) -> Self {
         Self {
             time_of_almanac: Scaled::new(narrow(words.unsigned(3, 9, 8))),
-            week: narrow(words.unsigned(3, 17, 8)),
+            week: WeekModulo256(narrow(words.unsigned(3, 17, 8))),
             health: packed(words, 4, 1, HEALTH_BITS),
         }
     }
@@ -486,15 +489,15 @@ pub struct IonosphereUtc {
     /// Word 8, bits 9 to 16: `tot`, the UTC data's reference time.
     pub reference_time: Scaled<u8, unit::Second, 12>,
     /// Word 8, bits 17 to 24: `WNt`, its week, modulo 256.
-    pub reference_week: u8,
+    pub reference_week: WeekModulo256,
     /// Word 9, bits 1 to 8: delta `tLS`, GPS less UTC.
     pub gps_less_utc: Seconds<i8>,
     /// Word 9, bits 9 to 16: `WNLSF`, the week of the leap second,
     /// modulo 256.
-    pub leap_week: u8,
+    pub leap_week: WeekModulo256,
     /// Word 9, bits 17 to 24: `DN`, the day of that week it ends, 1 to
     /// 7.
-    pub leap_day: u8,
+    pub leap_day: DayOfWeek<u8>,
     /// Word 10, bits 1 to 8: delta `tLSF`, GPS less UTC after it.
     pub gps_less_utc_after: Seconds<i8>,
 }
@@ -516,10 +519,10 @@ impl IonosphereUtc {
                 ((words.unsigned(7, 1, 24) << 8) | words.unsigned(8, 1, 8)).cast_signed(),
             ),
             reference_time: Scaled::new(narrow(words.unsigned(8, 9, 8))),
-            reference_week: narrow(words.unsigned(8, 17, 8)),
+            reference_week: WeekModulo256(narrow(words.unsigned(8, 17, 8))),
             gps_less_utc: Seconds(byte(9, 1)),
-            leap_week: narrow(words.unsigned(9, 9, 8)),
-            leap_day: narrow(words.unsigned(9, 17, 8)),
+            leap_week: WeekModulo256(narrow(words.unsigned(9, 9, 8))),
+            leap_day: DayOfWeek(narrow(words.unsigned(9, 17, 8))),
             gps_less_utc_after: Seconds(byte(10, 1)),
         }
     }

@@ -17,6 +17,7 @@ use crate::units::unit;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Milliseconds;
 use gps_types::units::Seconds;
+use gps_types::units::Week;
 
 /// `RXM-RAWX`'s payload before its first measurement.
 pub(crate) const RAWX_HEADER: usize = 16;
@@ -93,7 +94,7 @@ pub struct RxmRawxHeader {
     /// measurements.
     pub receiver_time_of_week: F64Bits<unit::Second>,
     /// `week`: the receiver's GPS week.
-    pub week: u16,
+    pub week: Week<u16>,
     /// `leapS`: GPS less UTC.
     pub gps_less_utc: Seconds<i8>,
     /// `numMeas`: how many measurements' blocks follow.
@@ -114,7 +115,7 @@ impl RxmRawxHeader {
         let measurements = fields.u8(RAWX_COUNT);
         (usize::from(measurements) == blocks).then(|| Self {
             receiver_time_of_week: F64Bits::from_bits(fields.u64(0)),
-            week: fields.u16(8),
+            week: Week(fields.u16(8)),
             gps_less_utc: Seconds(fields.i8(10)),
             measurements,
             leap_seconds_known: fields.bit(12, RAWX_LEAP_KNOWN),

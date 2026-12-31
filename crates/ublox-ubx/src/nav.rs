@@ -16,12 +16,14 @@ use crate::units::NanosecondsPerSecond;
 use crate::units::PicosecondsPerSecond;
 use crate::units::TenMicrodegrees;
 use crate::units::TenthMillimeters;
+use gps_types::units::DayOfWeek;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Decimeters;
 use gps_types::units::Degrees;
 use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;
+use gps_types::units::Week;
 
 /// `NAV-SAT`'s payload before its first satellite.
 pub(crate) const NAV_SAT_HEADER: usize = 8;
@@ -292,7 +294,7 @@ pub struct NavTimeGps {
     /// `fTOW`: what to add to `iTOW` for the precise time of week.
     pub fraction: Nanoseconds<i32>,
     /// `week`, as the receiver resolved it.
-    pub week_number: i16,
+    pub week_number: Week<i16>,
     /// `leapS`, GPS less UTC.
     pub gps_less_utc: Seconds<i8>,
     /// `valid` bit 0, `towValid`.
@@ -310,7 +312,7 @@ impl NavTimeGps {
         Self {
             time_of_week: fields.time_of_week(),
             fraction: Nanoseconds(fields.i32(4)),
-            week_number: fields.i16(8),
+            week_number: Week(fields.i16(8)),
             gps_less_utc: Seconds(fields.i8(10)),
             time_of_week_valid: fields.bit(11, TIMEGPS_TIME_OF_WEEK_VALID),
             week_valid: fields.bit(11, TIMEGPS_WEEK_VALID),
@@ -344,7 +346,7 @@ const TIMELS_CHANGE_GALILEO: u8 = 5;
 const TIMELS_COUNT_VALID: u32 = 0;
 const TIMELS_EVENT_VALID: u32 = 1;
 /// `dateOfLsGpsDn` runs from 1, Sunday, to 7, Saturday (p. 399).
-const DAYS: RangeInclusive<u16> = 1..=7;
+const DAYS: RangeInclusive<DayOfWeek<u16>> = DayOfWeek(1)..=DayOfWeek(7);
 
 /// Which way a leap second steps UTC: `NAV-TIMELS`'s `lsChange`
 /// (p. 399).
@@ -369,9 +371,9 @@ pub struct LeapNotice {
     /// document does not say.  TIM 2.25 (p. 125) says an upcoming
     /// event's week is resolved, and a past one's may be wrong once
     /// more than 256 weeks have passed.
-    pub week: u16,
+    pub week: Week<u16>,
     /// `dateOfLsGpsDn`: that day, 1 for Sunday to 7 for Saturday.
-    pub day: u16,
+    pub day: DayOfWeek<u16>,
 }
 
 impl LeapNotice {
@@ -399,9 +401,9 @@ pub struct NavTimeLs {
     /// `timeToLsEvent`.
     pub until: Seconds<i32>,
     /// `dateOfLsGpsWn`.
-    pub event_week: u16,
+    pub event_week: Week<u16>,
     /// `dateOfLsGpsDn`.
-    pub event_day: u16,
+    pub event_day: DayOfWeek<u16>,
     /// `valid` bit 0, `validCurrLs`.
     pub count_valid: bool,
     /// `valid` bit 1, `validTimeToLsEvent`.
@@ -418,8 +420,8 @@ impl NavTimeLs {
             change_source: fields.u8(10),
             change: fields.i8(11),
             until: Seconds(fields.i32(12)),
-            event_week: fields.u16(16),
-            event_day: fields.u16(18),
+            event_week: Week(fields.u16(16)),
+            event_day: DayOfWeek(fields.u16(18)),
             count_valid: fields.bit(23, TIMELS_COUNT_VALID),
             event_valid: fields.bit(23, TIMELS_EVENT_VALID),
         })

@@ -21,7 +21,10 @@ use super::Telemetry;
 use super::WORDS;
 use super::Words;
 use super::unit;
+use gps_types::units::DayOfWeek;
 use gps_types::units::Seconds;
+use gps_types::units::WeekModulo256;
+use gps_types::units::WeekModulo1024;
 
 /// A subframe's bits, set by their numbers in the subframe.  The
 /// crate's tests build `RXM-SFRBX` of them too.
@@ -116,7 +119,7 @@ fn subframe_1_clock_and_health() {
     assert_eq!(
         body(&bits, 1),
         Body::Subframe1(Subframe1 {
-            week: 905,
+            week: WeekModulo1024(905),
             l2_codes: 1,
             ura: 3,
             health: 42,
@@ -284,10 +287,10 @@ fn the_ionosphere_and_utc_page() {
             a1: Scaled::new(-2),
             a0: Scaled::new(a0),
             reference_time: Scaled::new(144),
-            reference_week: 137,
+            reference_week: WeekModulo256(137),
             gps_less_utc: Seconds(17),
-            leap_week: 137,
-            leap_day: 7,
+            leap_week: WeekModulo256(137),
+            leap_day: DayOfWeek(7),
             gps_less_utc_after: Seconds(18),
         })
     );
@@ -315,7 +318,7 @@ fn subframe_5_page_25_health() {
         body(&bits, 5),
         Body::AlmanacHealth(AlmanacHealth {
             time_of_almanac: Scaled::new(144),
-            week: 137,
+            week: WeekModulo256(137),
             health,
         })
     );
