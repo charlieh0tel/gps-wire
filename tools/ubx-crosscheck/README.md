@@ -58,14 +58,17 @@ from the key's size.
 - pyubx2's reserved fields, and the version bytes ublox-ubx checks
   rather than keeps.
 - `RXM-RAWX` byte 13, `version` (TIM 2.25 p. 155; M8 section 32.18.4.2,
-  p. 412): pyubx2 reads bytes 13 to 15 as `reserved1`.
-- Fields pyubx2 decodes that neither manual here gives:
+  p. 413): pyubx2 reads bytes 13 to 15 as `reserved1`.
+- Fields pyubx2 decodes that the timing and M8 manuals do not give:
   - `NAV-SAT` `flags` bits 24 and 25, `lppCorrUsed` and `hasCorrUsed`:
     TIM 2.25 pp. 117-118 and M8 p. 382 end at bit 23, `clasCorrUsed`.
+    X20 HPG 2.12 gives them (p. 116).
   - `RXM-RAWX` `recStat` bits 6 and 7, `msgSource`: TIM 2.25 p. 154
-    gives bits 0 and 1 only.
+    gives bits 0 and 1 only, as does X20 HPG 2.12 (p. 157).  No manual
+    here gives them.
   - `MON-RF` byte 2, `recInf` `msgSource`: TIM 2.25 p. 103 gives bytes
-    2 and 3 as `reserved0`.
+    2 and 3 as `reserved0`.  X20 HPG 2.12 gives it, the antenna of a
+    dual antenna heading module (p. 99).
 
 ## pyubx2's differences
 

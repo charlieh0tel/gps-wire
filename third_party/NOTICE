@@ -133,6 +133,15 @@ In `u-blox/`.
                              messages, configuration items and signal
                              identifiers.
                              SHA-256 e0050855df585002d84d41b22616b8c1a7dd6682c9219c0e553ccc8da6c626bf.
+  u-blox-X20-HPG-2.12_InterfaceDescription_UBXDOC-304424225-21799.pdf
+                             "u-blox X20 HPG 2.12 Interface
+                             description", UBXDOC-304424225-21799
+                             R01, 30 October 2026, C1-Public: a high
+                             precision receiver's.  The CFG-NAVSPG-
+                             USRDAT rotations' unit and the NAV-SAT
+                             and MON-RF fields the timing documents
+                             do not give.
+                             SHA-256 07c1337892cd814285417d843d57c4920367c62de1ea21f04a1be5ad76715bc7.
   ZED-F9T_IntegrationManual_UBX-21040375.pdf
                              "ZED-F9T Integration manual",
                              UBX-21040375 R04, 15 June 2026,
