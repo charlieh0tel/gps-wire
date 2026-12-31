@@ -6,6 +6,8 @@ use core::ops::RangeInclusive;
 use crate::fields::Fields;
 use crate::fields::bit_field;
 use crate::gnss::System;
+use crate::tim::SurveyActivity;
+use crate::tim::SurveyValidity;
 use crate::units::HundredNanodegrees;
 use crate::units::HundredthDegrees;
 use crate::units::Hundredths;
@@ -719,12 +721,10 @@ pub struct NavSvin {
     pub accuracy: TenthMillimeters<u32>,
     /// `obs`: the position observations used.
     pub observations: u32,
-    /// `valid`: the position is valid.  The document gives 1 valid,
-    /// otherwise 0; a byte other than 0 is taken as 1.
-    pub valid: bool,
-    /// `active`: the survey-in is in progress.  The document gives 1 in
-    /// progress, otherwise 0; a byte other than 0 is taken as 1.
-    pub active: bool,
+    /// `valid`: whether the position is valid.
+    pub valid: Coded<SurveyValidity>,
+    /// `active`: whether the survey-in is in progress.
+    pub active: Coded<SurveyActivity>,
 }
 
 impl NavSvin {
@@ -741,8 +741,8 @@ impl NavSvin {
             z_high_precision: TenthMillimeters(fields.i8(26)),
             accuracy: TenthMillimeters(fields.u32(28)),
             observations: fields.u32(32),
-            valid: fields.u8(36) != 0,
-            active: fields.u8(37) != 0,
+            valid: Coded::new(fields.u8(36)),
+            active: Coded::new(fields.u8(37)),
         })
     }
 }

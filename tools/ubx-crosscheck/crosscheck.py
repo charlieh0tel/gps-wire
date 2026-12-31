@@ -133,11 +133,6 @@ def little(name):
     return theirs(name, lambda value: int.from_bytes(value, "little"))
 
 
-def flag(name):
-    """pyubx2's byte `name` as ublox-ubx's flag of it: 0 or not."""
-    return theirs(name, lambda value: int(value != 0))
-
-
 def string(name):
     """pyubx2's C field `name` as ublox-ubx gives it: before its first
     NUL, in hex."""
@@ -323,8 +318,9 @@ CHECKS = {
         ("z_high_precision", "meanZHP"),
         ("accuracy", "meanAcc"),
         ("observations", "obs"),
-    )
-    + [(o, ours(o), flag(o)) for o in ("valid", "active")],
+        ("valid", "valid"),
+        ("active", "active"),
+    ),
     "NAV-EOE": same(("time_of_week", "iTOW")),
     "RXM-SFRBX": same(
         ("system", "gnssId"),
@@ -428,8 +424,9 @@ CHECKS = {
         ("z", "meanZ"),
         ("variance", "meanV"),
         ("observations", "obs"),
-    )
-    + [(o, ours(o), flag(o)) for o in ("valid", "active")],
+        ("valid", "valid"),
+        ("active", "active"),
+    ),
     "CFG-TMODE2": same(
         ("time_mode", "timeMode"),
         ("ecef_x_or_latitude", "ecefXOrLat"),

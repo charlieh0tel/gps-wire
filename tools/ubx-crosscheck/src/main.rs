@@ -539,8 +539,8 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("z_high_precision", m.z_high_precision.0);
             line.field("accuracy", m.accuracy.0);
             line.field("observations", m.observations);
-            line.flag("valid", m.valid);
-            line.flag("active", m.active);
+            line.field("valid", m.valid.code());
+            line.field("active", m.active.code());
         }
         Message::NavEoe(m) => line.field("time_of_week", m.time_of_week.0),
         Message::RxmSfrbx(m) => {
@@ -630,8 +630,8 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("z", m.z.0);
             line.field("variance", m.variance.0);
             line.field("observations", m.observations);
-            line.flag("valid", m.valid);
-            line.flag("active", m.active);
+            line.field("valid", m.valid.code());
+            line.field("active", m.active.code());
         }
         Message::CfgTmode2(m) => {
             let (lla, first, second, third) = match m.position {
