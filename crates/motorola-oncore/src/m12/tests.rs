@@ -36,16 +36,27 @@ use crate::m12::save::SaveResult;
 use crate::m12::setting::AtmosphericCorrectionSelect;
 use crate::m12::setting::CableDelay;
 use crate::m12::setting::CombinedTime;
+use crate::m12::setting::DAY_LEAST;
+use crate::m12::setting::DAY_MOST;
+use crate::m12::setting::GMT_HOURS_MOST;
+use crate::m12::setting::GMT_MINUTES_MOST;
+use crate::m12::setting::HOUR_MOST;
 use crate::m12::setting::HeightType;
 use crate::m12::setting::HoldPosition;
+use crate::m12::setting::MINUTE_MOST;
+use crate::m12::setting::MONTH_LEAST;
+use crate::m12::setting::MONTH_MOST;
 use crate::m12::setting::MaskAngle;
 use crate::m12::setting::PositionControl;
 use crate::m12::setting::PulseControl;
 use crate::m12::setting::PulseOffset;
+use crate::m12::setting::SECOND_MOST;
 use crate::m12::setting::Setting;
 use crate::m12::setting::TimeMode;
 use crate::m12::setting::TimeRaimAlarm;
 use crate::m12::setting::TimeRaimSelect;
+use crate::m12::setting::YEAR_LEAST;
+use crate::m12::setting::YEAR_MOST;
 use crate::m12::status;
 use crate::m12::status::AntennaSense;
 use crate::m12::status::CHANNELS;
@@ -1272,17 +1283,25 @@ fn date_time(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8) ->
     }
 }
 
+/// `@@Gb`'s default date and time, 12:00:00 on 1/1/99 (p. 140).
+const DEFAULT_DATE_TIME: DateTime = DateTime {
+    year: 1999,
+    month: 1,
+    day: 1,
+    hour: 12,
+    minute: 0,
+    second: 0,
+};
+
+/// `@@Gb`'s greatest GMT offset west, -23:59 (p. 141), in minutes.
+const GMT_OFFSET_LEAST: Minutes<i16> = Minutes(-1439);
+
 /// `@@Gb` round-trips its defaults (p. 140) and the ends of its ranges
 /// (p. 141), field by field in the guide's order.
 #[test]
 fn a_combined_time_round_trips() {
-    let defaults = CombinedTime::new(
-        date_time(1999, 1, 1, 12, 0, 0),
-        GmtSign::Positive,
-        Hours(0),
-        Minutes(0),
-    )
-    .unwrap();
+    let defaults =
+        CombinedTime::new(DEFAULT_DATE_TIME, GmtSign::Positive, Hours(0), Minutes(0)).unwrap();
     assert_eq!(
         defaults.to_data(),
         [0x01, 0x01, 0x07, 0xCF, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00]
@@ -1292,16 +1311,23 @@ fn a_combined_time_round_trips() {
         [Ok(Ok(defaults))]
     );
     let latest = CombinedTime::new(
-        date_time(2100, 12, 31, 23, 59, 59),
+        date_time(
+            YEAR_MOST,
+            MONTH_MOST,
+            DAY_MOST,
+            HOUR_MOST,
+            MINUTE_MOST,
+            SECOND_MOST,
+        ),
         GmtSign::Negative,
-        Hours(23),
-        Minutes(59),
+        Hours(GMT_HOURS_MOST),
+        Minutes(GMT_MINUTES_MOST),
     )
     .unwrap();
     assert_eq!(deframe_as::<CombinedTime>(&set(&latest)), [Ok(Ok(latest))]);
-    assert_eq!(latest.gmt_offset().minutes(), Some(Minutes(-1439)));
+    assert_eq!(latest.gmt_offset().minutes(), Some(GMT_OFFSET_LEAST));
     let earliest = CombinedTime::new(
-        date_time(1982, 1, 1, 0, 0, 0),
+        date_time(YEAR_LEAST, MONTH_LEAST, DAY_LEAST, 0, 0, 0),
         GmtSign::Positive,
         Hours(0),
         Minutes(0),
@@ -1341,14 +1367,9 @@ fn a_combined_time_out_of_range_is_an_error() {
             value: 0xFF,
         })
     );
-    let mut data = CombinedTime::new(
-        date_time(1999, 1, 1, 12, 0, 0),
-        GmtSign::Positive,
-        Hours(0),
-        Minutes(0),
-    )
-    .unwrap()
-    .to_data();
+    let mut data = CombinedTime::new(DEFAULT_DATE_TIME, GmtSign::Positive, Hours(0), Minutes(0))
+        .unwrap()
+        .to_data();
     data[7] = 1;
     assert_eq!(
         CombinedTime::decode_data(&data),
@@ -1421,17 +1442,22 @@ fn the_utc_queries_are_the_guides() {
     assert_eq!(out[..length], frame(BO_UTC_OFFSET, &[1]));
 }
 
+/// A `@@Bj` code the guide gives no meaning (p. 115: 0 to 2).
+const UNDOCUMENTED_CHANGE: u8 = 3;
+
 /// Each of `@@Bj`'s codes (p. 115), and one the guide gives no meaning,
 /// kept.
 #[test]
 fn a_leap_second_status_gives_its_code() {
-    let cases = [
-        (0, Coded::Known(LeapSecondChange::None)),
-        (1, Coded::Known(LeapSecondChange::Addition)),
-        (2, Coded::Known(LeapSecondChange::Subtraction)),
-        (3, Coded::Unknown(3)),
-    ];
-    for (code, change) in cases {
+    let known = in_order(&[
+        LeapSecondChange::None,
+        LeapSecondChange::Addition,
+        LeapSecondChange::Subtraction,
+    ])
+    .into_iter()
+    .map(|(code, change)| (code, Coded::Known(change)));
+    let unknown = (UNDOCUMENTED_CHANGE, Coded::Unknown(UNDOCUMENTED_CHANGE));
+    for (code, change) in known.chain([unknown]) {
         let bj = frame(BJ_LEAP_SECOND_PENDING, &[code]);
         assert_eq!(
             deframe_with(&bj, LeapSecondStatus::decode),
@@ -1463,7 +1489,7 @@ fn a_utc_offset_is_signed() {
 #[test]
 fn a_leap_second_pending_decodes_field_by_field() {
     let gj = frame(GJ_LEAP_SECOND_PENDING, &leap_second_pending_data());
-    assert_eq!(gj.len(), 21);
+    assert_eq!(Some(gj.len()), response_length(GJ_LEAP_SECOND_PENDING));
     assert_eq!(
         deframe_with(&gj, LeapSecondPending::decode),
         [Ok(LeapSecondPending {
@@ -1481,6 +1507,7 @@ fn a_leap_second_pending_decodes_field_by_field() {
 #[test]
 fn a_utc_message_of_another_id_or_length_is_an_error() {
     let mut data = leap_second_pending_data();
+    assert_eq!(data.len(), data_length(GJ_LEAP_SECOND_PENDING));
     data[12] = u8::MAX;
     let pending = LeapSecondPending::decode_data(&data).unwrap();
     assert_eq!(pending.application.minute, u8::MAX);
@@ -1488,8 +1515,8 @@ fn a_utc_message_of_another_id_or_length_is_an_error() {
         LeapSecondPending::decode_data(&data[1..]),
         Err(DecodeError::WrongLength {
             id: GJ_LEAP_SECOND_PENDING,
-            expected: 14,
-            found: 13,
+            expected: data.len(),
+            found: data.len() - 1,
         })
     );
     assert!(matches!(
