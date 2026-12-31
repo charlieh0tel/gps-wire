@@ -144,7 +144,7 @@ pub fn encode_utc_offset_request(output: UtcOffsetOutput, out: &mut [u8]) -> Res
 /// between UTC and GPS time (pp. 116 and 117).
 ///
 /// The guide does not say which is taken from which; GPS time less UTC
-/// is the navigation data's sense (IS-GPS-200N p. 121).  Zero with UTC
+/// is the navigation data's sense (IS-GPS-200N p. 127).  Zero with UTC
 /// the time reference means the receiver lacks the almanac's UTC
 /// parameters (p. 116).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
