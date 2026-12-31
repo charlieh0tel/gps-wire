@@ -20,12 +20,12 @@ use crate::m12::message::HA_POSITION_STATUS;
 use crate::m12::message::OutputRate;
 use crate::m12::message::encode_rate;
 use crate::units::HalfDegreesCelsius;
-use crate::units::OffsetHertz;
 use crate::units::SignalStrength;
 use crate::values::Tracking;
 use gps_types::codec::NoRoom;
 use gps_types::units::Centimeters;
 use gps_types::units::CentimetersPerSecond;
+use gps_types::units::Hertz;
 use gps_types::units::Hours;
 use gps_types::units::MilliArcSeconds;
 use gps_types::units::Minutes;
@@ -443,8 +443,9 @@ pub struct PositionStatus {
     pub reserved: u16,
     /// The clock bias, -32768 to 32767 ns.
     pub clock_bias: Nanoseconds<i16>,
-    /// The oscillator offset.
-    pub oscillator_offset: OffsetHertz,
+    /// The oscillator offset, which the guide gives as 0 to 250000 Hz
+    /// (p. 159).
+    pub oscillator_offset: Hertz<u32>,
     /// The oscillator temperature.
     pub oscillator_temperature: HalfDegreesCelsius,
     /// The time mode and UTC parameters.
@@ -509,7 +510,7 @@ impl PositionStatus {
         let receiver_status = ReceiverStatus(reader.u16());
         let reserved = reader.u16();
         let clock_bias = Nanoseconds(reader.i16());
-        let oscillator_offset = OffsetHertz(reader.u32());
+        let oscillator_offset = Hertz(reader.u32());
         let oscillator_temperature = HalfDegreesCelsius(reader.i16());
         let time_mode = TimeModeStatus(reader.u8());
         let sign = match reader.u8() {
