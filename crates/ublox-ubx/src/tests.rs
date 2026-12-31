@@ -505,6 +505,10 @@ fn nav_time_ls(fields: Ls) -> Option<NavTimeLs> {
     }
 }
 
+/// A `NAV-TIMELS` source code neither document gives (pp. 398-399;
+/// TIM 2.25 p. 126).
+const UNDOCUMENTED_SOURCE: u8 = 9;
+
 const NOTICE: LeapNotice = LeapNotice {
     change: LeapChange::Insert,
     until: Seconds(12 * 3600 + 17),
@@ -532,7 +536,7 @@ fn nav_timels_count_needs_a_source() {
         (1, 0b11, Some(BEFORE)),
         (7, 0b01, Some(BEFORE)),
         // A code the documents do not give.
-        (9, 0b11, Some(BEFORE)),
+        (UNDOCUMENTED_SOURCE, 0b11, None),
     ] {
         let fields = Ls {
             count_source,
@@ -561,13 +565,35 @@ fn nav_timels_notice_needs_a_gps_date() {
         day: DayOfWeek(8),
         ..LS
     });
-    // No source, SBAS, BeiDou, whose days run 0 to 6, and GLONASS.
-    for change_source in [0, 3, 4, 6, 7] {
+    // No source, SBAS, GLONASS, NavIC and a code the documents do not
+    // give: none of them numbers its days.
+    for change_source in [0, 3, 6, 7, UNDOCUMENTED_SOURCE] {
         none(Ls {
             change_source,
             ..LS
         });
     }
+    // BeiDou's days run 0 to 6, Sunday to Saturday (p. 399).
+    const BEIDOU: u8 = 4;
+    const BEIDOU_SATURDAY: DayOfWeek<u16> = DayOfWeek(6);
+    none(Ls {
+        change_source: BEIDOU,
+        ..LS
+    });
+    let beidou = Ls {
+        change_source: BEIDOU,
+        day: BEIDOU_SATURDAY,
+        ..LS
+    };
+    assert_eq!(nav_time_ls(beidou).unwrap().notice(), Some(NOTICE));
+    let beidou_sunday = Ls {
+        day: DayOfWeek(0),
+        ..beidou
+    };
+    assert_eq!(
+        nav_time_ls(beidou_sunday).unwrap().notice().unwrap().day,
+        DayOfWeek(1)
+    );
     let galileo = Ls {
         change_source: 5,
         change: -1,
