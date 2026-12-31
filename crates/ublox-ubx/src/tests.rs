@@ -44,12 +44,14 @@ use crate::nav::nav_sat_length;
 use crate::rxm::rxm_rawx_length;
 use crate::units::Picoseconds;
 use gps_types::codec::NoRoom;
+use gps_types::units::DayOfWeek;
 use gps_types::units::Milliseconds;
 use gps_types::units::Seconds;
+use gps_types::units::Week;
 
 /// The week of 2016-12-31, whose last second was a leap second, and
 /// noon of that day, a Saturday, in its milliseconds.
-const WEEK: u16 = 1929;
+const WEEK: Week<u16> = Week(1929);
 const NOON: u32 = (6 * 24 + 12) * 3600 * 1000;
 /// GPS less UTC until that leap second.
 const BEFORE: Seconds<i8> = Seconds(17);
@@ -131,8 +133,8 @@ struct Ls {
     change_source: u8,
     change: i8,
     until: i32,
-    week: u16,
-    day: u16,
+    week: Week<u16>,
+    day: DayOfWeek<u16>,
     valid: u8,
 }
 
@@ -146,7 +148,7 @@ const LS: Ls = Ls {
     change: 1,
     until: 12 * 3600 + 17,
     week: WEEK,
-    day: 7,
+    day: DayOfWeek(7),
     valid: 0b11,
 };
 
@@ -160,8 +162,8 @@ impl Ls {
             (10, &[self.change_source]),
             (11, &self.change.to_le_bytes()),
             (12, &self.until.to_le_bytes()),
-            (16, &self.week.to_le_bytes()),
-            (18, &self.day.to_le_bytes()),
+            (16, &self.week.0.to_le_bytes()),
+            (18, &self.day.0.to_le_bytes()),
             (23, &[self.valid]),
         ])
     }
@@ -217,11 +219,11 @@ const RAIM_NOT_ACTIVE: u8 = 1 << 2;
 const RAIM_ACTIVE: u8 = 2 << 2;
 
 /// `TIM-TP` (p. 432).
-fn tp(time_of_week: u32, error: i32, week: u16, flags: u8) -> [u8; 16] {
+fn tp(time_of_week: u32, error: i32, week: Week<u16>, flags: u8) -> [u8; 16] {
     payload(&[
         (0, &time_of_week.to_le_bytes()),
         (8, &error.to_le_bytes()),
-        (12, &week.to_le_bytes()),
+        (12, &week.0.to_le_bytes()),
         (14, &[flags]),
     ])
 }
@@ -501,7 +503,7 @@ const NOTICE: LeapNotice = LeapNotice {
     change: LeapChange::Insert,
     until: Seconds(12 * 3600 + 17),
     week: WEEK,
-    day: 7,
+    day: DayOfWeek(7),
 };
 
 #[test]
@@ -543,8 +545,14 @@ fn nav_timels_notice_needs_a_gps_date() {
     none(Ls { valid: 0b01, ..LS });
     none(Ls { change: 0, ..LS });
     none(Ls { change: 2, ..LS });
-    none(Ls { day: 0, ..LS });
-    none(Ls { day: 8, ..LS });
+    none(Ls {
+        day: DayOfWeek(0),
+        ..LS
+    });
+    none(Ls {
+        day: DayOfWeek(8),
+        ..LS
+    });
     // No source, SBAS, BeiDou, whose days run 0 to 6, and GLONASS.
     for change_source in [0, 3, 4, 6, 7] {
         none(Ls {

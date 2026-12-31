@@ -103,6 +103,51 @@ impl Hours<u8> {
     }
 }
 
+/// A count of weeks: a week number in full, from its time base's week
+/// 0.  GPS's week 0 began at midnight UTC on the night of January 5,
+/// 1980, and its week number never resets (IS-GPS-200N section 6.2.4,
+/// p. 47).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct Week<T>(pub T);
+
+/// The weeks in a [`WeekModulo1024`]'s cycle.
+const WEEKS_MODULO_1024: u16 = 1024;
+
+impl Week<u16> {
+    /// The week as subframe 1 sends it.
+    #[must_use]
+    pub const fn modulo_1024(self) -> WeekModulo1024 {
+        WeekModulo1024(self.0 % WEEKS_MODULO_1024)
+    }
+
+    /// The week as the almanac and UTC pages send it.
+    #[must_use]
+    pub const fn modulo_256(self) -> WeekModulo256 {
+        // The low byte.
+        WeekModulo256(self.0.to_le_bytes()[0])
+    }
+}
+
+/// A GPS week number's ten low bits, 0 to 1023: subframe 1's `WN`
+/// (IS-GPS-200N section 20.3.3.3.1.1, p. 93).  Which cycle of 1024
+/// weeks it is in, the field does not say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct WeekModulo1024(pub u16);
+
+/// A GPS week number's eight low bits: the almanac's `WNa` and UTC's
+/// `WNt` and `WNLSF` (IS-GPS-200N sections 20.3.3.5.1.5 and
+/// 20.3.3.5.2.4, pp. 119 and 126-127).  Which cycle of 256 weeks it is
+/// in, the field does not say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct WeekModulo256(pub u8);
+
+/// A day of a week, numbered as its field numbers it, given as sent:
+/// GPS's `DN` runs from 1, the week's first day, to 7 (IS-GPS-200N
+/// section 20.3.3.5.2.4, p. 126), and GPS's week begins on a Sunday
+/// (section 6.2.4, p. 47).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct DayOfWeek<T>(pub T);
+
 /// A count of tenths of a second: a time of week (`@@Ce`, p. 115).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Deciseconds(pub u32);
@@ -268,6 +313,10 @@ mod tests {
     use super::Prn;
     use super::PrnSet;
     use super::Seconds;
+    use super::WEEKS_MODULO_1024;
+    use super::Week;
+    use super::WeekModulo256;
+    use super::WeekModulo1024;
 
     /// Lengths of time add, widen and turn about, and stop at their
     /// type's ends.
@@ -299,6 +348,24 @@ mod tests {
     fn hours_are_sixty_minutes() {
         assert_eq!(Hours(1_u8).minutes(), Minutes(60));
         assert_eq!(Hours(u8::MAX).minutes(), Minutes(15_300));
+    }
+
+    /// IS-GPS-200N sections 20.3.3.3.1.1 and 20.3.3.5.1.5: a week's
+    /// ten and eight low bits.
+    #[test]
+    fn a_week_is_truncated_as_a_satellite_sends_it() {
+        const WEEK: Week<u16> = Week(1929);
+        /// That week's ten low bits.
+        const TEN_LOW_BITS: WeekModulo1024 = WeekModulo1024(905);
+        /// That week's eight low bits.
+        const EIGHT_LOW_BITS: WeekModulo256 = WeekModulo256(137);
+        assert_eq!(WEEK.modulo_1024(), TEN_LOW_BITS);
+        assert_eq!(WEEK.modulo_256(), EIGHT_LOW_BITS);
+        assert_eq!(
+            Week(u16::MAX).modulo_1024(),
+            WeekModulo1024(WEEKS_MODULO_1024 - 1)
+        );
+        assert_eq!(Week(u16::MAX).modulo_256(), WeekModulo256(u8::MAX));
     }
 
     #[test]

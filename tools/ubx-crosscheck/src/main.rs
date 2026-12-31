@@ -356,7 +356,7 @@ fn satellite(line: &mut Line, index: usize, satellite: &SatelliteInfo) {
 
 fn rawx_header(line: &mut Line, header: &RxmRawxHeader) {
     line.field("receiver_time_of_week", header.receiver_time_of_week.bits);
-    line.field("week", header.week);
+    line.field("week", header.week.0);
     line.field("gps_less_utc", header.gps_less_utc.0);
     line.field("measurements", header.measurements);
     line.flag("leap_seconds_known", header.leap_seconds_known);
@@ -494,7 +494,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
         Message::NavTimeGps(m) => {
             line.field("time_of_week", m.time_of_week.0);
             line.field("fraction", m.fraction.0);
-            line.field("week_number", m.week_number);
+            line.field("week_number", m.week_number.0);
             line.field("gps_less_utc", m.gps_less_utc.0);
             line.flag("time_of_week_valid", m.time_of_week_valid);
             line.flag("week_valid", m.week_valid);
@@ -515,8 +515,8 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
             line.field("change_source", m.change_source);
             line.field("change", m.change);
             line.field("until", m.until.0);
-            line.field("event_week", m.event_week);
-            line.field("event_day", m.event_day);
+            line.field("event_week", m.event_week.0);
+            line.field("event_day", m.event_day.0);
             line.flag("count_valid", m.count_valid);
             line.flag("event_valid", m.event_valid);
         }
@@ -601,7 +601,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
         Message::TimTp(m) => {
             line.field("time_of_week", m.time_of_week.0);
             line.field("sub_millisecond", m.sub_millisecond.0);
-            line.field("week", m.week);
+            line.field("week", m.week.0);
             match m.quantization_error {
                 Some(error) => line.field("quantization_error", error.0),
                 None => line.field("quantization_error", "None"),

@@ -19,6 +19,7 @@ use crate::message::SIGNAL_GPS_L1_CA;
 use crate::message::SYSTEM_GPS;
 use crate::rxm::Measurement;
 use crate::rxm::rxm_rawx_length;
+use gps_types::units::Week;
 
 /// A recording and what is in it.
 struct Recording {
@@ -131,7 +132,7 @@ fn every_frame_of_a_recording_is_good_and_decoded() {
                     );
                 }
                 Some(Message::RxmRawx(rawx)) => {
-                    unknown_weeks += usize::from(rawx.header.week == 0);
+                    unknown_weeks += usize::from(rawx.header.week == Week(0));
                 }
                 Some(_) => {}
                 None => panic!("{id} not decoded"),

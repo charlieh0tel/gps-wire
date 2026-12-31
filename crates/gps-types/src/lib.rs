@@ -18,6 +18,9 @@
 //! - VP: VP Oncore Command Reference, Synergy Systems, October 2, 2001.
 //! - UT: Oncore User's Guide, TRM0003 revision 3.2, June 1998, chapter 6,
 //!   whose pages print as `6.28`.
+//! - IS-GPS-200N: Navstar GPS Space Segment/Navigation User Segment
+//!   Interfaces, revision N, August 1, 2022, cited by section and
+//!   page.
 
 #![no_std]
 

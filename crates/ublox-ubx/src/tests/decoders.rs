@@ -79,12 +79,15 @@ use crate::units::SubMilliseconds;
 use crate::units::TenMicrodegrees;
 use crate::units::TenthMillimeters;
 use crate::units::unit;
+use gps_types::units::DayOfWeek;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Decimeters;
 use gps_types::units::Degrees;
 use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;
+use gps_types::units::Week;
+use gps_types::units::WeekModulo1024;
 
 /// Each message of a fixed length, given one byte more and one less
 /// than its own, is dropped at its header.
@@ -273,7 +276,7 @@ fn nav_timegps_raw_fields() {
             leap_seconds_valid,
             ..
         } = time;
-        assert_eq!((week_number, gps_less_utc), (-3, Seconds(-7)));
+        assert_eq!((week_number, gps_less_utc), (Week(-3), Seconds(-7)));
         assert_eq!(
             (time_of_week_valid, week_valid, leap_seconds_valid),
             flags,
@@ -306,8 +309,8 @@ fn nav_timels_raw_fields() {
             change_source: 7,
             change: -1,
             until: Seconds(-86_400),
-            event_week: 2_400,
-            event_day: 9,
+            event_week: Week(2_400),
+            event_day: DayOfWeek(9),
             count_valid: false,
             event_valid: true,
         }
@@ -520,7 +523,7 @@ fn rxm_rawx_every_field() {
         rawx.header,
         RxmRawxHeader {
             receiver_time_of_week: RECEIVER_TIME_OF_WEEK,
-            week: 2_400,
+            week: Week(2_400),
             gps_less_utc: Seconds(18),
             measurements: 2,
             leap_seconds_known: true,
@@ -637,7 +640,7 @@ fn rxm_sfrbx_gives_a_gps_subframe() {
     let Body::Subframe1(clock) = subframe.body else {
         panic!("{subframe:?}");
     };
-    assert_eq!(clock.week, 905);
+    assert_eq!(clock.week, WeekModulo1024(905));
     // Another system's, or other than ten words, is no GPS subframe.
     for (system, count) in [(2, 10), (0, 8)] {
         let Some(Message::RxmSfrbx(message)) = decode(RXM_SFRBX, &sfrbx(system, &words[..count]))
@@ -849,7 +852,7 @@ fn tim_tp_every_field() {
         TimTp {
             time_of_week: Milliseconds(1),
             sub_millisecond: SubMilliseconds(0x8000_0000),
-            week: 3,
+            week: Week(3),
             quantization_error: Some(Picoseconds(-2)),
             utc_base: false,
             utc_available: true,

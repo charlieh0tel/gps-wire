@@ -50,6 +50,7 @@ use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;
 use gps_types::units::Tenths;
+use gps_types::units::Week;
 
 /// [`CfgPrt`]'s payload length, its section's "Message Structure", as
 /// for each length below: the frame is
@@ -744,7 +745,7 @@ pub struct CfgNavx5 {
     pub ack_aiding: bool,
     /// `wknRollover`: the GPS week from which week numbers are taken,
     /// for 1024 weeks; 0 the firmware's own.
-    pub week_rollover: u16,
+    pub week_rollover: Week<u16>,
     /// `sigAttenCompMode`: 0 disabled, 255 automatic, 1 to 63 the
     /// strongest C/N0 expected.
     pub signal_attenuation_compensation: u8,
@@ -770,7 +771,7 @@ impl Encode for CfgNavx5 {
             payload.u8(12, self.minimum_cno.0);
             payload.u8(14, u8::from(self.initial_fix_3d));
             payload.u8(17, u8::from(self.ack_aiding));
-            payload.u16(18, self.week_rollover);
+            payload.u16(18, self.week_rollover.0);
             payload.u8(20, self.signal_attenuation_compensation);
             payload.u8(26, u8::from(self.use_ppp));
             payload.u8(27, self.aop_config.0);

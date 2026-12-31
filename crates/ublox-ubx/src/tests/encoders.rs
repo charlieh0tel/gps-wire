@@ -120,6 +120,7 @@ use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;
 use gps_types::units::Tenths;
+use gps_types::units::Week;
 
 /// `CFG-PRT`'s baud rate, in `PRT`.
 const BAUD_RATE: BitsPerSecond = BitsPerSecond(115_200);
@@ -457,7 +458,7 @@ fn the_set_up_frames_are_reproduced() {
                 minimum_cno: DecibelHertz(9),
                 initial_fix_3d: false,
                 ack_aiding: false,
-                week_rollover: 2243,
+                week_rollover: Week(2243),
                 signal_attenuation_compensation: 0,
                 use_ppp: false,
                 aop_config: AopConfig::NONE,

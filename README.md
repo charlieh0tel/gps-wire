@@ -41,7 +41,7 @@ was checked against:
   ZED-F9T-20B where its documentation says so.  The specification says
   only what a frame is; where the deframer picks the stream up again is
   this crate's own, given in its documentation.
-- **The GPS subframes**: IS-GPS-200N.
+- **The GPS subframes, and `gps-types`' weeks and days of the week**: IS-GPS-200N.
 
 Each protocol covers only the messages listed here.
 
@@ -294,8 +294,8 @@ In `cns/`, `u-blox/` and `gps.gov/`:
   TIM 2.20 Interface Description*, revision R01 (TIM 2.20): the same
   messages, checked against it, and the configuration messages TIM
   2.25 does not give.
-- `IS-GPS-200N.pdf`: the GPS interface specification: the subframes
-  alone.
+- `IS-GPS-200N.pdf`: the GPS interface specification: the subframes,
+  and the GPS week number.
 
 In `motorola/`, cited by no code yet:
 
