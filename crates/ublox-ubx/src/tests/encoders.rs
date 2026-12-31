@@ -12,6 +12,7 @@ use crate::cfg::ANT_LENGTH;
 use crate::cfg::AntennaFlags;
 use crate::cfg::AntennaPins;
 use crate::cfg::AopConfig;
+use crate::cfg::AttenuationCompensation;
 use crate::cfg::CFG_LENGTH;
 use crate::cfg::CfgAnt;
 use crate::cfg::CfgCfg;
@@ -28,10 +29,12 @@ use crate::cfg::CfgRxm;
 use crate::cfg::CfgTmode2;
 use crate::cfg::CfgTp5;
 use crate::cfg::CfgTp5Poll;
+use crate::cfg::ChannelCount;
 use crate::cfg::ConfigSections;
 use crate::cfg::DAT_LENGTH;
 use crate::cfg::DeviceMask;
 use crate::cfg::DynamicModel;
+use crate::cfg::ExpectedCno;
 use crate::cfg::FixMode;
 use crate::cfg::FrequencyPeriod;
 use crate::cfg::GnssBlock;
@@ -44,14 +47,18 @@ use crate::cfg::NAVX5_LENGTH;
 use crate::cfg::Nav5Mask;
 use crate::cfg::Navx5Mask1;
 use crate::cfg::Navx5Mask2;
+use crate::cfg::OrbitError;
+use crate::cfg::OrbitErrorLimit;
 use crate::cfg::PRT_LENGTH;
 use crate::cfg::PRT_POLL_LENGTH;
+use crate::cfg::Port;
 use crate::cfg::PortFlags;
 use crate::cfg::Protocols;
 use crate::cfg::PulseFlags;
 use crate::cfg::PulseLengthRatio;
 use crate::cfg::RATE_LENGTH;
 use crate::cfg::RXM_LENGTH;
+use crate::cfg::RolloverWeek;
 use crate::cfg::TMODE2_LENGTH;
 use crate::cfg::TP5_LENGTH;
 use crate::cfg::TP5_POLL_LENGTH;
@@ -60,9 +67,12 @@ use crate::cfg::TimeModeFlags;
 use crate::cfg::TimeModePosition;
 use crate::cfg::TimePulse;
 use crate::cfg::TimeReference;
+use crate::cfg::TrackingChannels;
 use crate::cfg::TxReady;
 use crate::cfg::UartMode;
+use crate::cfg::UartPort;
 use crate::cfg::UtcStandard;
+use crate::cfg::WeekRollover;
 use crate::cfg::cfg_gnss_length;
 use crate::frame::Deframer;
 use crate::frame::Encode;
@@ -111,6 +121,7 @@ use crate::units::HundredNanodegrees;
 use crate::units::Meters;
 use crate::units::Millimeters;
 use crate::units::SquareCentimeters;
+use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Degrees;
@@ -157,9 +168,9 @@ const NAVX5: &str = "b5 62 06 23 28 00 02 00 4c 66 00 00 00 00 00 00 01 20 09 00
 const TMODE2_OFF: &str = "b5 62 06 3d 1c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 5f 6b";
 const DAT: &str = "b5 62 06 06 2c 00 00 00 00 40 a6 54 58 41 88 6d 74 96 1d a4 72 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7d 70";
 const CFG: &str = "b5 62 06 09 0d 00 00 00 00 00 ff ff 00 00 00 00 00 00 03 1d ab";
-const NAV5_ELEVATION: &str = "b5 62 06 24 24 00 02 00 00 00 00 00 00 00 00 00 00 00 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 55 84";
-const NAV5_AIRBORNE: &str = "b5 62 06 24 24 00 01 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 55 b4";
-const NAV5_PEDESTRIAN: &str = "b5 62 06 24 24 00 01 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 52 4e";
+const NAV5_ELEVATION: &str = "b5 62 06 24 24 00 02 00 00 03 00 00 00 00 00 00 00 00 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 58 e7";
+const NAV5_AIRBORNE: &str = "b5 62 06 24 24 00 01 00 06 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 58 17";
+const NAV5_PEDESTRIAN: &str = "b5 62 06 24 24 00 01 00 03 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 55 b1";
 const MGA_POSITION: &str =
     "b5 62 13 40 14 00 01 00 00 00 40 2c 42 06 c0 f2 c7 f3 54 1b 00 00 80 96 98 00 a5 d8";
 const TMODE2_FIXED: &str = "b5 62 06 3d 1c 00 02 00 01 00 40 2c 42 06 c0 f2 c7 f3 54 1b 00 00 64 00 00 00 00 00 00 00 00 00 00 00 55 77";
@@ -194,7 +205,7 @@ const PULSE_FLAGS: PulseFlags = PulseFlags::ACTIVE
     .union(PulseFlags::GRID_UTC);
 
 const TP5: CfgTp5 = CfgTp5 {
-    time_pulse: TimePulse::First,
+    time_pulse: Coded::Known(TimePulse::First),
     antenna_cable_delay: Nanoseconds(0),
     rf_group_delay: Nanoseconds(0),
     frequency_period: FrequencyPeriod::Period {
@@ -209,11 +220,12 @@ const TP5: CfgTp5 = CfgTp5 {
     flags: PULSE_FLAGS,
 };
 
-/// A `CFG-NAV5` that applies nothing, every field zero.
+/// A `CFG-NAV5` that applies nothing, every field zero but `fixMode`,
+/// which has no 0 (p. 217): 2D or 3D.
 const NAV5_NONE: CfgNav5 = CfgNav5 {
     mask: Nav5Mask::NONE,
     dynamic_model: DynamicModel::Portable,
-    fix_mode: FixMode::Other(0),
+    fix_mode: FixMode::Auto,
     fixed_altitude: Centimeters(0),
     fixed_altitude_variance: SquareCentimeters(0),
     minimum_elevation: Degrees(0),
@@ -233,7 +245,7 @@ const NAV5_NONE: CfgNav5 = CfgNav5 {
 const ALTITUDE_VARIANCE: SquareCentimeters = SquareCentimeters(10_000);
 
 const TMODE2_DISABLED: CfgTmode2 = CfgTmode2 {
-    time_mode: TimeMode::Disabled,
+    time_mode: Coded::Known(TimeMode::Disabled),
     flags: TimeModeFlags::NONE,
     position: TimeModePosition::Ecef {
         x: Centimeters(0),
@@ -246,7 +258,7 @@ const TMODE2_DISABLED: CfgTmode2 = CfgTmode2 {
 };
 
 const TMODE2_HOLD: CfgTmode2 = CfgTmode2 {
-    time_mode: TimeMode::Fixed,
+    time_mode: Coded::Known(TimeMode::Fixed),
     position: TimeModePosition::Lla {
         latitude: LATITUDE,
         longitude: LONGITUDE,
@@ -294,7 +306,12 @@ fn each_length_is_its_frames() {
         assert_eq!(OVERHEAD + length, hex(expected).len(), "{expected}");
     }
     let polls: [(&dyn Encode, usize); 3] = [
-        (&CfgPrtPoll { port_id: 1 }, PRT_POLL_LENGTH),
+        (
+            &CfgPrtPoll {
+                port_id: Port::Uart1,
+            },
+            PRT_POLL_LENGTH,
+        ),
         (&CfgMsgPoll { message: NAV_PVT }, MSG_POLL_LENGTH),
         (
             &CfgTp5Poll {
@@ -315,7 +332,7 @@ fn the_set_up_frames_are_reproduced() {
         "CFG-PRT",
         |out| {
             CfgPrt {
-                port_id: 1,
+                port_id: UartPort::Uart1,
                 tx_ready: TxReady::NONE,
                 mode: UartMode::EIGHT_BITS
                     .union(UartMode::NO_PARITY)
@@ -413,7 +430,7 @@ fn the_set_up_frames_are_reproduced() {
         |out| {
             CfgGnss {
                 hardware_tracking_channels: 0,
-                tracking_channels: u8::MAX,
+                tracking_channels: TrackingChannels::All,
                 blocks: &blocks,
             }
             .encode(out)
@@ -468,11 +485,13 @@ fn the_set_up_frames_are_reproduced() {
                 minimum_cno: DecibelHertz(9),
                 initial_fix_3d: false,
                 ack_aiding: false,
-                week_rollover: Week(2243),
-                signal_attenuation_compensation: 0,
+                week_rollover: WeekRollover::From(RolloverWeek::new(Week(2243)).unwrap()),
+                signal_attenuation_compensation: AttenuationCompensation::Disabled,
                 use_ppp: false,
                 aop_config: AopConfig::NONE,
-                aop_orbit_maximum_error: Meters(100),
+                aop_orbit_maximum_error: OrbitErrorLimit::Limit(
+                    OrbitError::new(Meters(100)).unwrap(),
+                ),
                 use_adr: false,
             }
             .encode(out)
@@ -673,7 +692,7 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
         );
     }
     let survey = CfgTmode2 {
-        time_mode: TimeMode::SurveyIn,
+        time_mode: Coded::Known(TimeMode::SurveyIn),
         flags: TimeModeFlags::ALTITUDE_INVALID,
         position: TimeModePosition::Ecef {
             x: Centimeters(-1),
@@ -685,7 +704,7 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
         survey_in_accuracy_limit: Millimeters(3),
     };
     let unknown = CfgTmode2 {
-        time_mode: TimeMode::Other(7),
+        time_mode: Coded::Unknown(7),
         flags: TimeModeFlags(0x8000),
         ..survey
     };
@@ -697,7 +716,7 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
         );
     }
     let second = CfgTp5 {
-        time_pulse: TimePulse::Second,
+        time_pulse: Coded::Known(TimePulse::Second),
         antenna_cable_delay: Nanoseconds(-50),
         rf_group_delay: Nanoseconds(20),
         frequency_period: FrequencyPeriod::Frequency {
@@ -711,7 +730,13 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
         user_config_delay: Nanoseconds(i32::MIN),
         flags: PulseFlags::GRID_GALILEO.union(PulseFlags::SYNC_SWITCH_BACK),
     };
-    for tp5 in [TP5, second] {
+    // A `tpIdx` the document does not give (p. 272).
+    const UNLISTED_PULSE: u8 = 2;
+    let unlisted = CfgTp5 {
+        time_pulse: Coded::Unknown(UNLISTED_PULSE),
+        ..second
+    };
+    for tp5 in [TP5, second, unlisted] {
         let length = tp5.encode(&mut out).unwrap();
         assert_eq!(
             decode(CFG_TP5, &out[OVERHEAD - 2..length - 2]),
@@ -823,7 +848,11 @@ fn a_poll_is_an_empty_frame_or_one_parameter() {
     .unwrap();
     assert_eq!(out[..length], frame(CFG_TP5, &[1]));
     assert_eq!(decode(CFG_TP5, &[1]), None);
-    let length = CfgPrtPoll { port_id: 1 }.encode(&mut out).unwrap();
+    let length = CfgPrtPoll {
+        port_id: Port::Uart1,
+    }
+    .encode(&mut out)
+    .unwrap();
     assert_eq!(out[..length], frame(CFG_PRT, &[1]));
     let length = CfgMsgPoll { message: NAV_PVT }.encode(&mut out).unwrap();
     assert_eq!(out[..length], frame(CFG_MSG, &[NAV_PVT.class, NAV_PVT.id]));
@@ -876,7 +905,7 @@ fn an_encoder_needs_room_and_a_countable_number_of_blocks() {
     ];
     let gnss = CfgGnss {
         hardware_tracking_channels: 0,
-        tracking_channels: 0,
+        tracking_channels: TrackingChannels::All,
         blocks: &blocks,
     };
     let mut out = vec![0; OVERHEAD + cfg_gnss_length(blocks.len())];
@@ -896,12 +925,135 @@ fn every_configuration_section_is_the_named_ones() {
     assert_eq!(ConfigSections::ALL, ConfigSections(0x1f1f));
 }
 
+/// A decoded configuration's code is sent back as it came, one the
+/// document gives no meaning too.
 #[test]
-fn a_listed_value_comes_back_as_it_went() {
-    for value in 0..=u8::MAX {
-        assert_eq!(DynamicModel::new(value).value(), value);
-        assert_eq!(TimeMode::new(value).value(), value);
+fn a_code_as_sent_comes_back_as_it_went() {
+    for code in 0..=u8::MAX {
+        assert_eq!(Coded::<TimeMode>::new(code).code(), code);
+        assert_eq!(Coded::<TimePulse>::new(code).code(), code);
     }
-    assert_eq!(FixMode::new(3), FixMode::Auto);
-    assert_eq!(UtcStandard::new(4), UtcStandard::Other(4));
+    assert_eq!(Coded::<TimeMode>::new(3), Coded::Unknown(3));
+    assert_eq!(Coded::<TimePulse>::new(1), Coded::Known(TimePulse::Second));
+}
+
+/// `lpMode` 4, continuous as 0 is (p. 258).
+#[test]
+fn either_continuous_power_mode_is_sent() {
+    const CONTINUOUS_4: u8 = 4;
+    let mut out = [0; LONGEST];
+    let length = CfgRxm {
+        low_power_mode: LowPowerMode::Continuous4,
+    }
+    .encode(&mut out)
+    .unwrap();
+    assert_eq!(out[..length], frame(CFG_RXM, &[0, CONTINUOUS_4]));
+}
+
+/// A field of a code and a range takes neither the code nor a value
+/// out of the range as a value (pp. 208 and 222).
+#[test]
+fn a_ranged_setting_refuses_its_codes_and_beyond() {
+    assert_eq!(ChannelCount::new(0), None);
+    assert_eq!(ChannelCount::new(ChannelCount::MOST + 1), None);
+    assert_eq!(
+        ChannelCount::new(ChannelCount::MOST).map(ChannelCount::get),
+        Some(ChannelCount::MOST)
+    );
+    assert_eq!(RolloverWeek::new(Week(0)), None);
+    assert_eq!(
+        RolloverWeek::new(Week(1)).map(RolloverWeek::get),
+        Some(Week(1))
+    );
+    let below = DecibelHertz(ExpectedCno::LEAST.0 - 1);
+    let above = DecibelHertz(ExpectedCno::MOST.0 + 1);
+    assert_eq!(ExpectedCno::new(below), None);
+    assert_eq!(ExpectedCno::new(above), None);
+    for signal in [ExpectedCno::LEAST, ExpectedCno::MOST] {
+        assert_eq!(ExpectedCno::new(signal).map(ExpectedCno::get), Some(signal));
+    }
+    let below = Meters(OrbitError::LEAST.0 - 1);
+    let above = Meters(OrbitError::MOST.0 + 1);
+    assert_eq!(OrbitError::new(below), None);
+    assert_eq!(OrbitError::new(above), None);
+    for error in [OrbitError::LEAST, OrbitError::MOST] {
+        assert_eq!(OrbitError::new(error).map(OrbitError::get), Some(error));
+    }
+}
+
+/// Each code of `numTrkChUse`, `wknRollover`, `sigAttenCompMode` and
+/// `aopOrbMaxErr` is sent as the document gives it (pp. 208 and 222).
+#[test]
+fn a_ranged_setting_sends_its_codes() {
+    // `numTrkChUse`, `wknRollover`, `sigAttenCompMode` and
+    // `aopOrbMaxErr`'s offsets in their payloads, and their codes.
+    const TRACKING_CHANNELS: usize = 2;
+    const WEEK_ROLLOVER: usize = 18;
+    const ATTENUATION: usize = 20;
+    const ORBIT_ERROR: usize = 30;
+    const ALL_CHANNELS: u8 = 0xff;
+    const AUTOMATIC: u8 = 255;
+    let payload = |message: &dyn Encode| {
+        let mut out = [0; LONGEST];
+        let length = message.encode(&mut out).unwrap();
+        out[OVERHEAD - 2..length - 2].to_vec()
+    };
+    let channels = |tracking_channels| CfgGnss {
+        hardware_tracking_channels: 0,
+        tracking_channels,
+        blocks: &[],
+    };
+    assert_eq!(
+        payload(&channels(TrackingChannels::All))[TRACKING_CHANNELS],
+        ALL_CHANNELS
+    );
+    let most = TrackingChannels::Count(ChannelCount::new(ChannelCount::MOST).unwrap());
+    assert_eq!(
+        payload(&channels(most))[TRACKING_CHANNELS],
+        ChannelCount::MOST
+    );
+    let defaults = CfgNavx5 {
+        mask1: Navx5Mask1::NONE,
+        mask2: Navx5Mask2::NONE,
+        minimum_satellites: 0,
+        maximum_satellites: 0,
+        minimum_cno: DecibelHertz(0),
+        initial_fix_3d: false,
+        ack_aiding: false,
+        week_rollover: WeekRollover::FirmwareDefault,
+        signal_attenuation_compensation: AttenuationCompensation::Disabled,
+        use_ppp: false,
+        aop_config: AopConfig::NONE,
+        aop_orbit_maximum_error: OrbitErrorLimit::FirmwareDefault,
+        use_adr: false,
+    };
+    // Every byte after `version`, a `U2`, is 0.
+    assert!(
+        payload(&defaults)[size_of::<u16>()..]
+            .iter()
+            .all(|&byte| byte == 0)
+    );
+    let automatic = CfgNavx5 {
+        signal_attenuation_compensation: AttenuationCompensation::Automatic,
+        ..defaults
+    };
+    assert_eq!(payload(&automatic)[ATTENUATION], AUTOMATIC);
+    let expected = CfgNavx5 {
+        week_rollover: WeekRollover::From(RolloverWeek::new(Week(u16::MAX)).unwrap()),
+        signal_attenuation_compensation: AttenuationCompensation::Expected(
+            ExpectedCno::new(ExpectedCno::MOST).unwrap(),
+        ),
+        aop_orbit_maximum_error: OrbitErrorLimit::Limit(OrbitError::new(OrbitError::MOST).unwrap()),
+        ..defaults
+    };
+    let sent = payload(&expected);
+    assert_eq!(
+        sent[WEEK_ROLLOVER..WEEK_ROLLOVER + 2],
+        u16::MAX.to_le_bytes()
+    );
+    assert_eq!(sent[ATTENUATION], ExpectedCno::MOST.0);
+    assert_eq!(
+        sent[ORBIT_ERROR..ORBIT_ERROR + 2],
+        OrbitError::MOST.0.to_le_bytes()
+    );
 }

@@ -70,10 +70,13 @@
 //! returns its length, with no allocation; each module gives its
 //! payloads' lengths, to size a buffer.  It writes the values it holds: which
 //! to send, and any state carried from one message to the next, is
-//! the caller's.  A field of a list of values is an enum that keeps a
-//! value the document does not give; a bit field is its bits, with its
-//! named bits and field values as constants, so a reserved bit a
-//! caller sets is sent too.  [`poll`](frame::poll) asks for a message,
+//! the caller's.  A field of a list of values is an enum of those
+//! values alone, and one of a code and a range an enum of the code and
+//! a type that holds only the range; of a configuration also decoded,
+//! it is a [`Coded`](gps_types::codec::Coded), whose code the document
+//! does not give is sent back as it came.  A bit field is its bits,
+//! with its named bits and field values as constants, so a reserved bit
+//! a caller sets is sent too.  [`poll`](frame::poll) asks for a message,
 //! and [`message_id`](frame::message_id) reads back which message a
 //! frame is, to match the receiver's `UBX-ACK-ACK` or `UBX-ACK-NAK` to
 //! it.  The answers to the polls of `CFG-TMODE2` and `CFG-TP5` are

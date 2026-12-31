@@ -166,17 +166,17 @@ deframer's buffer, and not decoded.
 | `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192; TIM 2.20 3.10.1, p. 62; not in TIM 2.25 | **no** |
 | `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195; TIM 2.25 3.10.1, pp. 60-61 | **no** |
 | `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25 | **no** |
-| `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System` | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
+| `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System`; `numTrkChUse` all or a count | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
 | `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216; TIM 2.25 3.10.2, pp. 61-62 | **no** |
-| `CFG-NAV5` | Navigation engine settings | encode | - | 32.10.19, pp. 216-219; TIM 2.20 3.10.10, pp. 71-73; not in TIM 2.25 | **no** |
-| `CFG-NAVX5` | Navigation engine expert settings, version 2 | encode | - | 32.10.20.2, pp. 221-223; TIM 2.20 3.10.11, pp. 73-74; not in TIM 2.25 | **no** |
-| `CFG-PRT` | Port configuration, for a UART | encode (poll, set) | - | 32.10.25, pp. 243-246; TIM 2.25 3.10.4, pp. 63-65 | **no** |
-| `CFG-RATE` | Navigation and measurement rates | encode | - | 32.10.27, pp. 254-255; TIM 2.20 3.10.16, pp. 83-84; not in TIM 2.25 | **no** |
-| `CFG-RXM` | Receiver manager power mode | encode | - | 32.10.30.2, p. 258; in neither TIM 2.25 nor TIM 2.20 | **no** |
-| `CFG-TMODE2` | Time mode settings; the position ECEF or latitude, longitude and altitude, as `lla` gives | encode | decode | 32.10.36, pp. 266-267; TIM 2.20 3.10.20, pp. 87-88; not in TIM 2.25 | **no** |
-| `CFG-TP5` | Time pulse parameters, version 1; periods or frequencies, lengths or duty cycles, as `isFreq` and `isLength` give | encode (poll, set) | decode | 32.10.38, pp. 270-274; TIM 2.20 3.10.21, pp. 88-89, no poll; not in TIM 2.25 | **no** |
-| `CFG-VALGET` | Configuration items, read (F9) | encode (poll) | decode | TIM 2.25 3.10.7, pp. 72-73 | ZED-F9T-20B: its answer before its ACK |
-| `CFG-VALSET` | Configuration items, set (F9), both versions; keys of signals, message rates, rates, outputs, time mode and time pulse named | encode | - | TIM 2.25 3.10.8, pp. 73-75 | ZED-F9T-20B: acknowledged, RAM layer, no transaction |
+| `CFG-NAV5` | Navigation engine settings; `dynModel`, `fixMode` and `utcStandard` of the manual's values | encode | - | 32.10.19, pp. 216-219; TIM 2.20 3.10.10, pp. 71-73; not in TIM 2.25 | **no** |
+| `CFG-NAVX5` | Navigation engine expert settings, version 2; `wknRollover`, `sigAttenCompMode` and `aopOrbMaxErr` a code or a value in range | encode | - | 32.10.20.2, pp. 221-223; TIM 2.20 3.10.11, pp. 73-74; not in TIM 2.25 | **no** |
+| `CFG-PRT` | Port configuration, for a UART; the port of the manual's numbers | encode (poll, set) | - | 32.10.25, pp. 243-246; TIM 2.25 3.10.4, pp. 63-65 | **no** |
+| `CFG-RATE` | Navigation and measurement rates; `timeRef` of the manual's values | encode | - | 32.10.27, pp. 254-255; TIM 2.20 3.10.16, pp. 83-84; not in TIM 2.25 | **no** |
+| `CFG-RXM` | Receiver manager power mode, of the manual's values | encode | - | 32.10.30.2, p. 258; in neither TIM 2.25 nor TIM 2.20 | **no** |
+| `CFG-TMODE2` | Time mode settings; `timeMode` as `Coded`; the position ECEF or latitude, longitude and altitude, as `lla` gives | encode | decode | 32.10.36, pp. 266-267; TIM 2.20 3.10.20, pp. 87-88; not in TIM 2.25 | **no** |
+| `CFG-TP5` | Time pulse parameters, version 1; `tpIdx` as `Coded`, of the poll the manual's values; periods or frequencies, lengths or duty cycles, as `isFreq` and `isLength` give | encode (poll, set) | decode | 32.10.38, pp. 270-274; TIM 2.20 3.10.21, pp. 88-89, no poll; not in TIM 2.25 | **no** |
+| `CFG-VALGET` | Configuration items, read (F9); the answer's `layer` as `Coded`, the poll's of the manual's values | encode (poll) | decode | TIM 2.25 3.10.7, pp. 72-73 | ZED-F9T-20B: its answer before its ACK |
+| `CFG-VALSET` | Configuration items, set (F9), both versions; `action` of the manual's values; keys of signals, message rates, rates, outputs, time mode and time pulse named | encode | - | TIM 2.25 3.10.8, pp. 73-75 | ZED-F9T-20B: acknowledged, RAM layer, no transaction |
 | `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329; TIM 2.25 3.12.6.2, pp. 90-91 | **no** |
 | `MON-HW` | Hardware status; antenna status and power as `Coded`, jamming state as sent | - | decode | 32.16.4, pp. 342-343; TIM 2.25 3.13.3, pp. 98-99 | **no** |
 | `MON-RF` | RF information, each band's block (F9); antenna status and power as `Coded`, jamming state as sent | - | decode | TIM 2.25 3.13.9, pp. 103-104 | **no** |

@@ -1,6 +1,5 @@
 //! The shapes a field takes beside a number: an input message's bit
-//! field and value of a list the document gives, and an output
-//! message's code.
+//! field and value of a list the document gives, and a code as sent.
 
 /// A bit field (`X1`, `X2`, `X4`) as its bits, so that whatever a
 /// caller sets is what is sent, a reserved bit too.  Its named bits
@@ -31,10 +30,9 @@ macro_rules! bit_field_type {
     };
 }
 
-/// A field whose values the document lists: a variant for each, and
-/// [`Other`](Self::Other) for one it does not give, so a value read is
-/// written back unchanged.
-macro_rules! value_type {
+/// A setting's field whose values the document lists, of a message only
+/// sent: a variant for each, and no other value.
+macro_rules! setting_type {
     (
         $(#[$meta:meta])* $name:ident($repr:ty) {
             $($(#[$variant_meta:meta])* $variant:ident = $value:literal,)*
@@ -44,35 +42,24 @@ macro_rules! value_type {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum $name {
             $($(#[$variant_meta])* $variant,)*
-            /// A value the document does not give.
-            Other($repr),
         }
 
         impl $name {
-            /// The variant of a field's value.
+            /// Its code.
             #[must_use]
-            pub const fn new(value: $repr) -> Self {
-                match value {
-                    $($value => Self::$variant,)*
-                    other => Self::Other(other),
-                }
-            }
-
-            /// The field's value.
-            #[must_use]
-            pub const fn value(self) -> $repr {
+            pub const fn code(self) -> $repr {
                 match self {
                     $(Self::$variant => $value,)*
-                    Self::Other(other) => other,
                 }
             }
         }
     };
 }
 
-/// An output message's field whose codes the document lists: a variant
-/// for each, given in a [`Coded`](gps_types::codec::Coded) so that a
-/// code it does not list is given as sent.
+/// A field whose codes the document lists, of an output message or a
+/// setting decoded from the answer to its poll: a variant for each,
+/// given in a [`Coded`](gps_types::codec::Coded) so that a code it does
+/// not list is given as sent, and sent back as it came.
 macro_rules! coded_type {
     (
         $(#[$meta:meta])* $name:ident {
