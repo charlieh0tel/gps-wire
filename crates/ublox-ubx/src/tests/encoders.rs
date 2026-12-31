@@ -82,6 +82,7 @@ use crate::frame::Deframer;
 use crate::frame::Encode;
 use crate::frame::EncodeError;
 use crate::frame::OVERHEAD;
+use crate::frame::SYNC;
 use crate::frame::message_id;
 use crate::frame::poll;
 use crate::gnss::System;
@@ -267,6 +268,9 @@ const TMODE2_DISABLED: CfgTmode2 = CfgTmode2 {
     survey_in_accuracy_limit: Millimeters(0),
 };
 
+/// `TMODE2_HOLD`'s position accuracy, 10 cm.
+const HOLD_ACCURACY: Millimeters<u32> = Millimeters(100);
+
 const TMODE2_HOLD: CfgTmode2 = CfgTmode2 {
     time_mode: Coded::Known(TimeMode::Fixed),
     position: TimeModePosition::Lla {
@@ -274,22 +278,29 @@ const TMODE2_HOLD: CfgTmode2 = CfgTmode2 {
         longitude: LONGITUDE,
         altitude: BELOW,
     },
-    fixed_position_accuracy: Millimeters(100),
+    fixed_position_accuracy: HOLD_ACCURACY,
     ..TMODE2_DISABLED
 };
 
+/// The systems in `GNSS`.
+const SYSTEMS: usize = 7;
 /// The longest frame here: `CFG-GNSS` of seven systems.
-const LONGEST: usize = OVERHEAD + cfg_gnss_length(7);
+const LONGEST: usize = OVERHEAD + cfg_gnss_length(SYSTEMS);
+/// What `check`'s buffer holds before an encoder writes it.
+const FILL: u8 = 0xaa;
+
+/// The frames' radix.
+const HEX: u32 = 16;
 
 fn hex(text: &str) -> Vec<u8> {
     text.split_whitespace()
-        .map(|byte| u8::from_str_radix(byte, 16).unwrap())
+        .map(|byte| u8::from_str_radix(byte, HEX).unwrap())
         .collect()
 }
 
 /// What an encoder wrote, checked against `expected` byte for byte.
 fn check(name: &str, encode: impl FnOnce(&mut [u8]) -> Result<usize, EncodeError>, expected: &str) {
-    let mut out = [0xaa; LONGEST];
+    let mut out = [FILL; LONGEST];
     let length = encode(&mut out).unwrap();
     assert_eq!(out[..length], hex(expected), "{name}");
 }
@@ -315,7 +326,7 @@ fn each_length_is_its_frames() {
     ] {
         assert_eq!(OVERHEAD + length, hex(expected).len(), "{expected}");
     }
-    let polls: [(&dyn Encode, usize); 3] = [
+    let polls: &[(&dyn Encode, usize)] = &[
         (
             &CfgPrtPoll {
                 port_id: Port::Uart1,
@@ -331,7 +342,7 @@ fn each_length_is_its_frames() {
         ),
     ];
     let mut out = [0; LONGEST];
-    for (poll, length) in polls {
+    for &(poll, length) in polls {
         assert_eq!(poll.encode(&mut out), Ok(OVERHEAD + length));
     }
 }
@@ -393,11 +404,13 @@ fn the_set_up_frames_are_reproduced() {
         },
         ANT,
     );
+    /// `RATE`'s measurement rate.
+    const MEASUREMENT_RATE: Milliseconds<u16> = Milliseconds(1000);
     check(
         "CFG-RATE",
         |out| {
             CfgRate {
-                measurement_rate: MeasurementRate::new(Milliseconds(1000)).unwrap(),
+                measurement_rate: MeasurementRate::new(MEASUREMENT_RATE).unwrap(),
                 navigation_rate: NavigationRate::new(1).unwrap(),
                 time_reference: TimeReference::Gps,
             }
@@ -421,21 +434,30 @@ fn the_set_up_frames_are_reproduced() {
         maximum_tracking_channels: SystemChannels::new(maximum_tracking_channels).unwrap(),
         flags,
     };
-    let blocks = [
+    // `GNSS`'s `resTrkCh` for GPS, and each system's `maxTrkCh`.
+    const GPS_RESERVED: u8 = 8;
+    const GPS_MAXIMUM: u8 = 16;
+    const SBAS_MAXIMUM: u8 = 3;
+    const GALILEO_MAXIMUM: u8 = 8;
+    const BEIDOU_MAXIMUM: u8 = 16;
+    const IMES_MAXIMUM: u8 = 8;
+    const QZSS_MAXIMUM: u8 = 3;
+    const GLONASS_MAXIMUM: u8 = 14;
+    let blocks: [GnssBlock; SYSTEMS] = [
         GnssBlock {
-            reserved_tracking_channels: 8,
+            reserved_tracking_channels: GPS_RESERVED,
             ..block(
                 System::Gps,
-                16,
+                GPS_MAXIMUM,
                 GnssFlags::ENABLE.union(GnssFlags::GPS_L1CA),
             )
         },
-        block(System::Sbas, 3, GnssFlags::SBAS_L1CA),
-        block(System::Galileo, 8, GnssFlags::GALILEO_E1),
-        block(System::BeiDou, 16, GnssFlags::BEIDOU_B1I),
-        block(System::Imes, 8, GnssFlags::IMES_L1),
-        block(System::Qzss, 3, GnssFlags::QZSS_L1CA),
-        block(System::Glonass, 14, GnssFlags::GLONASS_L1),
+        block(System::Sbas, SBAS_MAXIMUM, GnssFlags::SBAS_L1CA),
+        block(System::Galileo, GALILEO_MAXIMUM, GnssFlags::GALILEO_E1),
+        block(System::BeiDou, BEIDOU_MAXIMUM, GnssFlags::BEIDOU_B1I),
+        block(System::Imes, IMES_MAXIMUM, GnssFlags::IMES_L1),
+        block(System::Qzss, QZSS_MAXIMUM, GnssFlags::QZSS_L1CA),
+        block(System::Glonass, GLONASS_MAXIMUM, GnssFlags::GLONASS_L1),
     ];
     check(
         "CFG-GNSS",
@@ -450,6 +472,13 @@ fn the_set_up_frames_are_reproduced() {
         GNSS,
     );
     assert_eq!(hex(GNSS).len(), LONGEST);
+    // `NAV5_ALL`'s `minElev`, `pDop`, `tDop`, `pAcc`, `tAcc` and
+    // `dgnssTimeout`.
+    const MINIMUM_ELEVATION: Degrees<i8> = Degrees(10);
+    const MOST_DOP: Tenths = Tenths(250);
+    const POSITION_ACCURACY: Meters<u16> = Meters(100);
+    const TIME_ACCURACY: Meters<u16> = Meters(350);
+    const DGNSS_TIMEOUT: Seconds<u8> = Seconds(60);
     check(
         "CFG-NAV5",
         |out| {
@@ -467,12 +496,12 @@ fn the_set_up_frames_are_reproduced() {
                 dynamic_model: DynamicModel::Automotive,
                 fix_mode: FixMode::Auto,
                 fixed_altitude_variance: ALTITUDE_VARIANCE,
-                minimum_elevation: Degrees(10),
-                position_dop: Tenths(250),
-                time_dop: Tenths(250),
-                position_accuracy: Meters(100),
-                time_accuracy: Meters(350),
-                dgnss_timeout: Seconds(60),
+                minimum_elevation: MINIMUM_ELEVATION,
+                position_dop: MOST_DOP,
+                time_dop: MOST_DOP,
+                position_accuracy: POSITION_ACCURACY,
+                time_accuracy: TIME_ACCURACY,
+                dgnss_timeout: DGNSS_TIMEOUT,
                 utc_standard: UtcStandard::Usno,
                 ..NAV5_NONE
             }
@@ -480,6 +509,11 @@ fn the_set_up_frames_are_reproduced() {
         },
         NAV5_ALL,
     );
+    // `NAVX5`'s `maxSVs`, `minCNO`, `wknRollover` and `aopOrbMaxErr`.
+    const MAXIMUM_SATELLITES: u8 = 32;
+    const MINIMUM_CNO: DecibelHertz = DecibelHertz(9);
+    const ROLLOVER_WEEK: Week<u16> = Week(2243);
+    const ORBIT_ERROR_LIMIT: Meters<u16> = Meters(100);
     check(
         "CFG-NAVX5",
         |out| {
@@ -493,16 +527,16 @@ fn the_set_up_frames_are_reproduced() {
                     .union(Navx5Mask1::AOP),
                 mask2: Navx5Mask2::NONE,
                 minimum_satellites: 1,
-                maximum_satellites: 32,
-                minimum_cno: DecibelHertz(9),
+                maximum_satellites: MAXIMUM_SATELLITES,
+                minimum_cno: MINIMUM_CNO,
                 initial_fix_3d: false,
                 ack_aiding: false,
-                week_rollover: WeekRollover::From(RolloverWeek::new(Week(2243)).unwrap()),
+                week_rollover: WeekRollover::From(RolloverWeek::new(ROLLOVER_WEEK).unwrap()),
                 signal_attenuation_compensation: AttenuationCompensation::Disabled,
                 use_ppp: false,
                 aop_config: AopConfig::NONE,
                 aop_orbit_maximum_error: OrbitErrorLimit::Limit(
-                    OrbitError::new(Meters(100)).unwrap(),
+                    OrbitError::new(ORBIT_ERROR_LIMIT).unwrap(),
                 ),
                 use_adr: false,
             }
@@ -534,14 +568,15 @@ fn the_set_up_frames_are_reproduced() {
         },
         DAT,
     );
-    // The caller's save mask sets the reserved bits too; it is sent as
-    // given.
+    // The caller's save mask sets the reserved bits too, bits 0 to 15;
+    // it is sent as given.
+    const SAVE_MASK: ConfigSections = ConfigSections(0xffff);
     check(
         "CFG-CFG",
         |out| {
             CfgCfg {
                 clear_mask: ConfigSections::NONE,
-                save_mask: ConfigSections(0xffff),
+                save_mask: SAVE_MASK,
                 load_mask: ConfigSections::NONE,
                 device_mask: DeviceMask::BBR.union(DeviceMask::FLASH),
             }
@@ -586,11 +621,13 @@ fn antenna_pins_are_five_bits_each_or_none() {
 
 #[test]
 fn the_navigation_settings_are_reproduced() {
+    /// `NAV5_ELEVATION`'s `minElev`.
+    const MINIMUM_ELEVATION: Degrees<i8> = Degrees(5);
     for (nav5, expected) in [
         (
             CfgNav5 {
                 mask: Nav5Mask::MINIMUM_ELEVATION,
-                minimum_elevation: Degrees(5),
+                minimum_elevation: MINIMUM_ELEVATION,
                 ..NAV5_NONE
             },
             NAV5_ELEVATION,
@@ -646,6 +683,8 @@ fn the_navigation_settings_are_reproduced() {
 
 #[test]
 fn the_position_frames_are_reproduced() {
+    /// `MGA_POSITION`'s `posAcc`, 100 km.
+    const POSITION_ACCURACY: Centimeters<u32> = Centimeters(10_000_000);
     check(
         "MGA-INI-POS_LLH",
         |out| {
@@ -653,7 +692,7 @@ fn the_position_frames_are_reproduced() {
                 latitude: LATITUDE,
                 longitude: LONGITUDE,
                 altitude: BELOW,
-                position_accuracy: Centimeters(10_000_000),
+                position_accuracy: POSITION_ACCURACY,
             }
             .encode(out)
         },
@@ -674,16 +713,19 @@ fn the_position_frames_are_reproduced() {
 
 #[test]
 fn the_time_pulse_frames_are_reproduced() {
+    /// `TP5_DELAY_500`'s and `TP5_DELAY_MINUS_300`'s `userConfigDelay`.
+    const LATE: Nanoseconds<i32> = Nanoseconds(500);
+    const EARLY: Nanoseconds<i32> = Nanoseconds(-300);
     let gps = CfgTp5 {
         flags: PULSE_FLAGS.union(PulseFlags::GRID_GPS),
         ..TP5
     };
     let late = CfgTp5 {
-        user_config_delay: Nanoseconds(500),
+        user_config_delay: LATE,
         ..gps
     };
     let early = CfgTp5 {
-        user_config_delay: Nanoseconds(-300),
+        user_config_delay: EARLY,
         ..gps
     };
     let locked_only = CfgTp5 {
@@ -724,6 +766,10 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
             Some(Message::CfgTmode2(tmode2))
         );
     }
+    // Made-up survey-in values.
+    const FIXED_ACCURACY: Millimeters<u32> = Millimeters(1);
+    const SURVEY_DURATION: Seconds<u32> = Seconds(2);
+    const SURVEY_ACCURACY: Millimeters<u32> = Millimeters(3);
     let survey = CfgTmode2 {
         time_mode: Coded::Known(TimeMode::SurveyIn),
         flags: TimeModeFlags::ALTITUDE_INVALID,
@@ -732,9 +778,9 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
             y: Centimeters(i32::MAX),
             z: Centimeters(i32::MIN),
         },
-        fixed_position_accuracy: Millimeters(1),
-        survey_in_minimum_duration: Seconds(2),
-        survey_in_accuracy_limit: Millimeters(3),
+        fixed_position_accuracy: FIXED_ACCURACY,
+        survey_in_minimum_duration: SURVEY_DURATION,
+        survey_in_accuracy_limit: SURVEY_ACCURACY,
     };
     // A `timeMode` the document reserves, 3 to 255, and a `flags` bit
     // it does not give, past 0 and 1 (p. 267).
@@ -752,17 +798,24 @@ fn a_polled_configuration_decodes_to_what_was_encoded() {
             Some(Message::CfgTmode2(tmode2))
         );
     }
+    // Made-up second-pulse values; the duty cycle about half.
+    const CABLE_DELAY: Nanoseconds<i16> = Nanoseconds(-50);
+    const GROUP_DELAY: Nanoseconds<i16> = Nanoseconds(20);
+    const FREQUENCY: Hertz<u32> = Hertz(10_000_000);
+    const LOCKED_FREQUENCY: Hertz<u32> = Hertz(10);
+    const HALF: BinaryFraction = BinaryFraction(u32::MAX >> 1);
+    const LOCKED_RATIO: BinaryFraction = BinaryFraction(7);
     let second = CfgTp5 {
         time_pulse: Coded::Known(TimePulse::Second),
-        antenna_cable_delay: Nanoseconds(-50),
-        rf_group_delay: Nanoseconds(20),
+        antenna_cable_delay: CABLE_DELAY,
+        rf_group_delay: GROUP_DELAY,
         frequency_period: FrequencyPeriod::Frequency {
-            frequency: Hertz(10_000_000),
-            locked: Hertz(10),
+            frequency: FREQUENCY,
+            locked: LOCKED_FREQUENCY,
         },
         pulse_length_ratio: PulseLengthRatio::DutyCycle {
-            ratio: BinaryFraction(u32::MAX / 2),
-            locked: BinaryFraction(7),
+            ratio: HALF,
+            locked: LOCKED_RATIO,
         },
         user_config_delay: Nanoseconds(i32::MIN),
         flags: PulseFlags::GRID_GALILEO.union(PulseFlags::SYNC_SWITCH_BACK),
@@ -908,9 +961,13 @@ fn a_poll_is_an_empty_frame_or_one_parameter() {
 /// a length error.
 #[test]
 fn a_configuration_off_its_length_is_refused() {
-    for (id, length) in [(CFG_TMODE2, 1), (CFG_TP5, 2), (CFG_TP5, 31)] {
+    for (id, length) in [
+        (CFG_TMODE2, 1),
+        (CFG_TP5, TP5_POLL_LENGTH + 1),
+        (CFG_TP5, TP5_LENGTH - 1),
+    ] {
         let bytes = frame(id, &vec![0; length]);
-        let mut deframer = Deframer::<64>::new();
+        let mut deframer = Deframer::<LONGEST>::new();
         let (_, event) = deframer.feed(&bytes);
         assert!(event.unwrap().is_err(), "{id} of {length}");
     }
@@ -922,8 +979,12 @@ fn a_frame_names_its_message() {
     let length = TP5.encode(&mut out).unwrap();
     assert_eq!(message_id(&out[..length]), Some(CFG_TP5));
     assert_eq!(message_id(&hex(MGA_POSITION)), Some(MGA_INI));
-    assert_eq!(message_id(&out[..3]), None);
-    assert_eq!(message_id(&[0xb5, 0x63, 0x06, 0x31]), None);
+    // The sync characters and class, without the id.
+    assert_eq!(message_id(&out[..SYNC.len() + 1]), None);
+    assert_eq!(
+        message_id(&[SYNC[0], SYNC[1] + 1, CFG_TP5.class, CFG_TP5.id]),
+        None
+    );
     match decode(ACK_ACK, &[CFG_TP5.class, CFG_TP5.id]) {
         Some(Message::AckAck(ack)) => assert_eq!(Some(ack.message), message_id(&out)),
         other => panic!("{other:?}"),
@@ -932,12 +993,12 @@ fn a_frame_names_its_message() {
 
 #[test]
 fn an_encoder_needs_room_and_a_countable_number_of_blocks() {
-    let mut out = [0; OVERHEAD + 31];
+    let mut out = [0; OVERHEAD + TP5_LENGTH - 1];
     assert_eq!(
         TP5.encode(&mut out),
         Err(EncodeError::NoRoom(NoRoom {
-            needed: OVERHEAD + 32,
-            room: OVERHEAD + 31,
+            needed: OVERHEAD + TP5_LENGTH,
+            room: OVERHEAD + TP5_LENGTH - 1,
         }))
     );
     let blocks = vec![
@@ -955,7 +1016,10 @@ fn an_encoder_needs_room_and_a_countable_number_of_blocks() {
         blocks: &blocks,
     };
     let mut out = vec![0; OVERHEAD + cfg_gnss_length(blocks.len())];
-    assert_eq!(gnss.encode(&mut out), Err(EncodeError::TooManyBlocks(256)));
+    assert_eq!(
+        gnss.encode(&mut out),
+        Err(EncodeError::TooManyBlocks(blocks.len()))
+    );
     let gnss = CfgGnss {
         blocks: &blocks[1..],
         ..gnss
@@ -973,7 +1037,8 @@ fn an_encoder_needs_room_and_a_countable_number_of_blocks() {
 /// 12.
 #[test]
 fn every_configuration_section_is_the_named_ones() {
-    assert_eq!(ConfigSections::ALL, ConfigSections(0x1f1f));
+    const NAMED_SECTIONS: u32 = 0x1f1f;
+    assert_eq!(ConfigSections::ALL, ConfigSections(NAMED_SECTIONS));
 }
 
 /// A decoded configuration's code is sent back as it came, one the
@@ -984,7 +1049,12 @@ fn a_code_as_sent_comes_back_as_it_went() {
         assert_eq!(Coded::<TimeMode>::new(code).code(), code);
         assert_eq!(Coded::<TimePulse>::new(code).code(), code);
     }
-    assert_eq!(Coded::<TimeMode>::new(3), Coded::Unknown(3));
+    /// The first `timeMode` the document reserves (p. 267).
+    const FIRST_RESERVED_MODE: u8 = 3;
+    assert_eq!(
+        Coded::<TimeMode>::new(FIRST_RESERVED_MODE),
+        Coded::Unknown(FIRST_RESERVED_MODE)
+    );
     assert_eq!(Coded::<TimePulse>::new(1), Coded::Known(TimePulse::Second));
 }
 
@@ -1129,12 +1199,12 @@ fn a_ranged_setting_sends_its_codes() {
     };
     let sent = payload(&expected);
     assert_eq!(
-        sent[WEEK_ROLLOVER..WEEK_ROLLOVER + 2],
+        sent[WEEK_ROLLOVER..WEEK_ROLLOVER + size_of::<u16>()],
         RolloverWeek::MOST.0.to_le_bytes()
     );
     assert_eq!(sent[ATTENUATION], ExpectedCno::MOST.0);
     assert_eq!(
-        sent[ORBIT_ERROR..ORBIT_ERROR + 2],
+        sent[ORBIT_ERROR..ORBIT_ERROR + size_of::<u16>()],
         OrbitError::MOST.0.to_le_bytes()
     );
 }
