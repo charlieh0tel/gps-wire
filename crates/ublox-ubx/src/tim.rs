@@ -12,21 +12,32 @@ use gps_types::units::Milliseconds;
 use gps_types::units::Seconds;
 use gps_types::units::Week;
 
-/// `TIM-TP`'s `flags` bits (p. 433), and the values of its `raim`,
-/// in bits 2 and 3: 0 is no information.
-const TP_UTC_BASE: u8 = 1 << 0;
-const TP_UTC_AVAILABLE: u8 = 1 << 1;
-const TP_RAIM_SHIFT: u8 = 2;
-const TP_RAIM: u8 = 0b11;
-const TP_RAIM_NOT_ACTIVE: u8 = 1;
-const TP_RAIM_ACTIVE: u8 = 2;
-const TP_ERROR_INVALID: u8 = 1 << 4;
-const TP_NOT_LOCKED: u8 = 1 << 5;
-/// `TIM-TP`'s `refInfo` (p. 433): `timeRefGnss` in bits 0 to 3,
+/// `TIM-TP`'s `flags` bits (p. 433): each bit's place, and `raim`'s
+/// shift and width, bits 2 and 3.
+const TP_UTC_BASE: u32 = 0;
+const TP_UTC_AVAILABLE: u32 = 1;
+const TP_RAIM_SHIFT: u32 = 2;
+const TP_RAIM_WIDTH: u32 = 2;
+const TP_ERROR_INVALID: u32 = 4;
+const TP_NOT_LOCKED: u32 = 5;
+/// `TIM-TP`'s `refInfo` (pp. 433-434): `timeRefGnss` in bits 0 to 3,
 /// `utcStandard` in bits 4 to 7.
 const TP_REFERENCE_SHIFT: u32 = 0;
 const TP_STANDARD_SHIFT: u32 = 4;
 const TP_REFERENCE_WIDTH: u32 = 4;
+
+coded_type! {
+    /// `TIM-TP`'s `raim`: the receiver's (T)RAIM (p. 433; TIM 2.25
+    /// p. 168).  Neither gives 3.
+    Raim {
+        /// 0: information not available.
+        NotAvailable = 0,
+        /// 1: not active.
+        NotActive = 1,
+        /// 2: active.
+        Active = 2,
+    }
+}
 
 coded_type! {
     /// `TIM-TP`'s `timeRefGnss`: the system whose time the pulse is
@@ -49,7 +60,7 @@ coded_type! {
 
 coded_type! {
     /// `TIM-TP`'s `utcStandard`: the UTC standard, when the time base
-    /// is UTC (p. 434; TIM 2.25 p. 168).  Not `CFG-NAV5`'s
+    /// is UTC (p. 434; TIM 2.25 pp. 168-169).  Not `CFG-NAV5`'s
     /// [`UtcStandard`](crate::cfg::UtcStandard), whose codes differ.
     UtcStandardId {
         /// 0: information not available.
@@ -75,7 +86,7 @@ coded_type! {
     }
 }
 
-/// `UBX-TIM-TP` (section 32.20.8, pp. 432-433; TIM 2.25 section 3.18.3,
+/// `UBX-TIM-TP` (section 32.20.8, pp. 432-434; TIM 2.25 section 3.18.3,
 /// pp. 167-169), every field: the next time pulse.  The receiver sends
 /// it with the epoch before that pulse (section 19.2, pp. 72-73).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,9 +97,11 @@ pub struct TimTp {
     pub sub_millisecond: SubMilliseconds,
     /// `week`: its week, in that time base.
     pub week: Week<u16>,
-    /// `qErr`, the pulse's quantization error; `None` with
-    /// `qErrInvalid` set.  The document does not give its sign.
-    pub quantization_error: Option<Picoseconds>,
+    /// `qErr`, the pulse's quantization error, as sent, valid or not.
+    /// The document does not give its sign.
+    pub quantization_error: Picoseconds,
+    /// Whether `qErr` is valid: `qErrInvalid` clear.
+    pub quantization_error_valid: bool,
     /// `timeBase`: whether the time base is UTC, not a satellite
     /// system's time.
     pub utc_base: bool,
@@ -99,9 +112,8 @@ pub struct TimTp {
     /// 184-185) does not give the bit: from the firmware it describes,
     /// `true` says nothing.
     pub locked: bool,
-    /// `raim`: whether the receiver's (T)RAIM is active; `None` when
-    /// it has no information.
-    pub raim: Option<bool>,
+    /// `raim`.
+    pub raim: Coded<Raim>,
     /// `timeRefGnss`.
     pub time_reference: Coded<TimeReferenceSystem>,
     /// `utcStandard`.
@@ -110,27 +122,34 @@ pub struct TimTp {
 
 impl TimTp {
     pub(crate) fn parse(fields: Fields<'_>) -> Self {
-        let flags = fields.u8(14);
+        let flags = u32::from(fields.u8(14));
         let reference = u32::from(fields.u8(15));
         Self {
             time_of_week: Milliseconds(fields.u32(0)),
             sub_millisecond: SubMilliseconds(fields.u32(4)),
             week: Week(fields.u16(12)),
-            quantization_error: (flags & TP_ERROR_INVALID == 0).then(|| Picoseconds(fields.i32(8))),
-            utc_base: flags & TP_UTC_BASE != 0,
-            utc_available: flags & TP_UTC_AVAILABLE != 0,
-            locked: flags & TP_NOT_LOCKED == 0,
-            raim: match (flags >> TP_RAIM_SHIFT) & TP_RAIM {
-                TP_RAIM_NOT_ACTIVE => Some(false),
-                TP_RAIM_ACTIVE => Some(true),
-                _ => None,
-            },
+            quantization_error: Picoseconds(fields.i32(8)),
+            quantization_error_valid: !fields.bit(14, TP_ERROR_INVALID),
+            utc_base: fields.bit(14, TP_UTC_BASE),
+            utc_available: fields.bit(14, TP_UTC_AVAILABLE),
+            locked: !fields.bit(14, TP_NOT_LOCKED),
+            raim: Coded::new(bit_field(flags, TP_RAIM_SHIFT, TP_RAIM_WIDTH)),
             time_reference: Coded::new(bit_field(
                 reference,
                 TP_REFERENCE_SHIFT,
                 TP_REFERENCE_WIDTH,
             )),
             utc_standard: Coded::new(bit_field(reference, TP_STANDARD_SHIFT, TP_REFERENCE_WIDTH)),
+        }
+    }
+
+    /// `qErr`; `None` with `qErrInvalid` set.
+    #[must_use]
+    pub const fn valid_quantization_error(&self) -> Option<Picoseconds> {
+        if self.quantization_error_valid {
+            Some(self.quantization_error)
+        } else {
+            None
         }
     }
 }

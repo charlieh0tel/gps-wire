@@ -42,7 +42,9 @@ use crate::nav::LeapNotice;
 use crate::nav::NavTimeLs;
 use crate::nav::nav_sat_length;
 use crate::rxm::rxm_rawx_length;
+use crate::tim::Raim;
 use crate::units::Picoseconds;
+use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
 use gps_types::units::DayOfWeek;
 use gps_types::units::Milliseconds;
@@ -214,9 +216,13 @@ fn sat(time_of_week: u32, satellites: &[Sat]) -> Vec<u8> {
     out
 }
 
-/// `TIM-TP`'s `flags` with `raim` not active and active (p. 433).
-const RAIM_NOT_ACTIVE: u8 = 1 << 2;
-const RAIM_ACTIVE: u8 = 2 << 2;
+/// `TIM-TP`'s `flags`' `raim`, bits 2 and 3 (p. 433).
+const RAIM_SHIFT: u8 = 2;
+/// The one `raim` code the documents do not give (p. 433; TIM 2.25
+/// p. 168).
+const RAIM_UNDOCUMENTED: u8 = 3;
+/// `TIM-TP`'s `flags`' `qErrInvalid` (p. 433).
+const ERROR_INVALID: u8 = 1 << 4;
 
 /// `TIM-TP` (p. 432).
 fn tp(time_of_week: u32, error: i32, week: Week<u16>, flags: u8) -> [u8; 16] {
@@ -583,18 +589,31 @@ fn tim_tp_is_decoded() {
     let pulse = decode(0);
     assert_eq!(pulse.time_of_week, Milliseconds(NOON + 1000));
     assert_eq!(pulse.week, WEEK);
-    assert_eq!(pulse.quantization_error, Some(Picoseconds(-4_321)));
+    assert_eq!(pulse.quantization_error, Picoseconds(-4_321));
+    assert!(pulse.quantization_error_valid);
+    assert_eq!(pulse.valid_quantization_error(), Some(Picoseconds(-4_321)));
     assert!(!pulse.utc_base);
     assert!(pulse.locked);
-    assert_eq!(pulse.raim, None);
+    assert_eq!(pulse.raim, Coded::Known(Raim::NotAvailable));
     let pulse = decode(0b11_0001);
-    assert_eq!(pulse.quantization_error, None);
+    // qErr kept as sent, with qErrInvalid.
+    assert_eq!(pulse.quantization_error, Picoseconds(-4_321));
+    assert!(!pulse.quantization_error_valid);
+    assert_eq!(pulse.valid_quantization_error(), None);
     assert!(pulse.utc_base);
     assert!(!pulse.locked);
     assert_eq!(Message::TimTp(pulse).epoch(), None);
-    assert_eq!(decode(RAIM_NOT_ACTIVE).raim, Some(false));
-    assert_eq!(decode(RAIM_ACTIVE).raim, Some(true));
-    assert_eq!(decode(0b1100).raim, None);
+    assert!(!decode(ERROR_INVALID).quantization_error_valid);
+    for (code, raim) in [
+        (0, Coded::Known(Raim::NotAvailable)),
+        (1, Coded::Known(Raim::NotActive)),
+        (2, Coded::Known(Raim::Active)),
+        (RAIM_UNDOCUMENTED, Coded::Unknown(RAIM_UNDOCUMENTED)),
+    ] {
+        let pulse = decode(code << RAIM_SHIFT);
+        assert_eq!(pulse.raim, raim);
+        assert_eq!(pulse.raim.code(), code);
+    }
 }
 
 #[test]
