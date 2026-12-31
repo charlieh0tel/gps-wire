@@ -501,7 +501,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
         Message::NavTimeGps(m) => {
             line.field("time_of_week", m.time_of_week.0);
             line.field("fraction", m.fraction.0);
-            line.field("week_number", m.week_number.0);
+            line.field("week", m.week.0);
             line.field("gps_less_utc", m.gps_less_utc.0);
             line.flag("time_of_week_valid", m.time_of_week_valid);
             line.flag("week_valid", m.week_valid);

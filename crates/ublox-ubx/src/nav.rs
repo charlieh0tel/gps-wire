@@ -346,7 +346,7 @@ pub struct NavTimeGps {
     /// `fTOW`: what to add to `iTOW` for the precise time of week.
     pub fraction: Nanoseconds<i32>,
     /// `week`, as the receiver resolved it.
-    pub week_number: Week<i16>,
+    pub week: Week<i16>,
     /// `leapS`, GPS less UTC.
     pub gps_less_utc: Seconds<i8>,
     /// `valid` bit 0, `towValid`.
@@ -364,7 +364,7 @@ impl NavTimeGps {
         Self {
             time_of_week: fields.time_of_week(),
             fraction: Nanoseconds(fields.i32(4)),
-            week_number: Week(fields.i16(8)),
+            week: Week(fields.i16(8)),
             gps_less_utc: Seconds(fields.i8(10)),
             time_of_week_valid: fields.bit(11, TIMEGPS_TIME_OF_WEEK_VALID),
             week_valid: fields.bit(11, TIMEGPS_WEEK_VALID),
