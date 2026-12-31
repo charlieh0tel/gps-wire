@@ -432,7 +432,7 @@ fn the_set_up_frames_are_reproduced() {
         block(System::Sbas, 3, GnssFlags::SBAS_L1CA),
         block(System::Galileo, 8, GnssFlags::GALILEO_E1),
         block(System::BeiDou, 16, GnssFlags::BEIDOU_B1I),
-        block(System::Imes, 8, GnssFlags::signals(0x01)),
+        block(System::Imes, 8, GnssFlags::IMES_L1),
         block(System::Qzss, 3, GnssFlags::QZSS_L1CA),
         block(System::Glonass, 14, GnssFlags::GLONASS_L1),
     ];

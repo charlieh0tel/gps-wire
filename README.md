@@ -170,7 +170,7 @@ is framed, if it fits the deframer's buffer, and not decoded.
 | `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192; TIM 2.20 3.10.1, p. 62; not in TIM 2.25 | **no** |
 | `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195; TIM 2.25 3.10.1, pp. 60-61 | **no** |
 | `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25; the rotations' unit, TIM 3.02 pp. 208 and 194 and X20 HPG 2.12 p. 235 | **no** |
-| `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System`; `numTrkChUse` all or a count; `maxTrkCh` more than 0 | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67; not in TIM 2.25 | **no** |
+| `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System`; `numTrkChUse` all or a count; `maxTrkCh` more than 0; IMES L1 of `sigCfgMask` from TIM 2.20 alone | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67, IMES L1 p. 67; not in TIM 2.25 | **no** |
 | `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216; TIM 2.25 3.10.2, pp. 61-62 | **no** |
 | `CFG-NAV5` | Navigation engine settings; `dynModel`, `fixMode` and `utcStandard` of the manual's values | encode | - | 32.10.19, pp. 216-219; TIM 2.20 3.10.10, pp. 71-73; not in TIM 2.25 | **no** |
 | `CFG-NAVX5` | Navigation engine expert settings, version 2; `wknRollover`, `sigAttenCompMode` and `aopOrbMaxErr` a code or a value in range, `wknRollover`'s at most 4096 | encode | - | 32.10.20.2, pp. 221-223; TIM 2.20 3.10.11, pp. 73-74, and `CFG-NAVSPG-WKNROLLOVER`, p. 239; not in TIM 2.25 | **no** |
