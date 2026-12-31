@@ -189,9 +189,11 @@ pub struct TenthDegreesEast(pub i16);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct MilliArcSeconds(pub i32);
 
-/// A length in centimeters: a height (p. 71).
+/// A length in centimeters: signed, a height (p. 71) or an ECEF
+/// coordinate (UBX's `NAV-POSECEF`); unsigned, a position's accuracy
+/// (UBX's `NAV-POSECEF`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Centimeters(pub i32);
+pub struct Centimeters<T>(pub T);
 
 /// A length in tenths of a meter: a receiver's clock bias (p. 98), or
 /// a satellite's pseudorange residual (UBX's `NAV-SAT`).
@@ -203,14 +205,17 @@ pub struct Decimeters(pub i16);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct DecimetersPerSecond<T>(pub T);
 
-/// A speed in centimeters a second (p. 72).
+/// A speed in centimeters a second: unsigned, a speed (p. 72) or a
+/// static hold threshold (UBX's `CFG-NAV5`); signed, an ECEF velocity
+/// (UBX's `NAV-VELECEF`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct CentimetersPerSecond(pub u16);
+pub struct CentimetersPerSecond<T>(pub T);
 
-/// A signed speed in millimeters a second: a pseudorange's rate of
-/// correction (`@@Ce`, p. 115).
+/// A speed in millimeters a second: signed, a pseudorange's rate of
+/// correction (`@@Ce`, p. 115) or a velocity (UBX's `NAV-PVT`);
+/// unsigned, a speed's accuracy (UBX's `NAV-PVT`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct MillimetersPerSecond(pub i16);
+pub struct MillimetersPerSecond<T>(pub T);
 
 /// A frequency in hertz: signed, a satellite's Doppler (p. 75);
 /// unsigned, an oscillator's offset (`@@Ha`, M12+ p. 159) or a time

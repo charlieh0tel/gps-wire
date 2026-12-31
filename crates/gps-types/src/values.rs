@@ -25,9 +25,9 @@ pub struct Position {
     /// Longitude, east positive.
     pub longitude: MilliArcSeconds,
     /// Height above the GPS reference ellipsoid.
-    pub ellipsoid: Centimeters,
+    pub ellipsoid: Centimeters<i32>,
     /// Height above mean sea level.
-    pub mean_sea_level: Centimeters,
+    pub mean_sea_level: Centimeters<i32>,
 }
 
 /// The highest user range accuracy index a satellite sends (p. 98:

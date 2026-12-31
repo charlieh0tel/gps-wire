@@ -230,7 +230,7 @@ pub(crate) fn longitude(id: MessageId, value: i32) -> Result<MilliArcSeconds, De
 }
 
 /// A height in the guide's range, or the error that it is not.
-pub(crate) fn height(id: MessageId, value: i32) -> Result<Centimeters, DecodeError> {
+pub(crate) fn height(id: MessageId, value: i32) -> Result<Centimeters<i32>, DecodeError> {
     within(id, "height", value, HEIGHT_LEAST, HEIGHT_MOST).map(Centimeters)
 }
 
@@ -270,7 +270,7 @@ pub struct HoldPosition {
     /// East positive.
     longitude: MilliArcSeconds,
     /// The height.
-    height: Centimeters,
+    height: Centimeters<i32>,
     /// What the height is measured from.
     height_type: HeightType,
 }
@@ -283,7 +283,7 @@ impl HoldPosition {
     pub const fn new(
         latitude: MilliArcSeconds,
         longitude: MilliArcSeconds,
-        height: Centimeters,
+        height: Centimeters<i32>,
         height_type: HeightType,
     ) -> Option<Self> {
         let latitude_in = latitude.0 >= -LATITUDE_MOST && latitude.0 <= LATITUDE_MOST;
@@ -314,7 +314,7 @@ impl HoldPosition {
 
     /// The height.
     #[must_use]
-    pub const fn height(&self) -> Centimeters {
+    pub const fn height(&self) -> Centimeters<i32> {
         self.height
     }
 

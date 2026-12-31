@@ -12,7 +12,7 @@ carries.
 
 | Crate | What it holds |
 | --- | --- |
-| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, `Iode`, `Iodc`, and the codec terms `Direction`, `NoRoom`, `Coded`, a code as sent, and `Code`, a field's meanings by code. |
+| [`gps-types`](crates/gps-types) | Receiver-neutral types, no protocol: integer units, shared by `motorola-oncore` and `ublox-ubx` and generic over the width where a field is sent at more than one, satellite IDs, `Position`, `DateTime`, `TimeBase`, `Ura`, `Iode`, `Iodc`, and the codec terms `Direction`, `NoRoom`, `Coded`, a code as sent, and `Code`, a field's meanings by code. |
 | [`motorola-oncore`](crates/motorola-oncore) | The Motorola Oncore binary protocol: `@@` framing and a streaming deframer, message IDs and length tables, and the host side of the M12+ messages. |
 | [`ublox-ubx`](crates/ublox-ubx) | The u-blox UBX protocol: framing both ways with a deframer and a streaming one, the messages below decoded, the configuration messages encoded, and a GPS satellite's navigation subframes decoded. |
 

@@ -423,9 +423,9 @@ pub struct PositionStatus {
     /// The position, always unfiltered.
     pub unfiltered: Position,
     /// The 3D speed, 0 to 51400 cm/s in the guide (p. 158).
-    pub speed_3d: CentimetersPerSecond,
+    pub speed_3d: CentimetersPerSecond<u16>,
     /// The 2D speed, 0 to 51400 cm/s in the guide.
-    pub speed_2d: CentimetersPerSecond,
+    pub speed_2d: CentimetersPerSecond<u16>,
     /// The 2D heading, 0 to 3599 tenths of a degree in the guide.
     pub heading: TenthDegrees,
     /// The current DOP, PDOP for a 3D fix and HDOP for a 2D one, 0 to
