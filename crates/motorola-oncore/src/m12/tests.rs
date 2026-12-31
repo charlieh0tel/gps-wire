@@ -41,13 +41,9 @@ use crate::m12::setting::DAY_LEAST;
 use crate::m12::setting::DAY_MOST;
 use crate::m12::setting::GMT_HOURS_MOST;
 use crate::m12::setting::GMT_MINUTES_MOST;
-use crate::m12::setting::HEIGHT_LEAST;
-use crate::m12::setting::HEIGHT_MOST;
 use crate::m12::setting::HOUR_MOST;
 use crate::m12::setting::HeightType;
 use crate::m12::setting::HoldPosition;
-use crate::m12::setting::LATITUDE_MOST;
-use crate::m12::setting::LONGITUDE_MOST;
 use crate::m12::setting::MINUTE_MOST;
 use crate::m12::setting::MONTH_LEAST;
 use crate::m12::setting::MONTH_MOST;
@@ -106,6 +102,7 @@ use gps_types::units::HundredNanoseconds;
 use gps_types::units::MilliArcSeconds;
 use gps_types::units::Minutes;
 use gps_types::units::Nanoseconds;
+use gps_types::units::PRNS;
 use gps_types::units::Prn;
 use gps_types::units::SatelliteId;
 use gps_types::units::Seconds;
@@ -148,7 +145,7 @@ fn set<S: Setting>(setting: &S) -> Vec<u8> {
 /// guide's complete hex string, byte for byte.
 #[test]
 fn queries_are_the_guides() {
-    let cases: [(Vec<u8>, &[u8]); 9] = [
+    let cases: &[(Vec<u8>, &[u8])] = &[
         // p. 75.
         (
             query::<MaskAngle>(),
@@ -226,7 +223,7 @@ fn the_hold_position_query_is_out_of_range() {
 #[test]
 fn each_hold_position_query_coordinate_is_out_of_its_range() {
     /// Each coordinate's range, in the guide's order.
-    const RANGES: [(i32, i32); 3] = [
+    const RANGES: &[(i32, i32)] = &[
         (-LATITUDE_MOST, LATITUDE_MOST),
         (-LONGITUDE_MOST, LONGITUDE_MOST),
         (HEIGHT_LEAST, HEIGHT_MOST),
@@ -235,7 +232,7 @@ fn each_hold_position_query_coordinate_is_out_of_its_range() {
     let guides = query.map(|_| u8::MAX);
     let mut ours = Reader::new(&query);
     let mut theirs = Reader::new(&guides);
-    for (least, most) in RANGES {
+    for &(least, most) in RANGES {
         let range = least..=most;
         assert!(!range.contains(&ours.i32()));
         assert!(range.contains(&theirs.i32()));
@@ -252,6 +249,25 @@ fn the_guides_pulse_control_query_hex_is_wrong() {
     );
 }
 
+/// The guide's coordinate ranges (pp. 95 and 157): latitude and
+/// longitude either way, in mas, and height, in cm.
+const LATITUDE_MOST: i32 = 324_000_000;
+const LONGITUDE_MOST: i32 = 648_000_000;
+const HEIGHT_LEAST: i32 = -100_000;
+const HEIGHT_MOST: i32 = 1_800_000;
+
+/// p. 34's example place, Michigan Avenue, Chicago.
+const EXAMPLE_LATITUDE: i32 = 150_748_869;
+const EXAMPLE_LONGITUDE: i32 = -315_445_441;
+
+/// A height, made up: 180 m.
+const MADE_UP_HEIGHT: i32 = 18_000;
+
+/// Settings, made up, each inside its range.
+const MADE_UP_MASK_ANGLE: Degrees<u8> = Degrees(10);
+const MADE_UP_CABLE_DELAY: Nanoseconds<u32> = Nanoseconds(123);
+const MADE_UP_ALARM_LIMIT: HundredNanoseconds = HundredNanoseconds(10);
+
 /// Each setting, set, comes back from its own command's frame as it
 /// was.
 #[test]
@@ -259,7 +275,7 @@ fn every_setting_round_trips() {
     fn round_trip<S: Setting + PartialEq + core::fmt::Debug>(setting: S) {
         assert_eq!(deframe_as::<S>(&set(&setting)), [Ok(Ok(setting))]);
     }
-    round_trip(MaskAngle::new(Degrees(10)).unwrap());
+    round_trip(MaskAngle::new(MADE_UP_MASK_ANGLE).unwrap());
     round_trip(MaskAngle::new(MaskAngle::MOST).unwrap());
     for (ionospheric, tropospheric) in [(false, false), (true, false), (false, true), (true, true)]
     {
@@ -268,12 +284,11 @@ fn every_setting_round_trips() {
             tropospheric,
         }));
     }
-    // p. 34's example, Michigan Avenue, Chicago, at 180 m.
     round_trip(
         HoldPosition::new(
-            MilliArcSeconds(150_748_869),
-            MilliArcSeconds(-315_445_441),
-            Centimeters(18_000),
+            MilliArcSeconds(EXAMPLE_LATITUDE),
+            MilliArcSeconds(EXAMPLE_LONGITUDE),
+            Centimeters(MADE_UP_HEIGHT),
             HeightType::Gps,
         )
         .unwrap(),
@@ -281,7 +296,7 @@ fn every_setting_round_trips() {
     round_trip(TimeMode(TimeBase::Gps));
     round_trip(TimeMode(TimeBase::Utc));
     round_trip(PulseOffset::new(PulseOffset::MOST).unwrap());
-    round_trip(CableDelay::new(Nanoseconds(123)).unwrap());
+    round_trip(CableDelay::new(MADE_UP_CABLE_DELAY).unwrap());
     for mode in [
         PulseMode::Off,
         PulseMode::Always,
@@ -301,17 +316,20 @@ fn every_setting_round_trips() {
     round_trip(TimeRaimSelect::Disabled);
     round_trip(TimeRaimSelect::Enabled);
     round_trip(TimeRaimAlarm::new(TimeRaimAlarm::LEAST).unwrap());
-    round_trip(TimeRaimAlarm::new(HundredNanoseconds(10)).unwrap());
+    round_trip(TimeRaimAlarm::new(MADE_UP_ALARM_LIMIT).unwrap());
 }
 
 /// Fields are most significant byte first, signed ones two's
-/// complement: p. 34's longitude, and its height type.
+/// complement: p. 34's place, a height of every bit, and the height
+/// type.
 #[test]
 fn a_hold_position_is_big_endian() {
+    /// -1 cm, every bit set.
+    const EVERY_BIT: i32 = -1;
     let position = HoldPosition::new(
-        MilliArcSeconds(150_748_869),
-        MilliArcSeconds(-315_445_441),
-        Centimeters(-1),
+        MilliArcSeconds(EXAMPLE_LATITUDE),
+        MilliArcSeconds(EXAMPLE_LONGITUDE),
+        Centimeters(EVERY_BIT),
         HeightType::Gps,
     )
     .unwrap();
@@ -323,14 +341,38 @@ fn a_hold_position_is_big_endian() {
     );
 }
 
+/// Just outside each setting's range: 0 to 89 degrees (p. 75), 0 to
+/// 999,999,999 ns (p. 101), 0 to 999,999 ns (p. 103), 3 to 10,000
+/// hundreds of ns (p. 151).
+const MASK_ANGLE_PAST: u8 = 90;
+const PULSE_OFFSET_PAST: u32 = 1_000_000_000;
+const CABLE_DELAY_PAST: u32 = 1_000_000;
+const ALARM_LIMIT_BELOW: u16 = 2;
+const ALARM_LIMIT_PAST: u16 = 10_001;
+
+/// The first code past each setting's last: `@@Aq`'s 0 to 3 (p. 91),
+/// `@@Aw`'s 0 and 1 (p. 99), `@@Gc`'s 0 to 3 (p. 145), `@@Gd`'s 0 to 3
+/// (p. 147) and `@@Ge`'s 0 and 1 (p. 149).
+const SELECTION_PAST: u8 = 4;
+const TIME_MODE_PAST: u8 = 2;
+const PULSE_CONTROL_PAST: u8 = 4;
+const CONTROL_TYPE_PAST: u8 = 4;
+const TIME_RAIM_MODE_PAST: u8 = 2;
+
 /// The constructors refuse what the guide's ranges do not hold.
 #[test]
 fn constructors_keep_to_the_guides_ranges() {
-    assert_eq!(MaskAngle::new(Degrees(90)), None);
-    assert_eq!(PulseOffset::new(Nanoseconds(1_000_000_000)), None);
-    assert_eq!(CableDelay::new(Nanoseconds(1_000_000)), None);
-    assert_eq!(TimeRaimAlarm::new(HundredNanoseconds(2)), None);
-    assert_eq!(TimeRaimAlarm::new(HundredNanoseconds(10_001)), None);
+    assert_eq!(MaskAngle::new(Degrees(MASK_ANGLE_PAST)), None);
+    assert_eq!(PulseOffset::new(Nanoseconds(PULSE_OFFSET_PAST)), None);
+    assert_eq!(CableDelay::new(Nanoseconds(CABLE_DELAY_PAST)), None);
+    assert_eq!(
+        TimeRaimAlarm::new(HundredNanoseconds(ALARM_LIMIT_BELOW)),
+        None
+    );
+    assert_eq!(
+        TimeRaimAlarm::new(HundredNanoseconds(ALARM_LIMIT_PAST)),
+        None
+    );
     let in_range = |latitude, longitude, height| {
         HoldPosition::new(
             MilliArcSeconds(latitude),
@@ -340,12 +382,12 @@ fn constructors_keep_to_the_guides_ranges() {
         )
         .is_some()
     };
-    assert!(in_range(324_000_000, -648_000_000, -100_000));
-    assert!(in_range(-324_000_000, 648_000_000, 1_800_000));
-    assert!(!in_range(324_000_001, 0, 0));
-    assert!(!in_range(0, -648_000_001, 0));
-    assert!(!in_range(0, 0, -100_001));
-    assert!(!in_range(0, 0, 1_800_001));
+    assert!(in_range(LATITUDE_MOST, -LONGITUDE_MOST, HEIGHT_LEAST));
+    assert!(in_range(-LATITUDE_MOST, LONGITUDE_MOST, HEIGHT_MOST));
+    assert!(!in_range(LATITUDE_MOST + 1, 0, 0));
+    assert!(!in_range(0, -LONGITUDE_MOST - 1, 0));
+    assert!(!in_range(0, 0, HEIGHT_LEAST - 1));
+    assert!(!in_range(0, 0, HEIGHT_MOST + 1));
 }
 
 /// An answer with a value the guide does not allow is an error naming
@@ -353,30 +395,32 @@ fn constructors_keep_to_the_guides_ranges() {
 #[test]
 fn an_answer_out_of_range_is_an_error() {
     assert_eq!(
-        MaskAngle::decode_data(&[90]),
+        MaskAngle::decode_data(&[MASK_ANGLE_PAST]),
         Err(DecodeError::OutOfRange {
             id: MaskAngle::ID,
             field: "mask angle",
-            value: 90,
+            value: MASK_ANGLE_PAST.into(),
         })
     );
-    assert!(AtmosphericCorrectionSelect::decode_data(&[4]).is_err());
-    assert!(TimeMode::decode_data(&[2]).is_err());
-    assert!(PulseControl::decode_data(&[4]).is_err());
-    assert!(PositionControl::decode_data(&[4]).is_err());
-    assert!(TimeRaimSelect::decode_data(&[2]).is_err());
+    assert!(AtmosphericCorrectionSelect::decode_data(&[SELECTION_PAST]).is_err());
+    assert!(TimeMode::decode_data(&[TIME_MODE_PAST]).is_err());
+    assert!(PulseControl::decode_data(&[PULSE_CONTROL_PAST]).is_err());
+    assert!(PositionControl::decode_data(&[CONTROL_TYPE_PAST]).is_err());
+    assert!(TimeRaimSelect::decode_data(&[TIME_RAIM_MODE_PAST]).is_err());
     assert_eq!(
-        PulseOffset::decode_data(&1_000_000_000_u32.to_be_bytes()),
+        PulseOffset::decode_data(&PULSE_OFFSET_PAST.to_be_bytes()),
         Err(DecodeError::OutOfRange {
             id: AY_PULSE_OFFSET,
             field: "time offset",
-            value: 1_000_000_000,
+            value: PULSE_OFFSET_PAST.into(),
         })
     );
-    assert!(CableDelay::decode_data(&1_000_000_u32.to_be_bytes()).is_err());
-    assert!(TimeRaimAlarm::decode_data(&2_u16.to_be_bytes()).is_err());
-    let mut position = [0; 13];
-    position[12] = 1;
+    assert!(CableDelay::decode_data(&CABLE_DELAY_PAST.to_be_bytes()).is_err());
+    assert!(TimeRaimAlarm::decode_data(&ALARM_LIMIT_BELOW.to_be_bytes()).is_err());
+    // In range but for its last byte, the height type (p. 95: 0 alone).
+    let mut position = <HoldPosition as Setting>::Data::default();
+    let height_type = position.len() - 1;
+    position[height_type] = 1;
     assert_eq!(
         HoldPosition::decode_data(&position),
         Err(DecodeError::OutOfRange {
@@ -399,7 +443,7 @@ fn a_query_is_no_answer() {
 
 #[test]
 fn another_message_or_length_is_an_error() {
-    let alarm = frame(GF_TIME_RAIM_ALARM, &10_u16.to_be_bytes());
+    let alarm = frame(GF_TIME_RAIM_ALARM, &MADE_UP_ALARM_LIMIT.0.to_be_bytes());
     assert_eq!(
         deframe_as::<TimeRaimSelect>(&alarm),
         [Ok(Err(DecodeError::WrongId {
@@ -411,7 +455,7 @@ fn another_message_or_length_is_an_error() {
         TimeRaimAlarm::decode_data(&[0]),
         Err(DecodeError::WrongLength {
             id: GF_TIME_RAIM_ALARM,
-            expected: 2,
+            expected: GF_DATA_LENGTH,
             found: 1,
         })
     );
@@ -447,9 +491,15 @@ struct Sent {
     in_range: bool,
 }
 
+/// A position's coordinates: its latitude, longitude and height.
+const COORDINATES: usize = 3;
+
+/// How many values of a coordinate [`sent`] gives.
+const VALUES: usize = 7;
+
 /// Each value of a coordinate worth sending: well within the range and
 /// at both its ends, just past each, and far past.
-fn sent(field: &'static str, inside: i32, least: i32, most: i32) -> [Sent; 7] {
+fn sent(field: &'static str, inside: i32, least: i32, most: i32) -> [Sent; VALUES] {
     let sent = |value, in_range| Sent {
         field,
         value,
@@ -468,10 +518,17 @@ fn sent(field: &'static str, inside: i32, least: i32, most: i32) -> [Sent; 7] {
 
 /// Every latitude, longitude and height of [`sent`] with every other.
 /// The places inside are p. 34's, and a height of its own digits.
-fn coordinates() -> Vec<[Sent; 3]> {
-    let latitudes = sent("latitude", 150_748_869, -324_000_000, 324_000_000);
-    let longitudes = sent("longitude", -315_445_441, -648_000_000, 648_000_000);
-    let heights = sent("height", 123_457, -100_000, 1_800_000);
+fn coordinates() -> Vec<[Sent; COORDINATES]> {
+    /// A height of digits no other coordinate has.
+    const DISTINCT_HEIGHT: i32 = 123_457;
+    let latitudes = sent("latitude", EXAMPLE_LATITUDE, -LATITUDE_MOST, LATITUDE_MOST);
+    let longitudes = sent(
+        "longitude",
+        EXAMPLE_LONGITUDE,
+        -LONGITUDE_MOST,
+        LONGITUDE_MOST,
+    );
+    let heights = sent("height", DISTINCT_HEIGHT, HEIGHT_LEAST, HEIGHT_MOST);
     let mut all = Vec::new();
     for latitude in latitudes {
         for longitude in longitudes {
@@ -484,7 +541,7 @@ fn coordinates() -> Vec<[Sent; 3]> {
 }
 
 /// An `@@As`'s data.
-fn hold_position_data(coordinates: &[Sent; 3], height_type: u8) -> Vec<u8> {
+fn hold_position_data(coordinates: &[Sent; COORDINATES], height_type: u8) -> Vec<u8> {
     coordinates
         .iter()
         .fold(Data::default(), |data, sent| {
@@ -495,7 +552,7 @@ fn hold_position_data(coordinates: &[Sent; 3], height_type: u8) -> Vec<u8> {
 }
 
 /// An `@@Ha`'s data, both its positions at these coordinates.
-fn position_status_data_at(coordinates: &[Sent; 3]) -> Vec<u8> {
+fn position_status_data_at(coordinates: &[Sent; COORDINATES]) -> Vec<u8> {
     /// Where the first position is: after the date, time and fraction.
     const POSITIONS: usize = 11;
     let [latitude, longitude, height] = coordinates.map(|sent| sent.value.to_be_bytes());
@@ -521,7 +578,10 @@ fn error_of<T>(
 }
 
 /// Asserts that no error shows a coordinate the guide's range holds.
-fn assert_private(coordinates: &[Sent; 3], errors: impl IntoIterator<Item = DecodeError>) {
+fn assert_private(
+    coordinates: &[Sent; COORDINATES],
+    errors: impl IntoIterator<Item = DecodeError>,
+) {
     for error in errors {
         for sent in coordinates.iter().filter(|sent| sent.in_range) {
             assert!(!shows(error, sent.value), "{error:?} shows {sent:?}");
@@ -534,7 +594,7 @@ fn assert_private(coordinates: &[Sent; 3], errors: impl IntoIterator<Item = Deco
 #[test]
 fn a_refused_hold_position_shows_no_coordinate_in_range() {
     for coordinates in coordinates() {
-        for height_type in [0, 1, 0xFF] {
+        for height_type in [0, 1, u8::MAX] {
             let data = hold_position_data(&coordinates, height_type);
             let error = HoldPosition::decode_data(&data).err();
             assert_eq!(
@@ -644,10 +704,13 @@ fn a_position_under_another_id_shows_no_coordinate_in_range() {
     }
 }
 
+/// How far from a frame's end its checksum is: before CR LF (p. 30).
+const CHECKSUM_FROM_END: usize = 3;
+
 #[test]
 fn a_bad_checksum_is_a_frame_error() {
-    let mut alarm = frame(GF_TIME_RAIM_ALARM, &10_u16.to_be_bytes());
-    let checksum = alarm.len() - 3;
+    let mut alarm = frame(GF_TIME_RAIM_ALARM, &MADE_UP_ALARM_LIMIT.0.to_be_bytes());
+    let checksum = alarm.len() - CHECKSUM_FROM_END;
     alarm[checksum] ^= 1;
     assert!(matches!(
         deframe_as::<TimeRaimAlarm>(&alarm).as_slice(),
@@ -661,11 +724,30 @@ fn an_encoder_wants_room_for_the_frame() {
     assert_eq!(
         TimeRaimAlarm::encode_query(&mut out),
         Err(NoRoom {
-            needed: OVERHEAD + 2,
+            needed: GF_LENGTH,
             room: OVERHEAD
         })
     );
 }
+
+/// Frame lengths the guide gives: `@@Gf`'s (p. 151), `@@Cj`'s (p. 129),
+/// `@@Ha`'s (p. 160), `@@Hn`'s (p. 167), `@@Hr`'s (p. 172) and `@@Bb`'s
+/// (p. 105).
+const GF_LENGTH: usize = 9;
+/// `@@Gf`'s and `@@Ha`'s data lengths (pp. 151 and 160).
+const GF_DATA_LENGTH: usize = 2;
+const HA_DATA_LENGTH: usize = 147;
+const CJ_LENGTH: usize = 294;
+const HA_LENGTH: usize = 154;
+const HN_LENGTH: usize = 78;
+const HR_LENGTH: usize = 170;
+const BB_LENGTH: usize = 92;
+
+/// `@@Wo`'s frame length, measured on a CNS Clock II.
+const WO_LENGTH: usize = 9;
+
+/// An ID no manual gives.
+const NO_SUCH_ID: MessageId = MessageId::new(*b"Zz");
 
 /// Where the crate's table of the `SmartClock` receivers' messages has
 /// an ID too, the lengths are the same.
@@ -681,8 +763,8 @@ fn lengths_agree_with_the_crates_table() {
             );
         }
     }
-    assert_eq!(command_length(GF_TIME_RAIM_ALARM), Some(9));
-    assert_eq!(response_length(MessageId::new(*b"Zz")), None);
+    assert_eq!(command_length(GF_TIME_RAIM_ALARM), Some(GF_LENGTH));
+    assert_eq!(response_length(NO_SUCH_ID), None);
 }
 
 /// A message's data being built, a field at a time, most significant
@@ -697,63 +779,137 @@ impl Data {
     }
 }
 
+/// `@@Ha`'s date and time, made up.
+const MADE_UP_DATE_TIME: DateTime = DateTime {
+    year: 2026,
+    month: 12,
+    day: 5,
+    hour: 12,
+    minute: 34,
+    second: 56,
+};
+
+/// Half a second, `@@Ha`'s fraction.
+const HALF_SECOND: u32 = 500_000_000;
+
+/// The unfiltered position's height, made up, unlike the filtered's.
+const UNFILTERED_HEIGHT: i32 = 18_100;
+
+/// `@@Ha`'s satellites visible and tracked, made up.
+const VISIBLE: u8 = 9;
+const TRACKED: u8 = 1;
+
+/// Channel mode 8, Available for Position (p. 158).
+const POSITION_MODE: u8 = 8;
+
+/// The satellite on the first channel, and its signal strength and
+/// IODE, made up.
+const SATELLITE: u8 = 7;
+const SIGNAL: u8 = 200;
+const IODE: u8 = 33;
+
+/// The satellite's accuracy, its URA index, made up.
+const URA_INDEX: u16 = 3;
+
+/// Its channel status (p. 158): bits 11, 7 and 4, used for time and
+/// position and unhealthy, and its accuracy.
+const CHANNEL_STATUS: u16 = 0b0000_1000_1001_0000 | URA_INDEX;
+
+/// `@@Ha`'s receiver status (p. 159): the position hold fix, bits 15 to
+/// 13, the antenna undercurrent, bits 2 and 1, and code internal, bit 0.
+const RECEIVER_STATUS: u16 = 0b1000_0000_0000_0101;
+
+/// `@@Ha`'s clock bias, made up.
+const CLOCK_BIAS: i16 = 12_124;
+
+/// A Synergy SSR-M8F+'s oscillator offset and temperature, outside the
+/// guide's ranges.
+const M8F_OSCILLATOR_OFFSET: u32 = 2_580_000_000;
+const M8F_OSCILLATOR_TEMPERATURE: i16 = -12_162;
+
+/// `@@Ha`'s time mode (p. 159): bits 7 and 6, UTC and the offset
+/// decoded, and [`AFTER`] in bits 5 to 0.
+const TIME_MODE: u8 = 0b1100_0000 | AFTER.cast_unsigned();
+
+/// `@@Ha`'s GMT offset hours, made up, and the offset in minutes, west.
+const GMT_HOURS: u8 = 8;
+const GMT_OFFSET_MINUTES: i16 = -480;
+
+/// `@@Ha`'s ID tag, made up.
+const ID_TAG: &[u8; 6] = b"TAG 01";
+
 /// An `@@Ha`'s data, field by field (pp. 157 to 160): 2026-12-05
 /// 12:34:56.5 in position hold at p. 34's place, satellite 7 used on
 /// channel 1.
 fn position_status_data() -> Vec<u8> {
     let position = |height: i32| {
         Data::default()
-            .put(&150_748_869_i32.to_be_bytes())
-            .put(&(-315_445_441_i32).to_be_bytes())
+            .put(&EXAMPLE_LATITUDE.to_be_bytes())
+            .put(&EXAMPLE_LONGITUDE.to_be_bytes())
             .put(&height.to_be_bytes())
             .put(&0_i32.to_be_bytes())
             .0
     };
     let channel = Data::default()
-        .put(&[7, 8, 200, 33])
-        .put(&0b0000_1000_1001_0011_u16.to_be_bytes())
+        .put(&[SATELLITE, POSITION_MODE, SIGNAL, IODE])
+        .put(&CHANNEL_STATUS.to_be_bytes())
         .0;
-    let idle = [0_u8; 6];
+    let idle = std::vec![0; channel.len()];
+    let date = MADE_UP_DATE_TIME;
     let mut data = Data::default()
-        .put(&[12, 5])
-        .put(&2026_u16.to_be_bytes())
-        .put(&[12, 34, 56])
-        .put(&500_000_000_u32.to_be_bytes())
-        .put(&position(18_000))
-        .put(&position(18_100))
+        .put(&[date.month, date.day])
+        .put(&date.year.to_be_bytes())
+        .put(&[date.hour, date.minute, date.second])
+        .put(&HALF_SECOND.to_be_bytes())
+        .put(&position(MADE_UP_HEIGHT))
+        .put(&position(UNFILTERED_HEIGHT))
         .put(&0_u16.to_be_bytes())
         .put(&0_u16.to_be_bytes())
         .put(&0_u16.to_be_bytes())
         .put(&0_u16.to_be_bytes())
-        .put(&[9, 1])
+        .put(&[VISIBLE, TRACKED])
         .put(&channel);
     for _ in 1..CHANNELS {
         data = data.put(&idle);
     }
-    data.put(&0b1000_0000_0000_0101_u16.to_be_bytes())
+    data.put(&RECEIVER_STATUS.to_be_bytes())
         .put(&0_u16.to_be_bytes())
-        .put(&12_124_i16.to_be_bytes())
-        // A Synergy SSR-M8F+'s, outside the guide's ranges.
-        .put(&2_580_000_000_u32.to_be_bytes())
-        .put(&(-12_162_i16).to_be_bytes())
-        .put(&[0b1101_0010])
-        .put(&[0xFF, 8, 0])
-        .put(b"TAG 01")
+        .put(&CLOCK_BIAS.to_be_bytes())
+        .put(&M8F_OSCILLATOR_OFFSET.to_be_bytes())
+        .put(&M8F_OSCILLATOR_TEMPERATURE.to_be_bytes())
+        .put(&[TIME_MODE])
+        .put(&[GMT_NEGATIVE, GMT_HOURS, 0])
+        .put(ID_TAG)
         .0
 }
+
+/// `@@Hn`'s satellites removed, a bit each: the first and the last.
+const REMOVED: &[u8] = &[1, PRNS];
+const REMOVED_BITS: u32 = 0x8000_0001;
+
+/// `@@Hn`'s one-sigma accuracy and sawtooth, made up.
+const SIGMA: u16 = 21;
+const SAWTOOTH: i8 = -5;
+
+/// `@@Hn`'s greatest time estimate (p. 167).
+const TIME_ESTIMATE_MOST: u32 = 999_999_999;
 
 /// An `@@Hn`'s data (p. 167): pulse on, referenced to GPS time, within
 /// the limit, isolation possible, satellites 1 and 32 removed.
 fn time_raim_data() -> Vec<u8> {
+    let channel = Data::default()
+        .put(&[SATELLITE])
+        .put(&TIME_ESTIMATE_MOST.to_be_bytes())
+        .0;
+    let idle = std::vec![0; channel.len()];
     let mut data = Data::default()
         .put(&[1, 1, 0, 0])
-        .put(&0x8000_0001_u32.to_be_bytes())
-        .put(&21_u16.to_be_bytes())
-        .put(&(-5_i8).to_be_bytes())
-        .put(&[7])
-        .put(&999_999_999_u32.to_be_bytes());
+        .put(&REMOVED_BITS.to_be_bytes())
+        .put(&SIGMA.to_be_bytes())
+        .put(&SAWTOOTH.to_be_bytes())
+        .put(&channel);
     for _ in 1..CHANNELS {
-        data = data.put(&[0; 5]);
+        data = data.put(&idle);
     }
     data.0
 }
@@ -782,8 +938,12 @@ fn a_request_is_the_guides_example() {
 fn a_stream_of_status_messages_deframes_and_decodes() {
     let ha = frame(HA_POSITION_STATUS, &position_status_data());
     let hn = frame(HN_TIME_RAIM, &time_raim_data());
-    assert_eq!((ha.len(), hn.len()), (154, 78));
-    let stream = [&b"noise"[..], &ha, &hn, &hn, &ha].concat();
+    /// Bytes before the first frame.
+    const NOISE: &[u8] = b"noise";
+    /// How many of each message the stream holds.
+    const EACH: usize = 2;
+    assert_eq!((ha.len(), hn.len()), (HA_LENGTH, HN_LENGTH));
+    let stream = [NOISE, &ha, &hn, &hn, &ha].concat();
     let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let mut statuses = Vec::new();
     let mut time_raims = Vec::new();
@@ -797,72 +957,75 @@ fn a_stream_of_status_messages_deframes_and_decodes() {
             }
         }
     }
-    assert_eq!((statuses.len(), time_raims.len()), (2, 2));
+    assert_eq!((statuses.len(), time_raims.len()), (EACH, EACH));
 
     let status = statuses[0];
+    assert_eq!(status.date_time, MADE_UP_DATE_TIME);
+    assert_eq!(status.fraction, Nanoseconds(HALF_SECOND));
+    assert_eq!(status.filtered.latitude, MilliArcSeconds(EXAMPLE_LATITUDE));
     assert_eq!(
-        status.date_time,
-        DateTime {
-            year: 2026,
-            month: 12,
-            day: 5,
-            hour: 12,
-            minute: 34,
-            second: 56,
-        }
+        status.filtered.longitude,
+        MilliArcSeconds(EXAMPLE_LONGITUDE)
     );
-    assert_eq!(status.fraction, Nanoseconds(500_000_000));
-    assert_eq!(status.filtered.latitude, MilliArcSeconds(150_748_869));
-    assert_eq!(status.filtered.longitude, MilliArcSeconds(-315_445_441));
-    assert_eq!(status.filtered.ellipsoid, Centimeters(18_000));
-    assert_eq!(status.unfiltered.ellipsoid, Centimeters(18_100));
-    assert_eq!((status.visible, status.tracked), (9, 1));
+    assert_eq!(status.filtered.ellipsoid, Centimeters(MADE_UP_HEIGHT));
+    assert_eq!(status.unfiltered.ellipsoid, Centimeters(UNFILTERED_HEIGHT));
+    assert_eq!((status.visible, status.tracked), (VISIBLE, TRACKED));
     let channel = status.channels[0];
-    assert_eq!(channel.satellite_id, SatelliteId(7));
+    assert_eq!(channel.satellite_id, SatelliteId(SATELLITE));
     assert_eq!(channel.mode, Coded::Known(Tracking::Position));
     assert_eq!(
         (channel.signal, channel.iode),
-        (SignalStrength(200), Iode(33))
+        (SignalStrength(SIGNAL), Iode(IODE))
     );
     assert!(channel.status.used_for_time());
     assert!(channel.status.used_for_position());
     assert!(channel.status.unhealthy());
     assert!(!channel.status.parity_error());
-    assert_eq!(channel.status.accuracy().get(), 3);
+    assert_eq!(u16::from(channel.status.accuracy().get()), URA_INDEX);
     assert_eq!(status.channels[1].mode, Coded::Known(Tracking::Searching));
     let receiver = status.receiver_status;
     assert_eq!(receiver.fix(), Coded::Known(FixStatus::PositionHold));
     assert_eq!(receiver.antenna(), AntennaSense::Undercurrent);
     assert_eq!(receiver.code_location(), CodeLocation::Internal);
     assert!(!receiver.autosurvey());
-    assert_eq!(status.clock_bias, Nanoseconds(12_124));
-    assert_eq!(status.oscillator_offset, Hertz(2_580_000_000));
-    assert_eq!(status.oscillator_temperature, HalfDegreesCelsius(-12_162));
+    assert_eq!(status.clock_bias, Nanoseconds(CLOCK_BIAS));
+    assert_eq!(status.oscillator_offset, Hertz(M8F_OSCILLATOR_OFFSET));
+    assert_eq!(
+        status.oscillator_temperature,
+        HalfDegreesCelsius(M8F_OSCILLATOR_TEMPERATURE)
+    );
     assert_eq!(status.time_mode.time_base(), TimeBase::Utc);
     assert!(status.time_mode.utc_offset_decoded());
-    assert_eq!(status.time_mode.utc_offset(), Seconds(18));
+    assert_eq!(status.time_mode.utc_offset(), Seconds(AFTER));
     assert_eq!(status.gmt_offset.sign, Coded::Known(GmtSign::Negative));
-    assert_eq!(status.gmt_offset.hours, Hours(8));
+    assert_eq!(status.gmt_offset.hours, Hours(GMT_HOURS));
     assert_eq!(status.gmt_offset.minutes, Minutes(0));
-    assert_eq!(status.gmt_offset.minutes(), Some(Minutes(-480)));
-    assert_eq!(&status.id_tag, b"TAG 01");
+    assert_eq!(
+        status.gmt_offset.minutes(),
+        Some(Minutes(GMT_OFFSET_MINUTES))
+    );
+    assert_eq!(&status.id_tag, ID_TAG);
 
     let time_raim = time_raims[0];
     assert_eq!(time_raim.pulse, Coded::Known(PulseStatus::On));
     assert_eq!(time_raim.pulse_sync, Coded::Known(TimeBase::Gps));
     assert_eq!(time_raim.solution, Coded::Known(RaimSolution::Ok));
     assert_eq!(time_raim.status, Coded::Known(RaimAbility::Isolation));
-    assert!(time_raim.removed.contains(Prn::new(1).unwrap()));
-    assert!(time_raim.removed.contains(Prn::new(32).unwrap()));
-    assert_eq!(time_raim.removed.len(), 2);
-    assert_eq!(time_raim.sigma, Nanoseconds(21));
-    assert_eq!(time_raim.sawtooth, Nanoseconds(-5));
-    assert_eq!(time_raim.channels[0].satellite_id, SatelliteId(7));
+    for &prn in REMOVED {
+        assert!(time_raim.removed.contains(Prn::new(prn).unwrap()));
+    }
+    assert_eq!(usize::try_from(time_raim.removed.len()), Ok(REMOVED.len()));
+    assert_eq!(time_raim.sigma, Nanoseconds(SIGMA));
+    assert_eq!(time_raim.sawtooth, Nanoseconds(SAWTOOTH));
+    assert_eq!(time_raim.channels[0].satellite_id, SatelliteId(SATELLITE));
     assert_eq!(
         time_raim.channels[0].time_estimate,
-        Nanoseconds(999_999_999)
+        Nanoseconds(TIME_ESTIMATE_MOST)
     );
-    assert_eq!(time_raim.channels[11].satellite_id, SatelliteId(0));
+    assert_eq!(
+        time_raim.channels[CHANNELS - 1].satellite_id,
+        SatelliteId(0)
+    );
 }
 
 /// The data of a frame of `id` of the length the M12+ table gives it.
@@ -870,31 +1033,43 @@ fn data_length(id: MessageId) -> usize {
     response_length(id).unwrap() - OVERHEAD
 }
 
+/// A byte of data that holds no `@`, made up.
+const FILL: u8 = 0x55;
+
+/// A line feed, the last byte of a frame's end.
+const LINE_FEED: u8 = 0x0A;
+
+/// The `@@` that starts a frame.
+const START: &[u8] = b"@@";
+
 /// The messages a CNS Clock II sends unasked are stepped over whole,
 /// though `@@Hr`'s data holds an `@@`, and the status messages among
 /// them are framed.
 #[test]
 fn unasked_messages_are_stepped_over_whole() {
-    assert_eq!(response_length(WO_UNDOCUMENTED), Some(9));
-    assert_eq!(response_length(HR_INVERSE_DIFFERENTIAL), Some(170));
-    assert_eq!(response_length(BB_VISIBLE_SATELLITES), Some(92));
-    let pseudorange: Vec<u8> = b"@@"
+    assert_eq!(response_length(WO_UNDOCUMENTED), Some(WO_LENGTH));
+    assert_eq!(response_length(HR_INVERSE_DIFFERENTIAL), Some(HR_LENGTH));
+    assert_eq!(response_length(BB_VISIBLE_SATELLITES), Some(BB_LENGTH));
+    let pseudorange: Vec<u8> = START
         .iter()
         .copied()
-        .chain(core::iter::repeat(0x55))
+        .chain(core::iter::repeat(FILL))
         .take(data_length(HR_INVERSE_DIFFERENTIAL))
         .collect();
     let ha = frame(HA_POSITION_STATUS, &position_status_data());
     let frames = [
-        frame(WO_UNDOCUMENTED, &[0x0A; 2]),
+        frame(
+            WO_UNDOCUMENTED,
+            &std::vec![LINE_FEED; data_length(WO_UNDOCUMENTED)],
+        ),
         ha.clone(),
         frame(HR_INVERSE_DIFFERENTIAL, &pseudorange),
         frame(HN_TIME_RAIM, &time_raim_data()),
         frame(
             BB_VISIBLE_SATELLITES,
-            &std::vec![0x0A; data_length(BB_VISIBLE_SATELLITES)],
+            &std::vec![LINE_FEED; data_length(BB_VISIBLE_SATELLITES)],
         ),
-        frame(WO_UNDOCUMENTED, b"@@"),
+        frame(WO_UNDOCUMENTED, START),
         ha,
     ];
     let stream = frames.concat();
@@ -916,11 +1091,13 @@ fn unasked_messages_are_stepped_over_whole() {
 /// message's data here holds no `@`.
 #[test]
 fn messages_of_no_length_here_are_passed_over() {
-    let unasked = MessageId::new(*b"Zz");
+    /// The unknown message's data length, made up.
+    const UNKNOWN_LENGTH: usize = 20;
+    let unasked = NO_SUCH_ID;
     let stream = [
-        frame(unasked, &[0x55; 20]),
+        frame(unasked, &[FILL; UNKNOWN_LENGTH]),
         frame(HA_POSITION_STATUS, &position_status_data()),
-        frame(unasked, &[0x0A; 20]),
+        frame(unasked, &[LINE_FEED; UNKNOWN_LENGTH]),
         frame(HN_TIME_RAIM, &time_raim_data()),
     ]
     .concat();
@@ -947,25 +1124,31 @@ fn messages_of_no_length_here_are_passed_over() {
 /// Bits 5 to 0 of the time mode byte are two's complement.
 #[test]
 fn the_utc_offset_is_signed() {
-    assert_eq!(TimeModeStatus(0b0110_0000).utc_offset(), Seconds(-32));
-    assert_eq!(TimeModeStatus(0b0001_1111).utc_offset(), Seconds(31));
-    assert_eq!(TimeModeStatus(0b0011_1111).utc_offset(), Seconds(-1));
+    /// Bytes and their offsets: the least, -32 s, with bit 6 set, the
+    /// greatest, +31 s (p. 159), and -1 s.
+    const OFFSETS: &[(u8, i8)] = &[(0b0110_0000, -32), (0b0001_1111, 31), (0b0011_1111, -1)];
+    for &(byte, offset) in OFFSETS {
+        assert_eq!(TimeModeStatus(byte).utc_offset(), Seconds(offset));
+    }
     assert_eq!(TimeModeStatus(0).time_base(), TimeBase::Gps);
 }
 
 /// A code the guide gives no meaning is given as itself, not refused.
 #[test]
 fn an_unknown_code_is_kept() {
+    /// Where `@@Hn`'s Time RAIM solution is, and a code of it p. 167
+    /// gives no meaning.
+    const SOLUTION: usize = 2;
+    const UNDOCUMENTED_SOLUTION: u8 = 9;
+    /// `@@Ha`'s fix `001`, reserved (p. 159), in bits 15 to 13.
+    const RESERVED_FIX: u16 = 0b0010_0000_0000_0000;
     let mut data = time_raim_data();
-    data[2] = 9;
+    data[SOLUTION] = UNDOCUMENTED_SOLUTION;
     let time_raim = TimeRaimStatus::decode_data(&data).unwrap();
-    assert_eq!(time_raim.solution, Coded::Unknown(9));
+    assert_eq!(time_raim.solution, Coded::Unknown(UNDOCUMENTED_SOLUTION));
     assert_eq!(time_raim.solution.known(), None);
     assert_eq!(ReceiverStatus(0).fix(), Coded::Unknown(0));
-    assert_eq!(
-        ReceiverStatus(0b0010_0000_0000_0000).fix(),
-        Coded::Unknown(1)
-    );
+    assert_eq!(ReceiverStatus(RESERVED_FIX).fix(), Coded::Unknown(1));
 }
 
 /// `@@Ha`'s fix codes, its status word's bits 15 to 13 (p. 159).
@@ -1059,12 +1242,12 @@ fn a_status_message_of_another_length_is_an_error() {
         PositionStatus::decode_data(&data[1..]),
         Err(DecodeError::WrongLength {
             id: HA_POSITION_STATUS,
-            expected: 147,
-            found: 146,
+            expected: HA_DATA_LENGTH,
+            found: HA_DATA_LENGTH - 1,
         })
     );
     assert!(matches!(
-        TimeRaimStatus::decode_data(&[0; 70]),
+        TimeRaimStatus::decode_data(&std::vec![0; data_length(HN_TIME_RAIM) - 1]),
         Err(DecodeError::WrongLength { .. })
     ));
     let ha = frame(HA_POSITION_STATUS, &data);
@@ -1089,8 +1272,10 @@ fn a_status_message_of_another_length_is_an_error() {
 #[test]
 fn a_status_message_with_a_bad_checksum_is_a_frame_error() {
     let mut hn = frame(HN_TIME_RAIM, &time_raim_data());
-    let checksum = hn.len() - 3;
-    hn[checksum] ^= 0x80;
+    /// A byte's most significant bit.
+    const TOP_BIT: u8 = 0x80;
+    let checksum = hn.len() - CHECKSUM_FROM_END;
+    hn[checksum] ^= TOP_BIT;
     let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let errors: Vec<_> = hn
         .iter()
@@ -1114,51 +1299,66 @@ fn the_receiver_id_query_is_the_guides() {
 }
 
 /// A receiver ID laid out as p. 129 draws it, its line ends and padding
-/// filling 287 bytes of data, with made-up values.
+/// filling its data, with made-up values.
 #[test]
 fn a_receiver_id_gives_each_line_by_label() {
+    // Each line's value, made up.
+    const COPYRIGHT: &str = "1991-2002 MOTOROLA INC.";
+    const SOFTWARE_PART_NUMBER: &str = "61-G10268A";
+    const SOFTWARE_VERSION: &str = "1";
+    const SOFTWARE_REVISION: &str = "3";
+    const SOFTWARE_DATE: &str = "JAN 22 2002";
+    const MODEL: &str = "P283T12T11";
+    const HARDWARE_PART_NUMBER: &str = "_";
+    const SERIAL_NUMBER: &str = "SYNTHETIC";
+    const MANUFACTURE_DATE: &str = "2B05";
+    /// What ends each line (p. 129).
+    const LINE_END: &[u8] = b"\r\n";
+    /// What fills the data after the lines.
+    const PADDING: u8 = b' ';
     let lines = [
-        "COPYRIGHT 1991-2002 MOTOROLA INC.",
-        "SFTW P/N # 61-G10268A       ",
-        "SOFTWARE VER # 1            ",
-        "SOFTWARE REV # 3            ",
-        "SOFTWARE DATE  JAN 22 2002  ",
-        "MODEL #    P283T12T11       ",
-        "HDWR P/N # _                ",
-        "SERIAL #   SYNTHETIC        ",
-        "MANUFACTUR DATE 2B05        ",
+        std::format!("COPYRIGHT {COPYRIGHT}"),
+        std::format!("SFTW P/N # {SOFTWARE_PART_NUMBER}       "),
+        std::format!("SOFTWARE VER # {SOFTWARE_VERSION}            "),
+        std::format!("SOFTWARE REV # {SOFTWARE_REVISION}            "),
+        std::format!("SOFTWARE DATE  {SOFTWARE_DATE}  "),
+        std::format!("MODEL #    {MODEL}       "),
+        std::format!("HDWR P/N # {HARDWARE_PART_NUMBER}                "),
+        std::format!("SERIAL #   {SERIAL_NUMBER}        "),
+        std::format!("MANUFACTUR DATE {MANUFACTURE_DATE}        "),
     ];
     let text = lines.iter().fold(Vec::new(), |text, line| {
-        Data(text).put(b"\r\n").put(line.as_bytes()).0
+        Data(text).put(LINE_END).put(line.as_bytes()).0
     });
-    let data = Data(text).put(b"\r\n").0;
-    let padding = 287 - data.len();
-    let data = Data(data).put(&std::vec![b' '; padding]).0;
+    let data = Data(text).put(LINE_END).0;
+    let padding = data_length(CJ_RECEIVER_ID) - data.len();
+    let data = Data(data).put(&std::vec![PADDING; padding]).0;
     let cj = frame(CJ_RECEIVER_ID, &data);
-    assert_eq!(cj.len(), 294);
+    assert_eq!(cj.len(), CJ_LENGTH);
     let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
     let mut ids = 0;
     for &byte in &cj {
         if let Some(event) = deframer.push(byte) {
             let id = ReceiverId::decode(event.unwrap()).unwrap();
-            assert_eq!(id.copyright, Some("1991-2002 MOTOROLA INC."));
-            assert_eq!(id.software_part_number, Some("61-G10268A"));
-            assert_eq!(id.software_version, Some("1"));
-            assert_eq!(id.software_revision, Some("3"));
-            assert_eq!(id.software_date, Some("JAN 22 2002"));
-            assert_eq!(id.model, Some("P283T12T11"));
-            assert_eq!(id.hardware_part_number, Some("_"));
-            assert_eq!(id.serial_number, Some("SYNTHETIC"));
-            assert_eq!(id.manufacture_date, Some("2B05"));
+            assert_eq!(id.copyright, Some(COPYRIGHT));
+            assert_eq!(id.software_part_number, Some(SOFTWARE_PART_NUMBER));
+            assert_eq!(id.software_version, Some(SOFTWARE_VERSION));
+            assert_eq!(id.software_revision, Some(SOFTWARE_REVISION));
+            assert_eq!(id.software_date, Some(SOFTWARE_DATE));
+            assert_eq!(id.model, Some(MODEL));
+            assert_eq!(id.hardware_part_number, Some(HARDWARE_PART_NUMBER));
+            assert_eq!(id.serial_number, Some(SERIAL_NUMBER));
+            assert_eq!(id.manufacture_date, Some(MANUFACTURE_DATE));
             assert_eq!(id.text, data.as_slice());
             ids += 1;
         }
     }
     assert_eq!(ids, 1);
-    let blank = ReceiverId::decode_data(&[b' '; 287]).unwrap();
+    let blank = std::vec![PADDING; data_length(CJ_RECEIVER_ID)];
+    let blank = ReceiverId::decode_data(&blank).unwrap();
     assert_eq!(blank.model, None);
     assert!(matches!(
-        ReceiverId::decode_data(&[0; 286]),
+        ReceiverId::decode_data(&std::vec![0; data_length(CJ_RECEIVER_ID) - 1]),
         Err(DecodeError::WrongLength { .. })
     ));
 }
@@ -1167,6 +1367,10 @@ fn a_receiver_id_gives_each_line_by_label() {
 /// answered `1` once saved.
 #[test]
 fn a_save_is_the_cns_manuals() {
+    /// The second value that saves all (p. 76).
+    const SAVE_ALL_ALTERNATE: u8 = 0xA5;
+    /// An answer p. 76 does not give: it gives `0` and `1`.
+    const UNDOCUMENTED_RESULT: u8 = 2;
     let mut out = [0; M12_MAX_COMMAND];
     let length = SaveRequest::All.encode(&mut out).unwrap();
     assert_eq!(
@@ -1174,11 +1378,14 @@ fn a_save_is_the_cns_manuals() {
         [0x40, 0x40, 0x53, 0x6D, 0x01, 0x3F, 0x0D, 0x0A]
     );
     let length = SaveRequest::AllAlternate.encode(&mut out).unwrap();
-    assert_eq!(out[..length], frame(SM_SAVE_CONFIGURATION, &[0xA5]));
+    assert_eq!(
+        out[..length],
+        frame(SM_SAVE_CONFIGURATION, &[SAVE_ALL_ALTERNATE])
+    );
     let answers = [
         frame(SM_SAVE_CONFIGURATION, &[1]),
         frame(SM_SAVE_CONFIGURATION, &[0]),
-        frame(SM_SAVE_CONFIGURATION, &[2]),
+        frame(SM_SAVE_CONFIGURATION, &[UNDOCUMENTED_RESULT]),
     ]
     .concat();
     let mut deframer = Deframer::<M12_MAX_RESPONSE>::new(response_length);
@@ -1198,7 +1405,7 @@ fn a_save_is_the_cns_manuals() {
             Ok(Err(DecodeError::OutOfRange {
                 id: SM_SAVE_CONFIGURATION,
                 field: "result",
-                value: 2,
+                value: UNDOCUMENTED_RESULT.into(),
             })),
         ]
     );
@@ -1366,38 +1573,53 @@ fn a_combined_time_round_trips() {
 /// (p. 141), a 60th second included.
 #[test]
 fn a_combined_time_keeps_to_the_guides_ranges() {
+    /// A year in range, made up.
+    const YEAR: u16 = 2000;
+    // Just past each field's range (p. 141): month 1 to 12, day 1 to
+    // 31, year 1982 to 2100, hours 0 to 23, minutes and seconds 0 to 59,
+    // the GMT offset 0 to 23 hours and 0 to 59 minutes.
+    const MONTH_PAST: u8 = 13;
+    const DAY_PAST: u8 = 32;
+    const YEAR_BEFORE: u16 = 1981;
+    const YEAR_PAST: u16 = 2101;
+    const HOUR_PAST: u8 = 24;
+    const MINUTE_PAST: u8 = 60;
     let refused = |date_time, hours, minutes| {
         CombinedTime::new(date_time, GmtSign::Positive, Hours(hours), Minutes(minutes)).is_none()
     };
-    assert!(refused(date_time(2000, 0, 1, 0, 0, 0), 0, 0));
-    assert!(refused(date_time(2000, 13, 1, 0, 0, 0), 0, 0));
-    assert!(refused(date_time(2000, 1, 0, 0, 0, 0), 0, 0));
-    assert!(refused(date_time(2000, 1, 32, 0, 0, 0), 0, 0));
-    assert!(refused(date_time(1981, 1, 1, 0, 0, 0), 0, 0));
-    assert!(refused(date_time(2101, 1, 1, 0, 0, 0), 0, 0));
-    assert!(refused(date_time(2000, 1, 1, 24, 0, 0), 0, 0));
-    assert!(refused(date_time(2000, 1, 1, 0, 60, 0), 0, 0));
-    assert!(refused(date_time(2000, 1, 1, 0, 0, 60), 0, 0));
-    assert!(refused(date_time(2000, 1, 1, 0, 0, 0), 24, 0));
-    assert!(refused(date_time(2000, 1, 1, 0, 0, 0), 0, 60));
+    assert!(refused(date_time(YEAR, 0, 1, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(YEAR, MONTH_PAST, 1, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(YEAR, 1, 0, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(YEAR, 1, DAY_PAST, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(YEAR_BEFORE, 1, 1, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(YEAR_PAST, 1, 1, 0, 0, 0), 0, 0));
+    assert!(refused(date_time(YEAR, 1, 1, HOUR_PAST, 0, 0), 0, 0));
+    assert!(refused(date_time(YEAR, 1, 1, 0, MINUTE_PAST, 0), 0, 0));
+    assert!(refused(date_time(YEAR, 1, 1, 0, 0, MINUTE_PAST), 0, 0));
+    assert!(refused(date_time(YEAR, 1, 1, 0, 0, 0), HOUR_PAST, 0));
+    assert!(refused(date_time(YEAR, 1, 1, 0, 0, 0), 0, MINUTE_PAST));
 }
 
 /// An `@@Gb` answer out of range names its first such field; the query's
 /// data, as an answer, is out of range at its month.
 #[test]
 fn a_combined_time_out_of_range_is_an_error() {
+    /// The query's every byte (p. 141).
+    const QUERY_BYTE: u8 = 0xFF;
+    /// Where `@@Gb`'s GMT offset sign is (p. 141).
+    const GMT_SIGN: usize = 7;
     assert_eq!(
         CombinedTime::decode_data(&CombinedTime::query_data()),
         Err(DecodeError::OutOfRange {
             id: GB_COMBINED_TIME,
             field: "month",
-            value: 0xFF,
+            value: QUERY_BYTE.into(),
         })
     );
     let mut data = CombinedTime::new(DEFAULT_DATE_TIME, GmtSign::Positive, Hours(0), Minutes(0))
         .unwrap()
         .to_data();
-    data[7] = 1;
+    data[GMT_SIGN] = 1;
     assert_eq!(
         CombinedTime::decode_data(&data),
         Err(DecodeError::OutOfRange {
@@ -1422,13 +1644,18 @@ const UTC_OFFSET: i8 = 16;
 const FRACTION: i32 = -3;
 
 /// The application time of 2016-12-31's leap second.
-fn leap_second_time() -> DateTime {
-    date_time(2016, 12, 31, 23, 59, 60)
-}
+const LEAP_SECOND_TIME: DateTime = DateTime {
+    year: 2016,
+    month: 12,
+    day: 31,
+    hour: 23,
+    minute: 59,
+    second: 60,
+};
 
 /// An `@@Gj`'s data, field by field (p. 153).
 fn leap_second_pending_data() -> Vec<u8> {
-    let time = leap_second_time();
+    let time = LEAP_SECOND_TIME;
     Data::default()
         .put(&BEFORE.to_be_bytes())
         .put(&AFTER.to_be_bytes())
@@ -1527,7 +1754,7 @@ fn a_leap_second_pending_decodes_field_by_field() {
         [Ok(LeapSecondPending {
             present: Seconds(BEFORE),
             future: Seconds(AFTER),
-            application: leap_second_time(),
+            application: LEAP_SECOND_TIME,
             utc_offset: Seconds(UTC_OFFSET),
             utc_offset_fraction: Nanoseconds(FRACTION),
         })]
@@ -1540,7 +1767,9 @@ fn a_leap_second_pending_decodes_field_by_field() {
 fn a_utc_message_of_another_id_or_length_is_an_error() {
     let mut data = leap_second_pending_data();
     assert_eq!(data.len(), data_length(GJ_LEAP_SECOND_PENDING));
-    data[12] = u8::MAX;
+    /// Where `@@Gj`'s application time's minute is (p. 153).
+    const MINUTE: usize = 12;
+    data[MINUTE] = u8::MAX;
     let pending = LeapSecondPending::decode_data(&data).unwrap();
     assert_eq!(pending.application.minute, u8::MAX);
     assert_eq!(
