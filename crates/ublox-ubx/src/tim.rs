@@ -135,6 +135,30 @@ impl TimTp {
     }
 }
 
+coded_type! {
+    /// A survey-in's `valid`: whether its position is valid, of
+    /// `TIM-SVIN` (p. 429; TIM 2.25 p. 166) and `NAV-SVIN` (p. 393),
+    /// "1 = valid, otherwise 0".
+    SurveyValidity {
+        /// 0: not valid.
+        NotValid = 0,
+        /// 1: valid.
+        Valid = 1,
+    }
+}
+
+coded_type! {
+    /// A survey-in's `active`: whether it is in progress, of
+    /// `TIM-SVIN` (p. 429; TIM 2.25 p. 166) and `NAV-SVIN` (p. 393),
+    /// "1 = in-progress, otherwise 0".
+    SurveyActivity {
+        /// 0: not in progress.
+        NotInProgress = 0,
+        /// 1: in progress.
+        InProgress = 1,
+    }
+}
+
 /// `UBX-TIM-SVIN` (section 32.20.5, pp. 428-429; TIM 2.25 section
 /// 3.18.1, p. 166), every field: the survey-in's progress.  The two
 /// documents give the same layout; M8's names its last field
@@ -153,12 +177,10 @@ pub struct TimSvin {
     pub variance: SquareMillimeters,
     /// `obs`: the position observations used.
     pub observations: u32,
-    /// `valid`: the position is valid.  The documents give 1 valid,
-    /// otherwise 0; a byte other than 0 is taken as 1.
-    pub valid: bool,
-    /// `active`: the survey-in is in progress.  The documents give 1 in
-    /// progress, otherwise 0; a byte other than 0 is taken as 1.
-    pub active: bool,
+    /// `valid`: whether the position is valid.
+    pub valid: Coded<SurveyValidity>,
+    /// `active`: whether the survey-in is in progress.
+    pub active: Coded<SurveyActivity>,
 }
 
 impl TimSvin {
@@ -170,8 +192,8 @@ impl TimSvin {
             z: Centimeters(fields.i32(12)),
             variance: SquareMillimeters(fields.u32(16)),
             observations: fields.u32(20),
-            valid: fields.u8(24) != 0,
-            active: fields.u8(25) != 0,
+            valid: Coded::new(fields.u8(24)),
+            active: Coded::new(fields.u8(25)),
         }
     }
 }

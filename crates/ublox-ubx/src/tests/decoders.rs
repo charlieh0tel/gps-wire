@@ -66,6 +66,8 @@ use crate::subframe::Body;
 use crate::subframe::PREAMBLE;
 use crate::subframe::Subframe;
 use crate::subframe::tests::Bits;
+use crate::tim::SurveyActivity;
+use crate::tim::SurveyValidity;
 use crate::tim::TimSvin;
 use crate::tim::TimTp;
 use crate::tim::TimeReferenceSystem;
@@ -1006,6 +1008,33 @@ fn tim_tp_every_field() {
     );
 }
 
+/// A survey-in's `valid` and `active` bytes the documents do not give
+/// (pp. 393 and 429; TIM 2.25 p. 166), which give 1 or 0 alone.
+const SURVEY_UNDOCUMENTED: u8 = 7;
+
+/// A survey-in's `valid` and `active` as sent, 0, 1 and one the
+/// documents do not give.
+const SURVEY_FLAGS: [(u8, Coded<SurveyValidity>, Coded<SurveyActivity>); 3] = [
+    (
+        0,
+        Coded::Known(SurveyValidity::NotValid),
+        Coded::Known(SurveyActivity::NotInProgress),
+    ),
+    (
+        1,
+        Coded::Known(SurveyValidity::Valid),
+        Coded::Known(SurveyActivity::InProgress),
+    ),
+    (
+        SURVEY_UNDOCUMENTED,
+        Coded::Unknown(SURVEY_UNDOCUMENTED),
+        Coded::Unknown(SURVEY_UNDOCUMENTED),
+    ),
+];
+
+/// `TIM-SVIN`'s `valid`, at 24, and `active`, at 25.
+const TIM_SVIN_FLAGS: usize = 24;
+
 /// `TIM-SVIN` (p. 428; TIM 2.25 p. 166), every field; it has no
 /// epoch.
 #[test]
@@ -1017,8 +1046,8 @@ fn tim_svin_every_field() {
         (12, &(-4_i32).to_le_bytes()),
         (16, &5_u32.to_le_bytes()),
         (20, &6_u32.to_le_bytes()),
-        // valid, and active a value the documents do not give.
-        (24, &[1, 7]),
+        // valid, and not in progress.
+        (TIM_SVIN_FLAGS, &[1, 0]),
     ]);
     let survey = decode(TIM_SVIN, &bytes).unwrap();
     assert_eq!(
@@ -1030,18 +1059,24 @@ fn tim_svin_every_field() {
             z: Centimeters(-4),
             variance: SquareMillimeters(5),
             observations: 6,
-            valid: true,
-            active: true,
+            valid: Coded::Known(SurveyValidity::Valid),
+            active: Coded::Known(SurveyActivity::NotInProgress),
         })
     );
     assert_eq!(survey.epoch(), None);
-    let mut bytes = bytes;
-    bytes[24..26].copy_from_slice(&[0, 0]);
-    let Some(Message::TimSvin(survey)) = decode(TIM_SVIN, &bytes) else {
-        panic!();
-    };
-    assert!(!survey.valid && !survey.active);
+    for (byte, valid, active) in SURVEY_FLAGS {
+        let mut bytes = bytes;
+        bytes[TIM_SVIN_FLAGS..][..2].copy_from_slice(&[byte, byte]);
+        let Some(Message::TimSvin(survey)) = decode(TIM_SVIN, &bytes) else {
+            panic!();
+        };
+        assert_eq!((survey.valid, survey.active), (valid, active));
+        assert_eq!((survey.valid.code(), survey.active.code()), (byte, byte));
+    }
 }
+
+/// `NAV-SVIN`'s `valid`, at 36, and `active`, at 37.
+const NAV_SVIN_FLAGS: usize = 36;
 
 /// `NAV-SVIN` (pp. 392-393), every field; it is an epoch's, and of
 /// version 0 alone.
@@ -1057,8 +1092,8 @@ fn nav_svin_every_field() {
         (24, &[(-99_i8).cast_unsigned(), 99, 100]),
         (28, &6_u32.to_le_bytes()),
         (32, &7_u32.to_le_bytes()),
-        // valid a value the document does not give, active.
-        (36, &[8, 1]),
+        // not valid, and in progress.
+        (NAV_SVIN_FLAGS, &[0, 1]),
     ]);
     let survey = decode(NAV_SVIN, &bytes).unwrap();
     assert_eq!(
@@ -1074,17 +1109,20 @@ fn nav_svin_every_field() {
             z_high_precision: TenthMillimeters(100),
             accuracy: TenthMillimeters(6),
             observations: 7,
-            valid: true,
-            active: true,
+            valid: Coded::Known(SurveyValidity::NotValid),
+            active: Coded::Known(SurveyActivity::InProgress),
         })
     );
     assert_eq!(survey.epoch(), Some(Milliseconds(1)));
-    let mut zero = bytes;
-    zero[36..38].copy_from_slice(&[0, 0]);
-    let Some(Message::NavSvin(survey)) = decode(NAV_SVIN, &zero) else {
-        panic!();
-    };
-    assert!(!survey.valid && !survey.active);
+    for (byte, valid, active) in SURVEY_FLAGS {
+        let mut bytes = bytes;
+        bytes[NAV_SVIN_FLAGS..][..2].copy_from_slice(&[byte, byte]);
+        let Some(Message::NavSvin(survey)) = decode(NAV_SVIN, &bytes) else {
+            panic!();
+        };
+        assert_eq!((survey.valid, survey.active), (valid, active));
+        assert_eq!((survey.valid.code(), survey.active.code()), (byte, byte));
+    }
     let mut wrong = bytes;
     wrong[0] = 1;
     assert_eq!(decode(NAV_SVIN, &wrong), None);
