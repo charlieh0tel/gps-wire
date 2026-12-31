@@ -854,6 +854,15 @@ fn a_poll_is_an_empty_frame_or_one_parameter() {
     .encode(&mut out)
     .unwrap();
     assert_eq!(out[..length], frame(CFG_PRT, &[1]));
+    /// UART 2's number (ZED-F9T integration manual, Table 14, p. 26).
+    const UART2: u8 = 2;
+    let length = CfgPrtPoll {
+        port_id: Port::Uart2,
+    }
+    .encode(&mut out)
+    .unwrap();
+    assert_eq!(out[..length], frame(CFG_PRT, &[UART2]));
+    assert_eq!(UartPort::Uart2.code(), UART2);
     let length = CfgMsgPoll { message: NAV_PVT }.encode(&mut out).unwrap();
     assert_eq!(out[..length], frame(CFG_MSG, &[NAV_PVT.class, NAV_PVT.id]));
 }

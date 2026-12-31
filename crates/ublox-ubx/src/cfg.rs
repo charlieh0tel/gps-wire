@@ -207,13 +207,17 @@ impl PortFlags {
 setting_type! {
     /// A port, by its number (section 11, p. 35): `CFG-PRT`'s `PortID`
     /// of its poll (p. 243).  The document reserves the numbers it does
-    /// not list for future use.
+    /// not list for future use; the ZED-F9T integration manual gives 2
+    /// as UART 2 (Table 14, p. 26).
     #[non_exhaustive]
     Port(u8) {
         /// 0: DDC, I2C compatible.
         Ddc = 0,
         /// 1: UART 1.
         Uart1 = 1,
+        /// 2: UART 2, of the ZED-F9T (integration manual Table 14, p.
+        /// 26).
+        Uart2 = 2,
         /// 3: USB.
         Usb = 3,
         /// 4: SPI.
@@ -226,11 +230,14 @@ setting_type! {
     /// 243; TIM 2.25 p. 63), which both send to the integration manual
     /// for the UARTs' numbers.  This document gives a receiver one or
     /// two UARTs (section 11.3, p. 36), and numbers UART 1 alone
-    /// (section 11, p. 35).
+    /// (section 11, p. 35); the ZED-F9T integration manual numbers UART
+    /// 1 and UART 2 (Table 14, p. 26).
     #[non_exhaustive]
     UartPort(u8) {
         /// 1: UART 1.
         Uart1 = 1,
+        /// 2: UART 2, of the ZED-F9T.
+        Uart2 = 2,
     }
 }
 

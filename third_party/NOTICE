@@ -133,6 +133,13 @@ In `u-blox/`.
                              messages, configuration items and signal
                              identifiers.
                              SHA-256 e0050855df585002d84d41b22616b8c1a7dd6682c9219c0e553ccc8da6c626bf.
+  ZED-F9T_IntegrationManual_UBX-21040375.pdf
+                             "ZED-F9T Integration manual",
+                             UBX-21040375 R04, 15 June 2026,
+                             C1-Public.  The port numbers (Table 14),
+                             which the interface descriptions' CFG-PRT
+                             refers to.
+                             SHA-256 1eeeea4bd67e8e7e9c540f2b3cec6898d65f1587f17a6e1ed0522c4bf27a4863.
 
 GPS Directorate
 ---------------

@@ -129,6 +129,8 @@
 //!   UBXDOC-963802114-13231, revision R01.
 //! - TIM 2.20: u-blox F9 TIM 2.20 interface description, UBX-21048598,
 //!   revision R01, cited where it differs from TIM 2.25.
+//! - ZED-F9T integration manual: UBX-21040375 revision R04, for the
+//!   port numbers.
 //! - IS-GPS-200N: the GPS interface specification.
 
 #![no_std]
