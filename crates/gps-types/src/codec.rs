@@ -24,6 +24,10 @@ pub struct NoRoom {
 /// A field's code as sent: one its manual gives a meaning, or one it
 /// does not, given as itself for the caller to judge.  A decoder gives a
 /// code so rather than refuse the message.
+///
+/// [`Coded::new`] makes one from a code.  `Unknown` of a code the manual
+/// gives a meaning, made by hand, is unequal to the `Known` that `new`
+/// makes of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Coded<T> {
     /// A code the manual gives a meaning.
