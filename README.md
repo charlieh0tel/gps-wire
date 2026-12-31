@@ -180,7 +180,7 @@ deframer's buffer, and not decoded.
 | `MGA-INI-POS_LLH` | Initial position assistance | encode | - | 32.15.9.2, p. 329; TIM 2.25 3.12.6.2, pp. 90-91 | **no** |
 | `MON-HW` | Hardware status; antenna status and power as `Coded`, jamming state as sent | - | decode | 32.16.4, pp. 342-343; TIM 2.25 3.13.3, pp. 98-99 | **no** |
 | `MON-RF` | RF information, each band's block (F9); antenna status and power as `Coded`, jamming state as sent | - | decode | TIM 2.25 3.13.9, pp. 103-104 | **no** |
-| `MON-VER` | Receiver and software version | - | decode | 32.16.13, pp. 354-356; TIM 2.25 3.13.15, p. 107 | **no** |
+| `MON-VER` | Receiver and software version; the `PROTVER` extension, either form, as a `mon::ProtocolVersion` | - | decode | 32.16.13, pp. 354-356, and 2.1.3 to 2.2, pp. 5-7; TIM 2.25 3.13.15, p. 107, and 1.2, p. 13 | **no** |
 | `NAV-CLOCK` | Clock solution | - | decode | 32.17.3, p. 359; TIM 2.25 3.14.1, p. 108 | **no** |
 | `NAV-DOP` | Dilution of precision | - | decode | 32.17.6, pp. 361-362; TIM 2.25 3.14.3, p. 109 | NEO-M8T: its values in position hold |
 | `NAV-EOE` | End of epoch | - | decode | 32.17.8, p. 363; TIM 2.25 3.14.4, pp. 109-110 | **no** |
@@ -191,7 +191,7 @@ deframer's buffer, and not decoded.
 | `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398; TIM 2.25 3.14.16, pp. 124-125 | NEO-M8T: the range of `fTOW` |
 | `NAV-TIMELS` | Leap second event information; both sources as `Coded`; the event's date from a GPS, Galileo or `BeiDou` source | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
 | `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401; TIM 2.25 3.14.22, p. 130 | **no** |
-| `RXM-RAWX` | Multi-GNSS raw measurements, both versions; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal`; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
+| `RXM-RAWX` | Multi-GNSS raw measurements, both versions; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal` at a protocol version the caller gives from 27.00, so on no M8; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version; TIM 3.02 3.16.3, p. 145, `sigId` | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
 | `RXM-SFRBX` | Broadcast navigation data subframe; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal` | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |
 | `TIM-SVIN` | Survey-in data; `valid` and `active` as `Coded` | - | decode | 32.20.5, pp. 428-429; TIM 2.25 3.18.1, p. 166 | **no** |
 | `TIM-TP` | Time pulse time data; `qErr` as sent with its validity; `raim`, `timeRefGnss` and `utcStandard` as `Coded` | - | decode | 32.20.8, pp. 432-434; TIM 2.25 3.18.3, pp. 167-169 | **no** |
@@ -303,7 +303,8 @@ In `cns/`, `u-blox/` and `gps.gov/`:
   pyubx2 decodes that the timing manuals do not give.
 - `u-blox-F10-TIM-3.02_InterfaceDescription_UBXDOC-963802114-13212.pdf`:
   *u-blox F10 TIM 3.02 Interface description*, revision R01, the
-  NEO-F10T's: the `CFG-DAT` rotations' configuration items.
+  NEO-F10T's: the `CFG-DAT` rotations' configuration items, the
+  `PROTVER` form, and `RXM-RAWX`'s `sigId`.
 - `NEO-F10T_IntegrationManual_UBX-22018271.pdf`: *NEO-F10T Integration
   manual*, revision R04: its one UART.
 - `ZED-F9T_IntegrationManual_UBX-21040375.pdf`: *ZED-F9T Integration

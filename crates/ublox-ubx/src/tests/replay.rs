@@ -8,7 +8,7 @@ use crate::frame::Deframer;
 use crate::frame::Event;
 use crate::frame::MessageId;
 use crate::frame::Streamer;
-use crate::gnss::Signal;
+use crate::gnss::System;
 use crate::message::ACK_ACK;
 use crate::message::CFG_VALGET;
 use crate::message::MON_VER;
@@ -16,8 +16,10 @@ use crate::message::Message;
 use crate::message::Part;
 use crate::message::RXM_RAWX;
 use crate::message::RXM_SFRBX;
+use crate::mon::ProtocolVersion;
 use crate::rxm::Measurement;
 use crate::rxm::rxm_rawx_length;
+use gps_types::codec::Coded;
 use gps_types::units::Week;
 
 /// A recording and what is in it.
@@ -30,6 +32,11 @@ struct Recording {
     measurements: usize,
     /// Its `MON-VER`'s extension strings, in order.
     extensions: &'static [&'static [u8]],
+    /// The protocol version of its `MON-VER`'s `PROTVER` extension.
+    protocol: ProtocolVersion,
+    /// Whether its `RXM-RAWX` give `sigId`: from protocol version 27.00
+    /// (M8 p. 414; TIM 2.25 p. 155).
+    signaled: bool,
     /// How many of its `RXM-RAWX` have `week` 0.
     unknown_weeks: usize,
 }
@@ -55,6 +62,8 @@ const F9T: Recording = Recording {
         b"NAVIC",
         b"BD=1E01C",
     ],
+    protocol: ProtocolVersion::new(29, 25).unwrap(),
+    signaled: true,
     unknown_weeks: 5,
 };
 
@@ -72,6 +81,8 @@ const M8T: Recording = Recording {
         b"GPS;GLO;GAL;BDS",
         b"SBAS;IMES;QZSS",
     ],
+    protocol: ProtocolVersion::new(22, 0).unwrap(),
+    signaled: false,
     unknown_weeks: 0,
 };
 
@@ -129,6 +140,7 @@ fn every_frame_of_a_recording_is_good_and_decoded() {
                         version.extensions().collect::<Vec<_>>(),
                         recording.extensions
                     );
+                    assert_eq!(version.protocol(), Some(recording.protocol));
                 }
                 Some(Message::RxmRawx(rawx)) => {
                     unknown_weeks += usize::from(rawx.header.week == Week(0));
@@ -142,15 +154,26 @@ fn every_frame_of_a_recording_is_good_and_decoded() {
     }
 }
 
+/// At its protocol version, each of the F9T's measurements names its
+/// signal, and none of the M8T's, every one GPS's.
 #[test]
-fn the_m8ts_measurements_are_gps_l1_ca() {
-    for (id, payload) in frames(M8T.bytes) {
-        if let Some(Message::RxmRawx(rawx)) = Message::parse_payload(id, &payload) {
+fn a_recordings_signals_are_its_protocol_versions() {
+    for recording in [F9T, M8T] {
+        for (id, payload) in frames(recording.bytes) {
+            let Some(Message::RxmRawx(rawx)) = Message::parse_payload(id, &payload) else {
+                continue;
+            };
             for measurement in rawx.measurements() {
-                assert_eq!(rawx.header.signal_kind(&measurement), Some(Signal::GpsL1Ca));
+                let signal = rawx.header.signal_kind(&measurement, recording.protocol);
+                assert_eq!(signal.is_some(), recording.signaled, "{measurement:?}");
             }
         }
     }
+    assert!(
+        whole_measurements(&M8T)
+            .iter()
+            .all(|measurement| measurement.system == Coded::Known(System::Gps))
+    );
 }
 
 /// From a buffer far shorter than its longest `RXM-RAWX`, the

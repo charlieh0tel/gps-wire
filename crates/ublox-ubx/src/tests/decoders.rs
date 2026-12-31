@@ -38,6 +38,7 @@ use crate::mon::AntennaPower;
 use crate::mon::AntennaStatus;
 use crate::mon::JammingState;
 use crate::mon::MonHw;
+use crate::mon::ProtocolVersion;
 use crate::mon::RfBlock;
 use crate::nav::CarrierSolution;
 use crate::nav::CorrectionAge;
@@ -561,6 +562,11 @@ fn rawx_header(measurements: u8) -> [u8; 16] {
     ])
 }
 
+/// The first protocol version whose `RXM-RAWX` gives `sigId` (M8
+/// p. 414; TIM 2.25 p. 155), and the last before it.
+const SIGNAL_PROTOCOL: ProtocolVersion = ProtocolVersion::new(27, 0).unwrap();
+const UNSIGNALED_PROTOCOL: ProtocolVersion = ProtocolVersion::new(26, 99).unwrap();
+
 /// An `RXM-RAWX` block of satellite `id`.
 fn rawx_block(id: u8, track: u8) -> [u8; 32] {
     payload(&[
@@ -619,13 +625,18 @@ fn rxm_rawx_every_field() {
             half_cycle_subtracted: false,
         }
     );
-    assert_eq!(rawx.header.signal_kind(&first), Some(Signal::GpsL2Cl));
+    assert_eq!(
+        rawx.header.signal_kind(&first, SIGNAL_PROTOCOL),
+        Some(Signal::GpsL2Cl)
+    );
+    // Before protocol version 27.00, as on every M8, no `sigId`.
+    assert_eq!(rawx.header.signal_kind(&first, UNSIGNALED_PROTOCOL), None);
     // The first version has no `sigId`.
     let first_version = RxmRawxHeader {
         version: 0,
         ..rawx.header
     };
-    assert_eq!(first_version.signal_kind(&first), None);
+    assert_eq!(first_version.signal_kind(&first, SIGNAL_PROTOCOL), None);
     assert_eq!(second.id, SatelliteId(6));
     assert!(!second.pseudorange_valid);
     assert!(second.carrier_phase_valid && second.half_cycle_valid && second.half_cycle_subtracted);
@@ -766,7 +777,7 @@ fn an_unknown_system_is_as_sent_and_names_no_signal() {
     };
     let measurement = rawx.measurements().next().unwrap();
     assert_eq!(measurement.system, Coded::Unknown(UNKNOWN));
-    assert_eq!(rawx.header.signal_kind(&measurement), None);
+    assert_eq!(rawx.header.signal_kind(&measurement, SIGNAL_PROTOCOL), None);
     let Some(Message::RxmSfrbx(subframe)) = decode(RXM_SFRBX, &sfrbx(UNKNOWN, &[0; 10])) else {
         panic!();
     };
@@ -815,13 +826,66 @@ fn mon_ver_every_field() {
         version.extensions().collect::<Vec<_>>(),
         [FIRMWARE, PROTOCOL, &FULL[..]]
     );
+    assert_eq!(version.protocol(), ProtocolVersion::new(22, 0));
     assert_eq!(Message::MonVer(version).epoch(), None);
     let Some(Message::MonVer(bare)) = decode(MON_VER, &bytes[..40]) else {
         panic!();
     };
     assert_eq!(bare.extensions().count(), 0);
+    assert_eq!(bare.protocol(), None);
     // A part of an extension is not a message's length.
     assert_eq!(Message::parse_payload(MON_VER, &bytes[..41]), None);
+}
+
+/// A protocol version from `MON-VER`'s extension, in both forms the
+/// documents print (M8 pp. 5-6; TIM 2.25 p. 13), and from no other.
+#[test]
+fn protocol_version_from_its_extension() {
+    const SPACED: (&[u8], u8, u8) = (b"PROTVER 15.00", 15, 0);
+    const EQUALED: (&[u8], u8, u8) = (b"PROTVER=18.00", 18, 0);
+    const TIM: (&[u8], u8, u8) = (b"PROTVER=29.25", 29, 25);
+    const MOST: u8 = 99;
+    for (extension, major, minor) in [SPACED, EQUALED, TIM] {
+        let version = ProtocolVersion::parse(extension).unwrap();
+        assert_eq!((version.major(), version.minor()), (major, minor));
+    }
+    for extension in [
+        &b"PROTVER=18.0"[..],
+        b"PROTVER=18.000",
+        b"PROTVER=1.00",
+        b"PROTVER=1x.00",
+        b"PROTVER=18,00",
+        b"PROTVER:18.00",
+        b"protver=18.00",
+        FIRMWARE,
+        b"",
+    ] {
+        assert_eq!(
+            ProtocolVersion::parse(extension),
+            None,
+            "{}",
+            extension.escape_ascii()
+        );
+    }
+    assert!(ProtocolVersion::new(MOST, MOST).is_some());
+    assert_eq!(ProtocolVersion::new(MOST + 1, 0), None);
+    assert_eq!(ProtocolVersion::new(0, MOST + 1), None);
+}
+
+/// Protocol versions ordered major first, the minor's two digits
+/// after: 19.02 before 19.10, which the M8 document's prose writes
+/// 19.1 (pp. 8 and 413).
+#[test]
+fn protocol_versions_in_order() {
+    let ascending = [
+        UNSIGNALED_PROTOCOL,
+        SIGNAL_PROTOCOL,
+        ProtocolVersion::new(27, 1).unwrap(),
+        ProtocolVersion::new(28, 0).unwrap(),
+    ];
+    assert!(ascending.is_sorted());
+    assert!(ascending.windows(2).all(|pair| pair[0] != pair[1]));
+    assert!(ProtocolVersion::parse(b"PROTVER=19.02") < ProtocolVersion::parse(b"PROTVER=19.10"));
 }
 
 /// `MON-RF` (TIM 2.25 pp. 103-104): the header and every field of a

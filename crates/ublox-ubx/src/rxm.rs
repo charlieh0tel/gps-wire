@@ -5,6 +5,7 @@ use crate::fields::Fields;
 use crate::fields::bit_field;
 use crate::gnss::Signal;
 use crate::gnss::System;
+use crate::mon::ProtocolVersion;
 use crate::subframe::WORDS;
 use crate::subframe::Words;
 use crate::units::F32Bits;
@@ -41,6 +42,14 @@ const SFRBX_SIGNALED: u8 = 2;
 /// The first version's byte 13 is reserved (p. 410), and the document
 /// does not say it is 0.
 const RAWX_SIGNALED: u8 = 1;
+/// The first protocol version whose `RXM-RAWX` gives `sigId`: before
+/// it "not supported" (M8 p. 414; TIM 2.25 p. 155; TIM 3.02 p. 145).
+/// The M8 document gives the second version only to protocol versions
+/// 18 to 23.01 (p. 413), so no M8's `RXM-RAWX` gives one.
+const RAWX_SIGNAL_PROTOCOL: ProtocolVersion = ProtocolVersion {
+    major: 27,
+    minor: 0,
+};
 
 /// `freqId`: a GLONASS satellite's frequency slot plus this, 0 to
 /// [`FREQUENCY_MOST`] (pp. 410, 413, 419 and 420).
@@ -139,14 +148,23 @@ impl RxmRawxHeader {
         })
     }
 
-    /// The signal of `measurement`, one of this message's: its
+    /// The signal of `measurement`, one of this message's, from a
+    /// receiver of `protocol`, such as [`MonVer::protocol`]'s: its
     /// [`signal_id`](Measurement::signal_id) with its
     /// [`system`](Measurement::system).  `None` for a message of the
-    /// first version, whose `sigId` is reserved, or a pair TIM 2.25's
-    /// Table 4 does not give.
+    /// first version, whose `sigId` is reserved, a protocol version
+    /// before 27.00, which gives no `sigId`, or a pair TIM 2.25's
+    /// Table 4 does not give.  The message does not carry its protocol
+    /// version.
+    ///
+    /// [`MonVer::protocol`]: crate::mon::MonVer::protocol
     #[must_use]
-    pub const fn signal_kind(&self, measurement: &Measurement) -> Option<Signal> {
-        if self.version < RAWX_SIGNALED {
+    pub fn signal_kind(
+        &self,
+        measurement: &Measurement,
+        protocol: ProtocolVersion,
+    ) -> Option<Signal> {
+        if self.version < RAWX_SIGNALED || protocol < RAWX_SIGNAL_PROTOCOL {
             return None;
         }
         signal_kind(measurement.system, measurement.signal_id)
@@ -245,8 +263,9 @@ pub struct Measurement {
     pub id: SatelliteId,
     /// `sigId`: which of the satellite's signals, as sent, named with
     /// [`Self::system`] by [`RxmRawxHeader::signal_kind`].  The second
-    /// version's, from protocol version 27 (p. 414); reserved in the
-    /// first version and before.
+    /// version's, from protocol version 27 (p. 414; TIM 2.25 p. 155);
+    /// reserved in the first version, and not supported before 27, so
+    /// on no M8 (p. 413).
     pub signal_id: u8,
     /// `freqId`: a GLONASS satellite's frequency slot plus 7.
     pub frequency: u8,
