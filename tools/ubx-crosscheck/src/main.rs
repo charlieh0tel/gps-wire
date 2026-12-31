@@ -760,7 +760,7 @@ fn main() -> ExitCode {
     let mut random = Random(seed);
     let mut out = BufWriter::new(io::stdout().lock());
     let mut frame = vec![0; OVERHEAD + PAYLOAD_MOST];
-    for (id, length) in MESSAGES {
+    for &(id, length) in MESSAGES {
         let name = NAMES
             .iter()
             .find_map(|&(known, name)| (known == id).then_some(name))
