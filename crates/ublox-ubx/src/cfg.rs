@@ -1557,6 +1557,11 @@ pub struct CfgDat {
     /// `CFG-NAVSPG-USRDAT_ROTX` (section 5.10, p. 258), whose unit is
     /// arc seconds (p. 239), as X20 HPG 2.12 gives it too (p. 235);
     /// F10 TIM 3.02 maps it the same (p. 208), in arc seconds (p. 194).
+    ///
+    /// Bench observation, LEA-M8T, TIM 1.10, protocol 22.00: arc
+    /// seconds, accepted to 20, not milli-arc seconds.  A WGS84 datum
+    /// with `rotZ` 19.0 was acknowledged and moved `NAV-POSLLH`'s
+    /// longitude by 19.01 arc seconds; with 21.0 it was refused.
     pub rotation_x: F32Bits<unit::ArcSecond>,
     /// `rotY`.
     pub rotation_y: F32Bits<unit::ArcSecond>,
