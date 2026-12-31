@@ -314,3 +314,121 @@ fn each_named_key_is_its_types_size() {
         }
     }
 }
+
+/// Each named key and its ID as TIM 2.25's configuration reference
+/// prints it (section 5.9), by page, transcribed from the document and
+/// not from the keys.
+const KEY_IDS: [(ConfigKey, u32); 84] = [
+    // p. 232
+    (ConfigKey::SIGNAL_GPS_ENA, 0x1031_001f),
+    (ConfigKey::SIGNAL_GPS_L1CA_ENA, 0x1031_0001),
+    (ConfigKey::SIGNAL_GPS_L2C_ENA, 0x1031_0003),
+    (ConfigKey::SIGNAL_GPS_L5_ENA, 0x1031_0004),
+    (ConfigKey::SIGNAL_GAL_ENA, 0x1031_0021),
+    (ConfigKey::SIGNAL_GAL_E1_ENA, 0x1031_0007),
+    (ConfigKey::SIGNAL_GAL_E5A_ENA, 0x1031_0009),
+    (ConfigKey::SIGNAL_GAL_E5B_ENA, 0x1031_000a),
+    (ConfigKey::SIGNAL_BDS_ENA, 0x1031_0022),
+    (ConfigKey::SIGNAL_BDS_B1_ENA, 0x1031_000d),
+    (ConfigKey::SIGNAL_BDS_B1C_ENA, 0x1031_000f),
+    (ConfigKey::SIGNAL_BDS_B2_ENA, 0x1031_000e),
+    (ConfigKey::SIGNAL_BDS_B2A_ENA, 0x1031_0028),
+    (ConfigKey::SIGNAL_QZSS_ENA, 0x1031_0024),
+    (ConfigKey::SIGNAL_QZSS_L1CA_ENA, 0x1031_0012),
+    (ConfigKey::SIGNAL_QZSS_L2C_ENA, 0x1031_0015),
+    (ConfigKey::SIGNAL_QZSS_L5_ENA, 0x1031_0017),
+    // p. 204
+    (ConfigKey::MSGOUT_UBX_NAV_PVT_UART1, 0x2091_0007),
+    (ConfigKey::MSGOUT_UBX_NAV_PVT_USB, 0x2091_0009),
+    // p. 207
+    (ConfigKey::MSGOUT_UBX_RXM_RAWX_UART1, 0x2091_02a5),
+    (ConfigKey::MSGOUT_UBX_RXM_RAWX_USB, 0x2091_02a7),
+    // p. 208
+    (ConfigKey::MSGOUT_UBX_RXM_SFRBX_UART1, 0x2091_0232),
+    (ConfigKey::MSGOUT_UBX_RXM_SFRBX_USB, 0x2091_0234),
+    // p. 228
+    (ConfigKey::RATE_MEAS, 0x3021_0001),
+    (ConfigKey::RATE_NAV, 0x3021_0002),
+    (ConfigKey::RATE_TIMEREF, 0x2021_0003),
+    // p. 238
+    (ConfigKey::UART1_BAUDRATE, 0x4052_0001),
+    // p. 239
+    (ConfigKey::UART1OUTPROT_UBX, 0x1074_0001),
+    (ConfigKey::UART1OUTPROT_NMEA, 0x1074_0002),
+    // p. 242
+    (ConfigKey::USBOUTPROT_UBX, 0x1078_0001),
+    (ConfigKey::USBOUTPROT_NMEA, 0x1078_0002),
+    // p. 233
+    (ConfigKey::TMODE_MODE, 0x2003_0001),
+    (ConfigKey::TMODE_POS_TYPE, 0x2003_0002),
+    (ConfigKey::TMODE_ECEF_X, 0x4003_0003),
+    (ConfigKey::TMODE_ECEF_Y, 0x4003_0004),
+    // p. 234
+    (ConfigKey::TMODE_ECEF_Z, 0x4003_0005),
+    (ConfigKey::TMODE_ECEF_X_HP, 0x2003_0006),
+    (ConfigKey::TMODE_ECEF_Y_HP, 0x2003_0007),
+    (ConfigKey::TMODE_ECEF_Z_HP, 0x2003_0008),
+    (ConfigKey::TMODE_LAT, 0x4003_0009),
+    (ConfigKey::TMODE_LON, 0x4003_000a),
+    (ConfigKey::TMODE_HEIGHT, 0x4003_000b),
+    (ConfigKey::TMODE_LAT_HP, 0x2003_000c),
+    (ConfigKey::TMODE_LON_HP, 0x2003_000d),
+    (ConfigKey::TMODE_HEIGHT_HP, 0x2003_000e),
+    (ConfigKey::TMODE_FIXED_POS_ACC, 0x4003_000f),
+    (ConfigKey::TMODE_SVIN_MIN_DUR, 0x4003_0010),
+    (ConfigKey::TMODE_SVIN_ACC_LIMIT, 0x4003_0011),
+    // p. 235
+    (ConfigKey::TP_PULSE_DEF, 0x2005_0023),
+    (ConfigKey::TP_PULSE_LENGTH_DEF, 0x2005_0030),
+    (ConfigKey::TP_ANT_CABLEDELAY, 0x3005_0001),
+    (ConfigKey::TP_PERIOD_TP1, 0x4005_0002),
+    (ConfigKey::TP_PERIOD_LOCK_TP1, 0x4005_0003),
+    (ConfigKey::TP_FREQ_TP1, 0x4005_0024),
+    (ConfigKey::TP_FREQ_LOCK_TP1, 0x4005_0025),
+    (ConfigKey::TP_LEN_TP1, 0x4005_0004),
+    (ConfigKey::TP_LEN_LOCK_TP1, 0x4005_0005),
+    (ConfigKey::TP_DUTY_TP1, 0x5005_002a),
+    (ConfigKey::TP_DUTY_LOCK_TP1, 0x5005_002b),
+    (ConfigKey::TP_USER_DELAY_TP1, 0x4005_0006),
+    (ConfigKey::TP_TP1_ENA, 0x1005_0007),
+    (ConfigKey::TP_SYNC_GNSS_TP1, 0x1005_0008),
+    (ConfigKey::TP_USE_LOCKED_TP1, 0x1005_0009),
+    (ConfigKey::TP_ALIGN_TO_TOW_TP1, 0x1005_000a),
+    // p. 236
+    (ConfigKey::TP_POL_TP1, 0x1005_000b),
+    (ConfigKey::TP_TIMEGRID_TP1, 0x2005_000c),
+    (ConfigKey::TP_PERIOD_TP2, 0x4005_000d),
+    (ConfigKey::TP_PERIOD_LOCK_TP2, 0x4005_000e),
+    (ConfigKey::TP_FREQ_TP2, 0x4005_0026),
+    (ConfigKey::TP_FREQ_LOCK_TP2, 0x4005_0027),
+    (ConfigKey::TP_LEN_TP2, 0x4005_000f),
+    (ConfigKey::TP_LEN_LOCK_TP2, 0x4005_0010),
+    (ConfigKey::TP_DUTY_TP2, 0x5005_002c),
+    (ConfigKey::TP_DUTY_LOCK_TP2, 0x5005_002d),
+    (ConfigKey::TP_USER_DELAY_TP2, 0x4005_0011),
+    (ConfigKey::TP_TP2_ENA, 0x1005_0012),
+    (ConfigKey::TP_SYNC_GNSS_TP2, 0x1005_0013),
+    (ConfigKey::TP_USE_LOCKED_TP2, 0x1005_0014),
+    (ConfigKey::TP_ALIGN_TO_TOW_TP2, 0x1005_0015),
+    (ConfigKey::TP_POL_TP2, 0x1005_0016),
+    // p. 237
+    (ConfigKey::TP_TIMEGRID_TP2, 0x2005_0017),
+    (ConfigKey::TP_DRSTR_TP1, 0x2005_0035),
+    (ConfigKey::TP_DRSTR_TP2, 0x2005_0036),
+    (ConfigKey::TP_MSG_ALWAYS, 0x1005_0037),
+];
+
+/// Each named key is the ID the document prints for it, and no two are
+/// the same.
+#[test]
+fn a_named_key_is_its_documented_id() {
+    for (key, id) in KEY_IDS {
+        assert_eq!(key.0, id, "{key:?}");
+    }
+    for (index, (key, _)) in KEY_IDS.iter().enumerate() {
+        assert!(
+            KEY_IDS[index + 1..].iter().all(|(other, _)| other != key),
+            "{key:?}"
+        );
+    }
+}

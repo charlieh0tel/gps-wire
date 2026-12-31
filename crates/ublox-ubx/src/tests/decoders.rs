@@ -294,6 +294,32 @@ fn nav_pvt_every_field() {
     }
 }
 
+/// `NAV-PVT`'s `flags3` bits 13, `authTime`, and 14, `nmaFixStatus`
+/// (TIM 2.25 p. 116): each of the four combinations, apart.
+#[test]
+fn nav_pvt_authentication_bits() {
+    // NAV-PVT's length (p. 375), where `flags3` is (p. 376; TIM 2.25
+    // p. 116), and its two bits.
+    const LENGTH: usize = 92;
+    const FLAGS3: usize = 78;
+    const TIME_AUTHENTICATED: u16 = 1 << 13;
+    const NMA_VERIFIED: u16 = 1 << 14;
+    for (time, nma) in [(false, false), (true, false), (false, true), (true, true)] {
+        let flags3 = if time { TIME_AUTHENTICATED } else { 0 } | if nma { NMA_VERIFIED } else { 0 };
+        let mut bytes = [0; LENGTH];
+        bytes[FLAGS3..FLAGS3 + size_of::<u16>()].copy_from_slice(&flags3.to_le_bytes());
+        let Some(Message::NavPvt(pvt)) = decode(NAV_PVT, &bytes) else {
+            panic!();
+        };
+        assert_eq!(
+            (pvt.time_authenticated, pvt.nma_fix_verified),
+            (time, nma),
+            "{flags3:#06x}"
+        );
+        assert!(!pvt.position_invalid);
+    }
+}
+
 /// `NAV-TIMEGPS` (p. 397): the raw week and offset, each validity bit
 /// on its own.
 #[test]

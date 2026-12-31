@@ -9,7 +9,9 @@ use crate::gnss::System;
 use gps_types::codec::Code;
 use gps_types::codec::Coded;
 
-/// Every system, in `gnssId` order from 0.
+/// Every system, in `gnssId` order from 0, as TIM 2.25's Table 1
+/// prints them (p. 16), and IMES, 4, as the M8 document's appendix A
+/// does (p. 446).
 const SYSTEMS: [System; 8] = [
     System::Gps,
     System::Sbas,
@@ -72,4 +74,58 @@ fn a_sig_id_names_a_signal_only_with_its_system() {
             Some(Signal::NavIcL5A),
         ]
     );
+}
+
+/// Table 4's pairs, `gnssId` and `sigId`, and each one's signal, by
+/// page, transcribed from the document and not from [`Signal`].
+const TABLE_4: [(u8, u8, Signal); SIGNALS] = [
+    // p. 17
+    (0, 0, Signal::GpsL1Ca),
+    (0, 3, Signal::GpsL2Cl),
+    (0, 4, Signal::GpsL2Cm),
+    (0, 6, Signal::GpsL5I),
+    (0, 7, Signal::GpsL5Q),
+    (1, 0, Signal::SbasL1Ca),
+    (2, 0, Signal::GalileoE1C),
+    (2, 1, Signal::GalileoE1B),
+    (2, 3, Signal::GalileoE5aI),
+    (2, 4, Signal::GalileoE5aQ),
+    (2, 5, Signal::GalileoE5bI),
+    (2, 6, Signal::GalileoE5bQ),
+    (2, 8, Signal::GalileoE6B),
+    (2, 9, Signal::GalileoE6C),
+    (2, 10, Signal::GalileoE6A),
+    (3, 0, Signal::BeiDouB1iD1),
+    (3, 1, Signal::BeiDouB1iD2),
+    (3, 2, Signal::BeiDouB2iD1),
+    (3, 3, Signal::BeiDouB2iD2),
+    (3, 4, Signal::BeiDouB3iD1),
+    (3, 10, Signal::BeiDouB3iD2),
+    (3, 5, Signal::BeiDouB1cPilot),
+    // p. 18
+    (3, 6, Signal::BeiDouB1cData),
+    (3, 7, Signal::BeiDouB2aPilot),
+    (3, 8, Signal::BeiDouB2aData),
+    (5, 0, Signal::QzssL1Ca),
+    (5, 1, Signal::QzssL1s),
+    (5, 4, Signal::QzssL2Cm),
+    (5, 5, Signal::QzssL2Cl),
+    (5, 8, Signal::QzssL5I),
+    (5, 9, Signal::QzssL5Q),
+    (6, 0, Signal::GlonassL1Of),
+    (6, 2, Signal::GlonassL2Of),
+    (7, 0, Signal::NavIcL5A),
+];
+
+/// Each of Table 4's pairs names the signal the document prints for
+/// it, and the signal gives the pair back.
+#[test]
+fn a_sig_id_is_its_documented_signal() {
+    for (system, value, signal) in TABLE_4 {
+        let Coded::Known(system) = Coded::<System>::new(system) else {
+            panic!("{signal:?}");
+        };
+        assert_eq!(Signal::new(system, value), Some(signal), "{signal:?}");
+        assert_eq!((signal.system(), signal.value()), (system, value));
+    }
 }
