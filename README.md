@@ -189,7 +189,7 @@ deframer's buffer, and not decoded.
 | `NAV-SAT` | Satellite information, `gnssId` as a `gnss::System` as sent, health as `Coded`, quality and orbit source as sent | - | decode, whole or streamed | 32.17.20, pp. 381-383; TIM 2.25 3.14.10, pp. 117-118 | **no** |
 | `NAV-SVIN` | Survey-in data, version 0 (M8 high precision products); `valid` and `active` as `Coded` | - | decode | 32.17.26, pp. 392-393; not in TIM 2.25 or 2.20 | **no** |
 | `NAV-TIMEGPS` | GPS time solution | - | decode | 32.17.30, pp. 397-398; TIM 2.25 3.14.16, pp. 124-125 | NEO-M8T: the range of `fTOW` |
-| `NAV-TIMELS` | Leap second event information; both sources as `Coded` | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
+| `NAV-TIMELS` | Leap second event information; both sources as `Coded`; the event's date from a GPS, Galileo or `BeiDou` source | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
 | `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401; TIM 2.25 3.14.22, p. 130 | **no** |
 | `RXM-RAWX` | Multi-GNSS raw measurements, both versions; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal`; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
 | `RXM-SFRBX` | Broadcast navigation data subframe; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal` | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |

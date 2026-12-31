@@ -389,8 +389,11 @@ const TIMELS_VERSION: u8 = 0;
 /// `NAV-TIMELS`'s `valid` bits (p. 400).
 const TIMELS_COUNT_VALID: u32 = 0;
 const TIMELS_EVENT_VALID: u32 = 1;
-/// `dateOfLsGpsDn` runs from 1, Sunday, to 7, Saturday (p. 399).
+/// `dateOfLsGpsDn` of a GPS or Galileo source runs from 1, Sunday, to
+/// 7, Saturday, and of a `BeiDou` source from 0, Sunday, to 6, Saturday
+/// (p. 399; TIM 2.25 p. 126).
 const DAYS: RangeInclusive<DayOfWeek<u16>> = DayOfWeek(1)..=DayOfWeek(7);
+const BEIDOU_DAYS: RangeInclusive<DayOfWeek<u16>> = DayOfWeek(0)..=DayOfWeek(6);
 
 coded_type! {
     /// `NAV-TIMELS`'s `srcOfCurrLs`: where the count of leap seconds
@@ -450,7 +453,12 @@ pub enum LeapChange {
     Remove,
 }
 
-/// A leap second as `UBX-NAV-TIMELS` announces it (p. 399).
+/// A leap second as `UBX-NAV-TIMELS` announces it (p. 399; TIM 2.25
+/// pp. 125-126).
+///
+/// Many sources send the event's week in eight bits, which the
+/// receiver resolves; of a past event more than 256 weeks gone,
+/// `week` and `until` may be wrong (TIM 2.25 p. 125).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LeapNotice {
     /// `lsChange`: which way.
@@ -458,13 +466,10 @@ pub struct LeapNotice {
     /// `timeToLsEvent`: seconds until it, zero or less once it has
     /// come.
     pub until: Seconds<i32>,
-    /// `dateOfLsGpsWn`: the week of the day it ends.  Whether this is
-    /// the week in full or the eight bits a satellite sends, the M8
-    /// document does not say.  TIM 2.25 (p. 125) says an upcoming
-    /// event's week is resolved, and a past one's may be wrong once
-    /// more than 256 weeks have passed.
+    /// `dateOfLsGpsWn`: the GPS week, in full, of the day it ends.
     pub week: Week<u16>,
-    /// `dateOfLsGpsDn`: that day, 1 for Sunday to 7 for Saturday.
+    /// `dateOfLsGpsDn`: that day, 1 for Sunday to 7 for Saturday; a
+    /// `BeiDou` source's, 0 for Sunday to 6 for Saturday, plus 1.
     pub day: DayOfWeek<u16>,
 }
 
@@ -490,11 +495,14 @@ pub struct NavTimeLs {
     pub change_source: Coded<LeapChangeSource>,
     /// `lsChange`: the leap second's step, -1, 0 or 1.
     pub change: i8,
-    /// `timeToLsEvent`.
+    /// `timeToLsEvent`.  Of a past event more than 256 weeks gone, it
+    /// may be wrong (TIM 2.25 p. 125).
     pub until: Seconds<i32>,
-    /// `dateOfLsGpsWn`.
+    /// `dateOfLsGpsWn`: the GPS week, in full, resolved from the eight
+    /// bits many sources send.  Of a past event more than 256 weeks
+    /// gone, it may be wrong (TIM 2.25 p. 125).
     pub event_week: Week<u16>,
-    /// `dateOfLsGpsDn`.
+    /// `dateOfLsGpsDn`, numbered as its source numbers it.
     pub event_day: DayOfWeek<u16>,
     /// `valid` bit 0, `validCurrLs`.
     pub count_valid: bool,
@@ -520,21 +528,24 @@ impl NavTimeLs {
     }
 
     /// `currLs`; `None` without `validCurrLs`, and when its source is
-    /// the firmware's built-in value or unknown.
+    /// the firmware's built-in value, which "can be outdated", unknown,
+    /// or a code the documents do not give (p. 398; TIM 2.25 p. 126).
     #[must_use]
     pub const fn count(&self) -> Option<Seconds<i8>> {
         match self.count_source {
             _ if !self.count_valid => None,
-            Coded::Known(LeapCountSource::Default | LeapCountSource::Unknown) => None,
-            _ => Some(self.current),
+            Coded::Known(LeapCountSource::Default | LeapCountSource::Unknown)
+            | Coded::Unknown(_) => None,
+            Coded::Known(_) => Some(self.current),
         }
     }
 
-    /// The leap second announced or last seen; `None` without
-    /// `validTimeToLsEvent`, with an `lsChange` that is not one second
-    /// either way, with a day outside 1 to 7, and from a source whose
-    /// week and day are not GPS's: a source other than GPS and Galileo,
-    /// whose week is GPS's less a multiple of 256 (p. 399).
+    /// The leap second announced or last seen (p. 399; TIM 2.25 p.
+    /// 126); `None` without `validTimeToLsEvent`, with an `lsChange`
+    /// that is not one second either way, and from a source whose
+    /// `dateOfLsGpsDn` the documents do not number: one other than
+    /// GPS, Galileo and `BeiDou`.  `None` too with a day outside its
+    /// source's numbering.
     #[must_use]
     pub fn notice(&self) -> Option<LeapNotice> {
         let change = match self.change {
@@ -542,17 +553,20 @@ impl NavTimeLs {
             -1 => LeapChange::Remove,
             _ => return None,
         };
-        let dated = self.event_valid
-            && matches!(
-                self.change_source,
-                Coded::Known(LeapChangeSource::Gps | LeapChangeSource::Galileo)
-            )
-            && DAYS.contains(&self.event_day);
-        dated.then_some(LeapNotice {
+        let day = match self.change_source {
+            Coded::Known(LeapChangeSource::Gps | LeapChangeSource::Galileo) => {
+                DAYS.contains(&self.event_day).then_some(self.event_day)
+            }
+            Coded::Known(LeapChangeSource::BeiDou) => BEIDOU_DAYS
+                .contains(&self.event_day)
+                .then(|| DayOfWeek(self.event_day.0 + 1)),
+            _ => None,
+        }?;
+        self.event_valid.then_some(LeapNotice {
             change,
             until: self.until,
             week: self.event_week,
-            day: self.event_day,
+            day,
         })
     }
 }
