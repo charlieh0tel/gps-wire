@@ -103,8 +103,10 @@ use crate::message::SYSTEM_SBAS;
 use crate::message::TIM_TP;
 use crate::mga::INI_POS_LLH_LENGTH;
 use crate::mga::MgaIniPosLlh;
+use crate::units::BitsPerSecond;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
+use crate::units::EightBytes;
 use crate::units::F32Bits;
 use crate::units::F64Bits;
 use crate::units::HundredNanodegrees;
@@ -118,6 +120,13 @@ use gps_types::units::Milliseconds;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;
 use gps_types::units::Tenths;
+
+/// `CFG-PRT`'s baud rate, in `PRT`.
+const BAUD_RATE: BitsPerSecond = BitsPerSecond(115_200);
+/// `txReady`'s `thres`, its widest value, and that value placed in bits
+/// 7 to 15 (p. 244).
+const WIDEST_THRESHOLD: EightBytes = EightBytes(0x1ff);
+const WIDEST_THRESHOLD_BITS: u16 = 0xff80;
 
 /// The frames, as hex.
 const PRT: &str =
@@ -304,7 +313,7 @@ fn the_set_up_frames_are_reproduced() {
                 mode: UartMode::EIGHT_BITS
                     .union(UartMode::NO_PARITY)
                     .union(UartMode::ONE_STOP_BIT),
-                baud_rate: 115_200,
+                baud_rate: BAUD_RATE,
                 input_protocols: Protocols::UBX,
                 output_protocols: Protocols::UBX,
                 flags: PortFlags::NONE,
@@ -498,6 +507,18 @@ fn the_set_up_frames_are_reproduced() {
             .encode(out)
         },
         CFG,
+    );
+}
+
+#[test]
+fn a_tx_ready_threshold_is_its_nine_bits() {
+    assert_eq!(
+        TxReady::threshold(WIDEST_THRESHOLD).0,
+        WIDEST_THRESHOLD_BITS
+    );
+    assert_eq!(
+        TxReady::threshold(EightBytes(WIDEST_THRESHOLD.0 + 1)),
+        TxReady::NONE
     );
 }
 

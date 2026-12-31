@@ -34,8 +34,10 @@ use crate::message::CFG_RATE;
 use crate::message::CFG_RXM;
 use crate::message::CFG_TMODE2;
 use crate::message::CFG_TP5;
+use crate::units::BitsPerSecond;
 use crate::units::Centimeters;
 use crate::units::CentimetersPerSecond;
+use crate::units::EightBytes;
 use crate::units::F32Bits;
 use crate::units::F64Bits;
 use crate::units::Meters;
@@ -121,11 +123,11 @@ impl TxReady {
         Self((pin as u16 & TX_READY_PIN_MASK) << TX_READY_PIN_SHIFT)
     }
 
-    /// `thres`: the pin goes active at this many times 8 bytes pending,
-    /// its low nine bits.
+    /// `thres`: the pin goes active at this many bytes pending, its low
+    /// nine bits.
     #[must_use]
-    pub const fn threshold(eights: u16) -> Self {
-        Self((eights & TX_READY_THRESHOLD_MASK) << TX_READY_THRESHOLD_SHIFT)
+    pub const fn threshold(pending: EightBytes) -> Self {
+        Self((pending.0 & TX_READY_THRESHOLD_MASK) << TX_READY_THRESHOLD_SHIFT)
     }
 }
 
@@ -204,8 +206,8 @@ pub struct CfgPrt {
     pub tx_ready: TxReady,
     /// `mode`.
     pub mode: UartMode,
-    /// `baudRate`, in bits a second.
-    pub baud_rate: u32,
+    /// `baudRate`.
+    pub baud_rate: BitsPerSecond,
     /// `inProtoMask`.
     pub input_protocols: Protocols,
     /// `outProtoMask`.
@@ -220,7 +222,7 @@ impl Encode for CfgPrt {
             payload.u8(0, self.port_id);
             payload.u16(2, self.tx_ready.0);
             payload.u32(4, self.mode.0);
-            payload.u32(8, self.baud_rate);
+            payload.u32(8, self.baud_rate.0);
             payload.u16(12, self.input_protocols.0);
             payload.u16(14, self.output_protocols.0);
             payload.u16(16, self.flags.0);
