@@ -192,7 +192,7 @@ deframer's buffer, and not decoded.
 | `NAV-TIMELS` | Leap second event information; both sources as `Coded`; the event's date from a GPS, Galileo or `BeiDou` source | - | decode | 32.17.31, pp. 398-400; TIM 2.25 3.14.17, pp. 125-126 | **no** |
 | `NAV-VELECEF` | Velocity solution in ECEF | - | decode | 32.17.33, p. 401; TIM 2.25 3.14.22, p. 130 | **no** |
 | `RXM-RAWX` | Multi-GNSS raw measurements, both versions; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal` at a protocol version the caller gives from 27.00, so on no M8; the standard deviations' indexes as sent, and in mm, thousandths of a cycle and mHz | - | decode, whole or streamed | 32.18.4, pp. 409-414; TIM 2.25 3.16.4.1, pp. 154-155, the second version; TIM 3.02 3.16.3, p. 145, `sigId` | ZED-F9T-20B: its epochs after a `CFG-SIGNAL` change |
-| `RXM-SFRBX` | Broadcast navigation data subframe; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal` | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158 | **no** |
+| `RXM-SFRBX` | Broadcast navigation data subframe, versions 1 and 2; `gnssId` as a `gnss::System` as sent, `sigId` with it a `gnss::Signal`; another version's fields as sent, of no slot, signal or subframe | - | decode | 32.18.7, pp. 419-420; TIM 2.25 3.16.7, pp. 157-158; TIM 3.02 3.16.5, p. 146, `sigId` | **no** |
 | `TIM-SVIN` | Survey-in data; `valid` and `active` as `Coded` | - | decode | 32.20.5, pp. 428-429; TIM 2.25 3.18.1, p. 166 | **no** |
 | `TIM-TP` | Time pulse time data; `qErr` as sent with its validity; `raim`, `timeRefGnss` and `utcStandard` as `Coded` | - | decode | 32.20.8, pp. 432-434; TIM 2.25 3.18.3, pp. 167-169 | **no** |
 
@@ -304,7 +304,7 @@ In `cns/`, `u-blox/` and `gps.gov/`:
 - `u-blox-F10-TIM-3.02_InterfaceDescription_UBXDOC-963802114-13212.pdf`:
   *u-blox F10 TIM 3.02 Interface description*, revision R01, the
   NEO-F10T's: the `CFG-DAT` rotations' configuration items, the
-  `PROTVER` form, and `RXM-RAWX`'s `sigId`.
+  `PROTVER` form, and `RXM-RAWX`'s and `RXM-SFRBX`'s `sigId`.
 - `NEO-F10T_IntegrationManual_UBX-22018271.pdf`: *NEO-F10T Integration
   manual*, revision R04: its one UART.
 - `ZED-F9T_IntegrationManual_UBX-21040375.pdf`: *ZED-F9T Integration

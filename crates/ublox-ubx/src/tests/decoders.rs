@@ -735,12 +735,16 @@ fn rxm_sfrbx_gives_a_gps_subframe() {
     }
     // Of the second version, only L1 C/A's, sigId 0: a GPS message of
     // ten words on another signal is no LNAV subframe.  The first
-    // version has no sigId, its byte 2 reserved, and is taken.
+    // version has no sigId, its byte 2 reserved, and is taken.  The
+    // documents give no other version (pp. 419-420).
     let cases = [
         (2, 0, true, Some(Signal::GpsL1Ca)),
         (2, 3, false, Some(Signal::GpsL2Cl)),
         (2, 4, false, Some(Signal::GpsL2Cm)),
         (1, 3, true, None),
+        (1, 0, true, None),
+        (0, 0, false, None),
+        (3, 0, false, None),
     ];
     for (version, signal, taken, kind) in cases {
         let mut bytes = sfrbx(0, &words);
@@ -1234,5 +1238,49 @@ fn a_glonass_frequency_slot_is_its_freq_id_less_7() {
             panic!();
         };
         assert_eq!(subframe.glonass_slot(), slot, "{system:?} {frequency}");
+    }
+}
+
+/// `RXM-SFRBX` of a version the documents do not give, 0 or 3, its
+/// fields as sent but no slot, signal or subframe made of them; of
+/// version 1 or 2, each (pp. 419-420).
+#[test]
+fn rxm_sfrbx_of_a_version_not_given() {
+    // Where the header's `freqId` and `version` are (p. 420).
+    const FREQUENCY_AT: usize = 3;
+    const VERSION_AT: usize = 6;
+    const GIVEN: [u8; 2] = [1, 2];
+    const NOT_GIVEN: [u8; 2] = [0, 3];
+    // freqId 7, slot 0.
+    const FREQUENCY: u8 = 7;
+    const GLONASS_SLOT: i8 = 0;
+    let words = Bits::new().head(1).words();
+    for version in GIVEN.into_iter().chain(NOT_GIVEN) {
+        let given = GIVEN.contains(&version);
+        let mut gps = sfrbx(System::Gps.code(), &words);
+        gps[VERSION_AT] = version;
+        let Some(Message::RxmSfrbx(gps)) = decode(RXM_SFRBX, &gps) else {
+            panic!("{version}");
+        };
+        assert_eq!(gps.version, version);
+        assert_eq!(gps.words().collect::<Vec<_>>(), words);
+        assert_eq!(gps.gps_words().is_some(), given, "{version}");
+        assert_eq!(
+            gps.signal_kind(),
+            (version == GIVEN[1]).then_some(Signal::GpsL1Ca),
+            "{version}"
+        );
+        let mut glonass = sfrbx(System::Glonass.code(), &words);
+        glonass[VERSION_AT] = version;
+        glonass[FREQUENCY_AT] = FREQUENCY;
+        let Some(Message::RxmSfrbx(glonass)) = decode(RXM_SFRBX, &glonass) else {
+            panic!("{version}");
+        };
+        assert_eq!(glonass.frequency, FREQUENCY);
+        assert_eq!(
+            glonass.glonass_slot(),
+            given.then_some(GLONASS_SLOT),
+            "{version}"
+        );
     }
 }
