@@ -39,8 +39,8 @@ far as the messages below go.  Each part was checked against:
   interface description for every message it gives, the TIM 2.20 one
   where it differs, the F10 TIM 3.02 and X20 HPG 2.12 ones and the
   ZED-F9T and NEO-F10T integration manuals where the code cites them,
-  and bench observations of a NEO-M8T and a ZED-F9T-20B where its
-  documentation says so.  The specification says only what a frame
+  and bench observations of a NEO-M8T, a LEA-M8T and a ZED-F9T-20B
+  where its documentation says so.  The specification says only what a frame
   is; where the deframer picks the stream up again is this crate's
   own, given in its documentation.
 - **The GPS subframes, and `gps-types`' weeks and days of the week**:
@@ -169,7 +169,7 @@ is framed, if it fits the deframer's buffer, and not decoded.
 | `ACK-NAK` | Message not acknowledged | - | decode | 32.8.2, p. 179; TIM 2.25 3.9.2, p. 60 | **no** |
 | `CFG-ANT` | Antenna control settings | encode | - | 32.10.1, pp. 191-192; TIM 2.20 3.10.1, p. 62; not in TIM 2.25 | **no** |
 | `CFG-CFG` | Clear, save and load configurations | encode | - | 32.10.3, pp. 193-195; TIM 2.25 3.10.1, pp. 60-61 | **no** |
-| `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25; the rotations' unit, TIM 3.02 pp. 208 and 194 and X20 HPG 2.12 p. 235 | **no** |
+| `CFG-DAT` | User-defined datum | encode | - | 32.10.4.1, p. 195; TIM 2.20 3.10.3.1, pp. 63-64; not in TIM 2.25; the rotations' unit, TIM 3.02 pp. 208 and 194 and X20 HPG 2.12 p. 235 | LEA-M8T: the rotations in arc seconds, to 20 |
 | `CFG-GNSS` | GNSS system configuration, `gnssId` as a `gnss::System`; `numTrkChUse` all or a count; `maxTrkCh` more than 0; IMES L1 of `sigCfgMask` from TIM 2.20 alone | encode | - | 32.10.13, pp. 207-209; TIM 2.20 3.10.5, pp. 66-67, IMES L1 p. 67; not in TIM 2.25 | **no** |
 | `CFG-MSG` | Message rate, for the current port | encode (poll, set) | - | 32.10.18, pp. 215-216; TIM 2.25 3.10.2, pp. 61-62 | **no** |
 | `CFG-NAV5` | Navigation engine settings; `dynModel`, `fixMode` and `utcStandard` of the manual's values | encode | - | 32.10.19, pp. 216-219; TIM 2.20 3.10.10, pp. 71-73; not in TIM 2.25 | **no** |
