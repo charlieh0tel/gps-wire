@@ -340,6 +340,7 @@ impl PrnSet {
 #[cfg(test)]
 mod tests {
     use super::Hours;
+    use super::MINUTES_PER_HOUR;
     use super::Minutes;
     use super::PRNS;
     use super::Prn;
@@ -379,8 +380,10 @@ mod tests {
     /// An hour is sixty minutes, to a `u8`'s end.
     #[test]
     fn hours_are_sixty_minutes() {
-        assert_eq!(Hours(1_u8).minutes(), Minutes(60));
-        assert_eq!(Hours(u8::MAX).minutes(), Minutes(15_300));
+        /// A `u8`'s most hours, 255, in minutes.
+        const MOST_HOURS_IN_MINUTES: Minutes<i16> = Minutes(15_300);
+        assert_eq!(Hours(1_u8).minutes(), Minutes(MINUTES_PER_HOUR));
+        assert_eq!(Hours(u8::MAX).minutes(), MOST_HOURS_IN_MINUTES);
     }
 
     /// IS-GPS-200N sections 20.3.3.3.1.1 and 20.3.3.5.1.5: a week's
