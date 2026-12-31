@@ -139,7 +139,7 @@ fn subframe_1_clock_and_health() {
     assert_eq!(bits.decode().unwrap().data_id, 0);
     // The C/A code, and the two codes the section gives as invalid.
     for (code, decoded) in [
-        (0b10, Coded::Known(L2Code::CourseAcquisition)),
+        (0b10, Coded::Known(L2Code::CoarseAcquisition)),
         (0b00, Coded::Unknown(0b00)),
         (0b11, Coded::Unknown(0b11)),
     ] {
