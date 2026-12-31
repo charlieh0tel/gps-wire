@@ -42,9 +42,11 @@ use crate::cfg::GnssFlags;
 use crate::cfg::LowPowerMode;
 use crate::cfg::MSG_LENGTH;
 use crate::cfg::MSG_POLL_LENGTH;
+use crate::cfg::MeasurementRate;
 use crate::cfg::NAV5_LENGTH;
 use crate::cfg::NAVX5_LENGTH;
 use crate::cfg::Nav5Mask;
+use crate::cfg::NavigationRate;
 use crate::cfg::Navx5Mask1;
 use crate::cfg::Navx5Mask2;
 use crate::cfg::OrbitError;
@@ -59,6 +61,7 @@ use crate::cfg::PulseLengthRatio;
 use crate::cfg::RATE_LENGTH;
 use crate::cfg::RXM_LENGTH;
 use crate::cfg::RolloverWeek;
+use crate::cfg::SystemChannels;
 use crate::cfg::TMODE2_LENGTH;
 use crate::cfg::TP5_LENGTH;
 use crate::cfg::TP5_POLL_LENGTH;
@@ -385,8 +388,8 @@ fn the_set_up_frames_are_reproduced() {
         "CFG-RATE",
         |out| {
             CfgRate {
-                measurement_rate: Milliseconds(1000),
-                navigation_rate: 1,
+                measurement_rate: MeasurementRate::new(Milliseconds(1000)).unwrap(),
+                navigation_rate: NavigationRate::new(1).unwrap(),
                 time_reference: TimeReference::Gps,
             }
             .encode(out)
@@ -406,7 +409,7 @@ fn the_set_up_frames_are_reproduced() {
     let block = |system, maximum_tracking_channels, flags| GnssBlock {
         system,
         reserved_tracking_channels: 0,
-        maximum_tracking_channels,
+        maximum_tracking_channels: SystemChannels::new(maximum_tracking_channels).unwrap(),
         flags,
     };
     let blocks = [
@@ -907,7 +910,7 @@ fn an_encoder_needs_room_and_a_countable_number_of_blocks() {
         GnssBlock {
             system: System::Gps,
             reserved_tracking_channels: 0,
-            maximum_tracking_channels: 0,
+            maximum_tracking_channels: SystemChannels::new(1).unwrap(),
             flags: GnssFlags::NONE,
         };
         usize::from(u8::MAX) + 1
@@ -960,7 +963,7 @@ fn either_continuous_power_mode_is_sent() {
 }
 
 /// A field of a code and a range takes neither the code nor a value
-/// out of the range as a value (pp. 208 and 222).
+/// out of the range as a value (pp. 208 and 222; TIM 2.20 p. 239).
 #[test]
 fn a_ranged_setting_refuses_its_codes_and_beyond() {
     assert_eq!(ChannelCount::new(0), None);
@@ -970,10 +973,10 @@ fn a_ranged_setting_refuses_its_codes_and_beyond() {
         Some(ChannelCount::MOST)
     );
     assert_eq!(RolloverWeek::new(Week(0)), None);
-    assert_eq!(
-        RolloverWeek::new(Week(1)).map(RolloverWeek::get),
-        Some(Week(1))
-    );
+    assert_eq!(RolloverWeek::new(Week(RolloverWeek::MOST.0 + 1)), None);
+    for week in [Week(1), RolloverWeek::MOST] {
+        assert_eq!(RolloverWeek::new(week).map(RolloverWeek::get), Some(week));
+    }
     let below = DecibelHertz(ExpectedCno::LEAST.0 - 1);
     let above = DecibelHertz(ExpectedCno::MOST.0 + 1);
     assert_eq!(ExpectedCno::new(below), None);
@@ -987,6 +990,36 @@ fn a_ranged_setting_refuses_its_codes_and_beyond() {
     assert_eq!(OrbitError::new(above), None);
     for error in [OrbitError::LEAST, OrbitError::MOST] {
         assert_eq!(OrbitError::new(error).map(OrbitError::get), Some(error));
+    }
+}
+
+/// A count or a time of a range takes no value out of it: `measRate`
+/// and `navRate` (p. 255; TIM 2.20 pp. 83 and 244) and `maxTrkCh` (p.
+/// 208).
+#[test]
+fn a_ranged_setting_refuses_values_beyond_it() {
+    let below = Milliseconds(MeasurementRate::LEAST.0 - 1);
+    assert_eq!(MeasurementRate::new(below), None);
+    for rate in [MeasurementRate::LEAST, Milliseconds(u16::MAX)] {
+        assert_eq!(
+            MeasurementRate::new(rate).map(MeasurementRate::get),
+            Some(rate)
+        );
+    }
+    assert_eq!(NavigationRate::new(NavigationRate::LEAST - 1), None);
+    assert_eq!(NavigationRate::new(NavigationRate::MOST + 1), None);
+    for ratio in [NavigationRate::LEAST, NavigationRate::MOST] {
+        assert_eq!(
+            NavigationRate::new(ratio).map(NavigationRate::get),
+            Some(ratio)
+        );
+    }
+    assert_eq!(SystemChannels::new(0), None);
+    for count in [1, u8::MAX] {
+        assert_eq!(
+            SystemChannels::new(count).map(SystemChannels::get),
+            Some(count)
+        );
     }
 }
 
@@ -1048,7 +1081,7 @@ fn a_ranged_setting_sends_its_codes() {
     };
     assert_eq!(payload(&automatic)[ATTENUATION], AUTOMATIC);
     let expected = CfgNavx5 {
-        week_rollover: WeekRollover::From(RolloverWeek::new(Week(u16::MAX)).unwrap()),
+        week_rollover: WeekRollover::From(RolloverWeek::new(RolloverWeek::MOST).unwrap()),
         signal_attenuation_compensation: AttenuationCompensation::Expected(
             ExpectedCno::new(ExpectedCno::MOST).unwrap(),
         ),
@@ -1058,7 +1091,7 @@ fn a_ranged_setting_sends_its_codes() {
     let sent = payload(&expected);
     assert_eq!(
         sent[WEEK_ROLLOVER..WEEK_ROLLOVER + 2],
-        u16::MAX.to_le_bytes()
+        RolloverWeek::MOST.0.to_le_bytes()
     );
     assert_eq!(sent[ATTENUATION], ExpectedCno::MOST.0);
     assert_eq!(
