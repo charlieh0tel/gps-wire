@@ -355,7 +355,7 @@ fn satellite(line: &mut Line, index: usize, satellite: &SatelliteInfo) {
 }
 
 fn rawx_header(line: &mut Line, header: &RxmRawxHeader) {
-    line.field("receiver_time_of_week", header.receiver_time_of_week.0);
+    line.field("receiver_time_of_week", header.receiver_time_of_week.bits);
     line.field("week", header.week);
     line.field("gps_less_utc", header.gps_less_utc.0);
     line.field("measurements", header.measurements);
@@ -365,9 +365,9 @@ fn rawx_header(line: &mut Line, header: &RxmRawxHeader) {
 }
 
 fn measurement(line: &mut Line, index: usize, measurement: &Measurement) {
-    line.indexed("pseudorange", index, measurement.pseudorange.0);
-    line.indexed("carrier_phase", index, measurement.carrier_phase.0);
-    line.indexed("doppler", index, measurement.doppler.0);
+    line.indexed("pseudorange", index, measurement.pseudorange.bits);
+    line.indexed("carrier_phase", index, measurement.carrier_phase.bits);
+    line.indexed("doppler", index, measurement.doppler.bits);
     line.indexed("system", index, measurement.system);
     line.indexed("id", index, measurement.id);
     line.indexed("signal_id", index, measurement.signal_id);

@@ -78,6 +78,7 @@ use crate::units::SquareMillimeters;
 use crate::units::SubMilliseconds;
 use crate::units::TenMicrodegrees;
 use crate::units::TenthMillimeters;
+use crate::units::unit;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Decimeters;
 use gps_types::units::Degrees;
@@ -479,15 +480,15 @@ fn nav_sat_count_must_be_its_lengths() {
 /// `RXM-RAWX`'s floating-point fields, as their bits: `rcvTow`
 /// 123456.5 s, `prMes` 21000000.25 m, `cpMes` -1.5 cycles and `doMes`
 /// -2500.5 Hz.
-const RECEIVER_TIME_OF_WEEK: F64Bits = F64Bits(0x40fe_2408_0000_0000);
-const PSEUDORANGE: F64Bits = F64Bits(0x4174_06f4_0400_0000);
-const CARRIER_PHASE: F64Bits = F64Bits(0xbff8_0000_0000_0000);
-const DOPPLER: F32Bits = F32Bits(0xc51c_4800);
+const RECEIVER_TIME_OF_WEEK: F64Bits<unit::Second> = F64Bits::from_bits(0x40fe_2408_0000_0000);
+const PSEUDORANGE: F64Bits<unit::Meter> = F64Bits::from_bits(0x4174_06f4_0400_0000);
+const CARRIER_PHASE: F64Bits<unit::Cycle> = F64Bits::from_bits(0xbff8_0000_0000_0000);
+const DOPPLER: F32Bits<unit::Hertz> = F32Bits::from_bits(0xc51c_4800);
 
 /// An `RXM-RAWX` header (section 32.18.4).
 fn rawx_header(measurements: u8) -> [u8; 16] {
     payload(&[
-        (0, &RECEIVER_TIME_OF_WEEK.0.to_le_bytes()),
+        (0, &RECEIVER_TIME_OF_WEEK.bits.to_le_bytes()),
         (8, &2_400_u16.to_le_bytes()),
         (10, &[18, measurements, 0b11, 1]),
     ])
@@ -496,9 +497,9 @@ fn rawx_header(measurements: u8) -> [u8; 16] {
 /// An `RXM-RAWX` block of satellite `id`.
 fn rawx_block(id: u8, track: u8) -> [u8; 32] {
     payload(&[
-        (0, &PSEUDORANGE.0.to_le_bytes()),
-        (8, &CARRIER_PHASE.0.to_le_bytes()),
-        (16, &DOPPLER.0.to_le_bytes()),
+        (0, &PSEUDORANGE.bits.to_le_bytes()),
+        (8, &CARRIER_PHASE.bits.to_le_bytes()),
+        (16, &DOPPLER.bits.to_le_bytes()),
         (20, &[0, id, 3, 9]),
         (24, &64_500_u16.to_le_bytes()),
         (26, &[41, 0xf3, 0xf4, 0xf5, track]),

@@ -36,6 +36,7 @@
 use core::marker::PhantomData;
 use core::ops::RangeInclusive;
 
+use crate::units::unit;
 use gps_types::units::Seconds;
 
 /// A subframe's words.
@@ -119,47 +120,6 @@ const fn extend(value: u32, width: u32) -> i32 {
 /// `value`, which the field it came from fits.
 fn narrow<T: TryFrom<i64> + Default>(value: impl Into<i64>) -> T {
     T::try_from(value.into()).unwrap_or_default()
-}
-
-/// The units a [`Scaled`] is in.  Each is a type with no values, there
-/// to tell one unit from another.
-pub mod unit {
-    /// Seconds.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum Second {}
-    /// Seconds a second: a clock's drift.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum SecondPerSecond {}
-    /// Seconds a second squared: a clock's drift's rate.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum SecondPerSecondSquared {}
-    /// Meters.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum Meter {}
-    /// The square root of meters: of a semi-major axis.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum RootMeter {}
-    /// Radians.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum Radian {}
-    /// Semicircles: pi radians.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum SemiCircle {}
-    /// Semicircles a second.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum SemiCirclePerSecond {}
-    /// Seconds a semicircle: an ionospheric coefficient.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum SecondPerSemiCircle {}
-    /// Seconds a semicircle squared.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum SecondPerSemiCircleSquared {}
-    /// Seconds a semicircle cubed.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum SecondPerSemiCircleCubed {}
-    /// No unit: an eccentricity.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum Ratio {}
 }
 
 /// A broadcast value: `raw` times two to the `SCALE`, in `U`.
