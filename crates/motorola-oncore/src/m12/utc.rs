@@ -18,7 +18,6 @@
 
 use crate::framing::Frame;
 use crate::framing::encode;
-use crate::m12::Coded;
 use crate::m12::DecodeError;
 use crate::m12::data_of;
 use crate::m12::exact;
@@ -26,6 +25,7 @@ use crate::m12::fields::Reader;
 use crate::message::BJ_LEAP_SECOND_PENDING;
 use crate::message::BO_UTC_OFFSET;
 use crate::message::GJ_LEAP_SECOND_PENDING;
+use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
 use gps_types::units::Nanoseconds;
 use gps_types::units::Seconds;

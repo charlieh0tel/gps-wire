@@ -22,6 +22,7 @@ use crate::frame::Encode;
 use crate::frame::EncodeError;
 use crate::frame::MessageId;
 use crate::frame::encode_with;
+use crate::gnss::System;
 use crate::message::CFG_ANT;
 use crate::message::CFG_CFG;
 use crate::message::CFG_DAT;
@@ -481,9 +482,9 @@ impl GnssFlags {
 /// One system's block of `CFG-GNSS` (p. 208).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GnssBlock {
-    /// `gnssId`: [`SYSTEM_GPS`](crate::message::SYSTEM_GPS) and the
-    /// others.
-    pub system: u8,
+    /// `gnssId`: the system (appendix A, p. 446; TIM 2.20 section
+    /// 1.5.2, p. 18).
+    pub system: System,
     /// `resTrkCh`: the tracking channels reserved for it.
     pub reserved_tracking_channels: u8,
     /// `maxTrkCh`: the most it uses.
@@ -521,7 +522,7 @@ impl Encode for CfgGnss<'_> {
                 // A block starts where a payload of the blocks before it
                 // ends.
                 let at = cfg_gnss_length(index);
-                payload.u8(at, block.system);
+                payload.u8(at, block.system.value());
                 payload.u8(at + 1, block.reserved_tracking_channels);
                 payload.u8(at + 2, block.maximum_tracking_channels);
                 payload.u32(at + 4, block.flags.0);

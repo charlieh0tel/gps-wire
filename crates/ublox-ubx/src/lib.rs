@@ -52,7 +52,8 @@
 //! gives as floating point is kept as its bits, for a caller to
 //! convert.  Which satellite system's data a
 //! caller keeps is the caller's: the decoders give the system of each
-//! satellite and drop none.
+//! satellite and drop none, and [`gnss`] names the systems and their
+//! signals.
 //! [`Message::parse_payload`](message::Message::parse_payload) decodes
 //! an ID and payload a caller already has, with the same checks.
 //!
@@ -134,6 +135,7 @@ pub mod ack;
 pub mod cfg;
 mod fields;
 pub mod frame;
+pub mod gnss;
 pub mod message;
 pub mod mga;
 pub mod mon;

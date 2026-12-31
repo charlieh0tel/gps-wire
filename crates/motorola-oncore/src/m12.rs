@@ -61,6 +61,7 @@
 //! [`Deframer`]: crate::framing::Deframer
 //! [`Frame`]: crate::framing::Frame
 //! [`AG_MASK_ANGLE`]: crate::message::AG_MASK_ANGLE
+//! [`Coded`]: gps_types::codec::Coded
 
 use thiserror::Error;
 
@@ -80,28 +81,6 @@ pub mod utc;
 
 #[cfg(test)]
 mod tests;
-
-/// A field's code as sent: one the guide gives a meaning, or one it
-/// does not, given as itself for the caller to judge.  A status
-/// message's decoder gives a code so rather than refuse the message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Coded<T> {
-    /// A code the guide gives a meaning.
-    Known(T),
-    /// One it does not.
-    Unknown(u8),
-}
-
-impl<T: Copy> Coded<T> {
-    /// The meaning, `None` for a code the guide gives none.
-    #[must_use]
-    pub const fn known(self) -> Option<T> {
-        match self {
-            Self::Known(value) => Some(value),
-            Self::Unknown(_) => None,
-        }
-    }
-}
 
 /// Why a decoder refused a message.
 ///

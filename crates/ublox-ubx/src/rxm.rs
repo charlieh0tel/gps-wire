@@ -3,9 +3,8 @@
 
 use crate::fields::Fields;
 use crate::fields::bit_field;
-use crate::message::SIGNAL_GPS_L1_CA;
-use crate::message::SYSTEM_GLONASS;
-use crate::message::SYSTEM_GPS;
+use crate::gnss::Signal;
+use crate::gnss::System;
 use crate::subframe::WORDS;
 use crate::subframe::Words;
 use crate::units::F32Bits;
@@ -14,6 +13,7 @@ use crate::units::Millicycles;
 use crate::units::Millihertz;
 use crate::units::Millimeters;
 use crate::units::unit;
+use gps_types::codec::Coded;
 use gps_types::units::DecibelHertz;
 use gps_types::units::Milliseconds;
 use gps_types::units::SatelliteId;
@@ -36,6 +36,11 @@ pub(crate) const SFRBX_COUNT: usize = 4;
 /// The first version of `RXM-SFRBX` whose byte 2 is `sigId` (section
 /// 32.18.7, pp. 419-420); before it the byte is reserved.
 const SFRBX_SIGNALED: u8 = 2;
+/// The first version of `RXM-RAWX` whose blocks' byte 22 is `sigId`
+/// (section 32.18.4.2, pp. 413-414); before it the byte is reserved.
+/// The first version's byte 13 is reserved (p. 410), and the document
+/// does not say it is 0.
+const RAWX_SIGNALED: u8 = 1;
 
 /// `freqId`: a GLONASS satellite's frequency slot plus this, 0 to
 /// [`FREQUENCY_MOST`] (pp. 410, 413, 419 and 420).
@@ -45,9 +50,18 @@ const FREQUENCY_MOST: u8 = 13;
 /// The GLONASS frequency slot, -7 to 6, of a `freqId` of a satellite
 /// of `system`: `None` for another system's, or a `freqId` past
 /// [`FREQUENCY_MOST`].
-fn glonass_slot(system: u8, frequency: u8) -> Option<i8> {
-    (system == SYSTEM_GLONASS && frequency <= FREQUENCY_MOST)
+fn glonass_slot(system: Coded<System>, frequency: u8) -> Option<i8> {
+    (system == Coded::Known(System::Glonass) && frequency <= FREQUENCY_MOST)
         .then(|| frequency.cast_signed() - FREQUENCY_SLOT_OFFSET)
+}
+
+/// The signal of a `sigId` of a satellite of `system`: `None` for a
+/// system not known, or a pair TIM 2.25's Table 4 does not give.
+const fn signal_kind(system: Coded<System>, signal_id: u8) -> Option<Signal> {
+    match system {
+        Coded::Known(system) => Signal::new(system, signal_id),
+        Coded::Unknown(_) => None,
+    }
 }
 
 /// `RXM-RAWX`'s `recStat` bits.
@@ -123,6 +137,19 @@ impl RxmRawxHeader {
             clock_reset: fields.bit(12, RAWX_CLOCK_RESET),
             version: fields.u8(13),
         })
+    }
+
+    /// The signal of `measurement`, one of this message's: its
+    /// [`signal_id`](Measurement::signal_id) with its
+    /// [`system`](Measurement::system).  `None` for a message of the
+    /// first version, whose `sigId` is reserved, or a pair TIM 2.25's
+    /// Table 4 does not give.
+    #[must_use]
+    pub const fn signal_kind(&self, measurement: &Measurement) -> Option<Signal> {
+        if self.version < RAWX_SIGNALED {
+            return None;
+        }
+        signal_kind(measurement.system, measurement.signal_id)
     }
 }
 
@@ -212,14 +239,14 @@ pub struct Measurement {
     /// `doMes`, in hertz: the Doppler, positive for an approaching
     /// satellite.
     pub doppler: F32Bits<unit::Hertz>,
-    /// `gnssId`: which system's satellite, [`SYSTEM_GPS`] for GPS.
-    pub system: u8,
+    /// `gnssId`: which system's satellite.
+    pub system: Coded<System>,
     /// `svId`: its number in that system.
     pub id: SatelliteId,
-    /// `sigId`: which of the satellite's signals, as sent, a
-    /// `SIGNAL_*` of [`message`](crate::message) with [`Self::system`].
-    /// The second version's, from protocol version 27 (p. 413);
-    /// reserved in the first version and before.
+    /// `sigId`: which of the satellite's signals, as sent, named with
+    /// [`Self::system`] by [`RxmRawxHeader::signal_kind`].  The second
+    /// version's, from protocol version 27 (p. 414); reserved in the
+    /// first version and before.
     pub signal_id: u8,
     /// `freqId`: a GLONASS satellite's frequency slot plus 7.
     pub frequency: u8,
@@ -261,7 +288,7 @@ impl Measurement {
             pseudorange: F64Bits::from_bits(fields.u64(0)),
             carrier_phase: F64Bits::from_bits(fields.u64(8)),
             doppler: F32Bits::from_bits(fields.u32(16)),
-            system: fields.u8(20),
+            system: System::new(fields.u8(20)),
             id: SatelliteId(fields.u8(21)),
             signal_id: fields.u8(22),
             frequency: fields.u8(23),
@@ -316,14 +343,14 @@ impl<'a> RxmRawx<'a> {
 /// second alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RxmSfrbx<'a> {
-    /// `gnssId`: which system's satellite, [`SYSTEM_GPS`] for GPS.
-    pub system: u8,
+    /// `gnssId`: which system's satellite.
+    pub system: Coded<System>,
     /// `svId`: its number in that system.
     pub id: SatelliteId,
     /// `freqId`: a GLONASS satellite's frequency slot plus 7.
     pub frequency: u8,
-    /// `sigId`: which of the satellite's signals, a `SIGNAL_*` of
-    /// [`message`](crate::message) with [`Self::system`], in the second
+    /// `sigId`: which of the satellite's signals, as sent, named with
+    /// [`Self::system`] by [`Self::signal_kind`], in the second
     /// version; 0 in the first.
     pub signal_id: u8,
     /// `numWords`: how many words follow.
@@ -345,7 +372,7 @@ impl<'a> RxmSfrbx<'a> {
         let words = payload.get(SFRBX_HEADER..)?;
         let count = fields.u8(SFRBX_COUNT);
         (usize::from(count) * SFRBX_WORD == words.len()).then(|| Self {
-            system: fields.u8(0),
+            system: System::new(fields.u8(0)),
             id: SatelliteId(fields.u8(1)),
             signal_id: fields.u8(2),
             frequency: fields.u8(3),
@@ -362,6 +389,17 @@ impl<'a> RxmSfrbx<'a> {
     #[must_use]
     pub fn glonass_slot(&self) -> Option<i8> {
         glonass_slot(self.system, self.frequency)
+    }
+
+    /// The signal of [`Self::signal_id`] with [`Self::system`]: `None`
+    /// for a pair TIM 2.25's Table 4 does not give, and for a message
+    /// of the first version, which has no `sigId`.
+    #[must_use]
+    pub const fn signal_kind(&self) -> Option<Signal> {
+        if self.version < SFRBX_SIGNALED {
+            return None;
+        }
+        signal_kind(self.system, self.signal_id)
     }
 
     /// The words, in the order broadcast, each as the message gives it.
@@ -386,7 +424,9 @@ impl<'a> RxmSfrbx<'a> {
     #[must_use]
     pub fn gps_words(&self) -> Option<Words> {
         let words: &[[u8; SFRBX_WORD]; WORDS] = self.words.as_chunks().0.try_into().ok()?;
-        let l1_ca = self.version < SFRBX_SIGNALED || self.signal_id == SIGNAL_GPS_L1_CA;
-        (self.system == SYSTEM_GPS && l1_ca).then(|| Words::new(words.map(u32::from_le_bytes)))
+        let l1_ca =
+            self.version < SFRBX_SIGNALED || matches!(self.signal_kind(), Some(Signal::GpsL1Ca));
+        (self.system == Coded::Known(System::Gps) && l1_ca)
+            .then(|| Words::new(words.map(u32::from_le_bytes)))
     }
 }

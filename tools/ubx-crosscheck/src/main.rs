@@ -18,6 +18,7 @@ use std::io::BufWriter;
 use std::io::Write as _;
 use std::process::ExitCode;
 
+use gps_types::codec::Coded;
 use ublox_ubx::cfg::FrequencyPeriod;
 use ublox_ubx::cfg::PulseLengthRatio;
 use ublox_ubx::cfg::TimeModePosition;
@@ -27,6 +28,7 @@ use ublox_ubx::frame::MessageId;
 use ublox_ubx::frame::OVERHEAD;
 use ublox_ubx::frame::Streamer;
 use ublox_ubx::frame::encode;
+use ublox_ubx::gnss::System;
 use ublox_ubx::message::CFG_TP5;
 use ublox_ubx::message::CFG_VALGET;
 use ublox_ubx::message::MESSAGES;
@@ -313,6 +315,14 @@ impl Line {
     }
 }
 
+/// A `gnssId` as sent.
+fn system(system: Coded<System>) -> u8 {
+    match system {
+        Coded::Known(system) => system.value(),
+        Coded::Unknown(value) => value,
+    }
+}
+
 /// Bytes as hex.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
@@ -327,7 +337,7 @@ fn nav_sat_header(line: &mut Line, header: &NavSatHeader) {
 }
 
 fn satellite(line: &mut Line, index: usize, satellite: &SatelliteInfo) {
-    line.indexed("system", index, satellite.system);
+    line.indexed("system", index, system(satellite.system));
     line.indexed("id", index, satellite.id.0);
     line.indexed("signal", index, satellite.signal.0);
     line.indexed("elevation", index, satellite.elevation.0);
@@ -379,7 +389,7 @@ fn measurement(line: &mut Line, index: usize, measurement: &Measurement) {
     line.indexed("pseudorange", index, measurement.pseudorange.bits);
     line.indexed("carrier_phase", index, measurement.carrier_phase.bits);
     line.indexed("doppler", index, measurement.doppler.bits);
-    line.indexed("system", index, measurement.system);
+    line.indexed("system", index, system(measurement.system));
     line.indexed("id", index, measurement.id.0);
     line.indexed("signal_id", index, measurement.signal_id);
     line.indexed("frequency", index, measurement.frequency);
@@ -548,7 +558,7 @@ fn fields(line: &mut Line, message: &Message<'_>) -> bool {
         }
         Message::NavEoe(m) => line.field("time_of_week", m.time_of_week.0),
         Message::RxmSfrbx(m) => {
-            line.field("system", m.system);
+            line.field("system", system(m.system));
             line.field("id", m.id.0);
             line.field("signal_id", m.signal_id);
             line.field("frequency", m.frequency);

@@ -11,7 +11,6 @@
 use crate::framing::Frame;
 use crate::framing::MessageId;
 use crate::framing::encode;
-use crate::m12::Coded;
 use crate::m12::DecodeError;
 use crate::m12::fields::Reader;
 use crate::m12::fields::Writer;
@@ -34,6 +33,7 @@ use crate::message::AY_PULSE_OFFSET;
 use crate::message::AZ_CABLE_DELAY;
 use crate::values::AtmosphericCorrection;
 use crate::values::PulseMode;
+use gps_types::codec::Coded;
 use gps_types::codec::NoRoom;
 use gps_types::units::Centimeters;
 use gps_types::units::Degrees;

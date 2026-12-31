@@ -10,6 +10,7 @@ publish = false
 [workspace]
 
 [dependencies]
+gps-types = { path = "../../crates/gps-types" }
 ublox-ubx = { path = "../../crates/ublox-ubx" }
 
 [lints.rust]
