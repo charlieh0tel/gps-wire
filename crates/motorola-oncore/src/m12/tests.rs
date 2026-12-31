@@ -1033,8 +1033,8 @@ fn every_code_is_the_guides() {
     // M12+ p. 115.
     codes_are(&in_order(&[
         LeapSecondChange::None,
-        LeapSecondChange::Addition,
-        LeapSecondChange::Subtraction,
+        LeapSecondChange::Positive,
+        LeapSecondChange::Negative,
     ]));
     // M12+ p. 159.
     codes_are(&[
@@ -1483,8 +1483,8 @@ const UNDOCUMENTED_CHANGE: u8 = 3;
 fn a_leap_second_status_gives_its_code() {
     let known = in_order(&[
         LeapSecondChange::None,
-        LeapSecondChange::Addition,
-        LeapSecondChange::Subtraction,
+        LeapSecondChange::Positive,
+        LeapSecondChange::Negative,
     ])
     .into_iter()
     .map(|(code, change)| (code, Coded::Known(change)));

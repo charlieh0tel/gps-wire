@@ -64,10 +64,12 @@ coded_type! {
     LeapSecondChange {
         /// `0x00`, none pending.
         None = 0x00,
-        /// `0x01`, the addition of one second.
-        Addition = 0x01,
-        /// `0x02`, the subtraction of one second.
-        Subtraction = 0x02,
+        /// `0x01`, the addition of one second: a positive leap second,
+        /// as `ublox-ubx`'s `LeapChange` names it.
+        Positive = 0x01,
+        /// `0x02`, the subtraction of one second: a negative leap
+        /// second.
+        Negative = 0x02,
     }
 }
 

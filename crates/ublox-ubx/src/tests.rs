@@ -510,7 +510,7 @@ fn nav_time_ls(fields: Ls) -> Option<NavTimeLs> {
 const UNDOCUMENTED_SOURCE: u8 = 9;
 
 const NOTICE: LeapNotice = LeapNotice {
-    change: LeapChange::Insert,
+    change: LeapChange::Positive,
     until: Seconds(12 * 3600 + 17),
     week: WEEK,
     day: DayOfWeek(7),
@@ -601,7 +601,7 @@ fn nav_timels_notice_needs_a_gps_date() {
         ..LS
     };
     let notice = nav_time_ls(galileo).unwrap().notice().unwrap();
-    assert_eq!(notice.change, LeapChange::Remove);
+    assert_eq!(notice.change, LeapChange::Negative);
     assert_eq!(notice.until, Seconds(-5));
     assert!(!notice.pending());
 }
