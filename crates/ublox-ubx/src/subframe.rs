@@ -217,8 +217,8 @@ coded_type! {
     L2Code {
         /// `01`: the P code.
         P = 1,
-        /// `10`: the C/A code.
-        CourseAcquisition = 2,
+        /// `10`: the C/A code, coarse/acquisition (section 3.2.1, p. 3).
+        CoarseAcquisition = 2,
     }
 }
 
