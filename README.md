@@ -301,6 +301,11 @@ In `cns/`, `u-blox/` and `gps.gov/`:
   *u-blox X20 HPG 2.12 Interface description*, revision R01: a high
   precision line's, for the `CFG-DAT` rotation's unit and the fields
   pyubx2 decodes that the timing manuals do not give.
+- `u-blox-F10-TIM-3.02_InterfaceDescription_UBXDOC-963802114-13212.pdf`:
+  *u-blox F10 TIM 3.02 Interface description*, revision R01, the
+  NEO-F10T's: the `CFG-DAT` rotations' configuration items.
+- `NEO-F10T_IntegrationManual_UBX-22018271.pdf`: *NEO-F10T Integration
+  manual*, revision R04: its one UART.
 - `ZED-F9T_IntegrationManual_UBX-21040375.pdf`: *ZED-F9T Integration
   manual*, revision R04: the port numbers, to which `CFG-PRT` refers.
 - `IS-GPS-200N.pdf`: the GPS interface specification: the subframes,
