@@ -18,7 +18,9 @@
 //! gives it in two's complement, as a [`Scaled`]: the integer, the
 //! power of two that scales it and the unit, in its type.  Nothing here
 //! converts to floating point; a caller that wants the number
-//! multiplies `raw` by two to the [`Scaled::SCALE`].
+//! multiplies `raw` by two to the [`Scaled::SCALE`].  A field whose
+//! scale is a whole number other than a power of two is a
+//! [`Multiple`]: the integer, its step and the unit, in its type.
 //!
 //! - Subframe 1 ([`Subframe1`]): the week, the satellite's accuracy
 //!   and health, and its clock.  Subframes 2 and 3 ([`Subframe2`],
@@ -182,6 +184,36 @@ impl<T, U, const SCALE: i8> Scaled<T, U, SCALE> {
     }
 }
 
+/// A broadcast value: `raw` times the `STEP`, in `U`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Multiple<T, U, const STEP: u16> {
+    /// The integer broadcast.
+    pub raw: T,
+    unit: PhantomData<U>,
+}
+
+impl<T, U, const STEP: u16> Multiple<T, U, STEP> {
+    /// The step [`Self::raw`] counts.
+    pub const STEP: u16 = STEP;
+
+    /// The value broadcast as `raw`.
+    #[must_use]
+    pub const fn new(raw: T) -> Self {
+        Self {
+            raw,
+            unit: PhantomData,
+        }
+    }
+}
+
+impl<T: Into<i64>, const STEP: u16> Multiple<T, unit::Second, STEP> {
+    /// The value in whole seconds.
+    #[must_use]
+    pub fn seconds(self) -> Seconds<i64> {
+        Seconds(self.raw.into() * i64::from(STEP))
+    }
+}
+
 /// The TLM word, word 1 (section 20.3.3.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Telemetry {
@@ -196,9 +228,11 @@ pub struct Telemetry {
 /// The handover word, word 2 (section 20.3.3.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Handover {
-    /// Bits 1 to 17: the truncated time of week count, in units of six
-    /// seconds: the time of the next subframe's start.
-    pub time_of_week: u32,
+    /// Bits 1 to 17: the truncated time of week count, the time of the
+    /// next subframe's start: the TOW count's 17 most significant bits,
+    /// in steps of four X1 epochs of 1.5 seconds (section 3.3.4 and
+    /// Figure 3-16, pp. 38-39; section 20.3.3.2, p. 91).
+    pub time_of_week: Multiple<u32, unit::Second, 6>,
     /// Bit 18: the alert flag, the satellite's accuracy worse than its
     /// URA says.
     pub alert: bool,
@@ -281,9 +315,9 @@ pub struct Subframe2 {
     pub toe: Scaled<u16, unit::Second, 4>,
     /// Word 10, bit 17: the fit interval flag.
     pub fit_interval: bool,
-    /// Word 10, bits 18 to 22: the age of data offset, in units of 900
-    /// seconds.
-    pub age_of_data_offset: u8,
+    /// Word 10, bits 18 to 22: AODO, the age of data offset (section
+    /// 20.3.3.4.1, pp. 103-104).
+    pub age_of_data_offset: Multiple<u8, unit::Second, 900>,
 }
 
 impl Subframe2 {
@@ -299,7 +333,7 @@ impl Subframe2 {
             root_semi_major_axis: Scaled::new(words.joined(8, 8, 24)),
             toe: Scaled::new(narrow(words.unsigned(10, 1, 16))),
             fit_interval: words.unsigned(10, 17, 1) != 0,
-            age_of_data_offset: narrow(words.unsigned(10, 18, 5)),
+            age_of_data_offset: Multiple::new(narrow(words.unsigned(10, 18, 5))),
         }
     }
 }
@@ -582,7 +616,7 @@ impl Subframe {
     #[must_use]
     pub fn decode(words: &Words) -> Option<Self> {
         let handover = Handover {
-            time_of_week: words.unsigned(2, 1, 17),
+            time_of_week: Multiple::new(words.unsigned(2, 1, 17)),
             alert: words.unsigned(2, 18, 1) != 0,
             anti_spoof: words.unsigned(2, 19, 1) != 0,
             subframe: narrow(words.unsigned(2, 20, 3)),
